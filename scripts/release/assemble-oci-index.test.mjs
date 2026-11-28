@@ -198,3 +198,40 @@ test('accepts a read-only blob that both inputs contain', () => {
     ['amd64', 'arm64'],
   );
 });
+
+test('refuses a blob whose bytes do not hash to its name, even at the same size', () => {
+  arm64Archive('tamper-base');
+  const dir = join(root, 'tamper-base');
+  // Same length, different bytes: the file name still names the original layer.
+  const layer = join(dir, 'blobs', 'sha256', digestOf(Buffer.from('tamper-base layer')).slice(7));
+  chmodSync(layer, 0o644);
+  writeFileSync(layer, Buffer.alloc('tamper-base layer'.length, 'x'));
+  const tampered = pack(dir);
+  assert.throws(
+    () => assembleArchives(join(root, 'tampered.tar'), [tampered]),
+    /blob [0-9a-f]{64} does not match its digest/,
+  );
+});
+
+test('refuses a duplicate blob whose bytes differ from the first input at the same size', () => {
+  const first = arm64Archive('dup-good');
+  // The second input names its layer with the first input's digest, but holds other bytes.
+  const dir = join(root, 'dup-evil');
+  const { manifest } = imageManifest(dir, { os: 'linux', architecture: 'amd64' }, 'dup-good layer');
+  const layer = join(dir, 'blobs', 'sha256', digestOf(Buffer.from('dup-good layer')).slice(7));
+  chmodSync(layer, 0o644);
+  writeFileSync(layer, 'dup-evil layer');
+  writeFileSync(
+    join(dir, 'index.json'),
+    JSON.stringify({
+      schemaVersion: 2,
+      mediaType: OCI_INDEX,
+      manifests: [{ mediaType: OCI_MANIFEST, ...manifest }],
+    }),
+  );
+  writeFileSync(join(dir, 'oci-layout'), JSON.stringify({ imageLayoutVersion: '1.0.0' }));
+  assert.throws(
+    () => assembleArchives(join(root, 'dup.tar'), [first, pack(dir)]),
+    new RegExp(`blob ${digestOf(Buffer.from('dup-good layer')).slice(7)} does not match its digest`),
+  );
+});

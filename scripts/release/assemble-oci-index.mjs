@@ -12,19 +12,22 @@
  * content-addressed, so the union of the inputs' blobs is safe.
  *
  * The output tar is written with fixed owner, group and mtime, so the same inputs always give the
- * same bytes. Two inputs claiming the same platform are refused.
+ * same bytes. Two inputs claiming the same platform are refused, and so is a blob whose bytes do
+ * not hash to its file name.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  closeSync,
   copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   readdirSync,
+  readSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -51,6 +54,29 @@ const PLATFORM_ORDER = ['linux/amd64', 'linux/arm64'];
  */
 export function digestOf(bytes) {
   return `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
+}
+
+/** Layers can be hundreds of megabytes, so files are hashed in chunks of this size. */
+const CHUNK_BYTES = 1024 * 1024;
+
+/**
+ * @param {string} file
+ * @returns {string} the file's SHA-256 in hex, read in chunks
+ */
+export function fileDigestHex(file) {
+  const hash = createHash('sha256');
+  const chunk = Buffer.allocUnsafe(CHUNK_BYTES);
+  const fd = openSync(file, 'r');
+  try {
+    for (;;) {
+      const read = readSync(fd, chunk, 0, CHUNK_BYTES, null);
+      if (read === 0) break;
+      hash.update(chunk.subarray(0, read));
+    }
+  } finally {
+    closeSync(fd);
+  }
+  return hash.digest('hex');
 }
 
 /**
@@ -169,6 +195,10 @@ export function orderManifests(images, attestations) {
 }
 
 /**
+ * Copies the blobs of one unpacked layout into the layout being built. Every blob is checked
+ * against its file name first, duplicates included: a blob's name is its digest, so bytes that
+ * do not hash to it are refused, whether or not another input already supplied that name.
+ *
  * @param {string} srcDir an unpacked OCI layout
  * @param {string} outDir the layout being built
  */
@@ -177,17 +207,16 @@ function copyBlobs(srcDir, outDir) {
   const to = join(outDir, 'blobs', 'sha256');
   mkdirSync(to, { recursive: true });
   for (const name of readdirSync(from)) {
-    const target = join(to, name);
-    // Blobs are named by their digest, so a blob another input already supplied is the same
-    // bytes. Buildx archives store blobs read-only, and the halves share layers (the empty
-    // layer at least), so copying over it would fail with EACCES.
-    if (existsSync(target)) {
-      if (statSync(target).size !== statSync(join(from, name)).size) {
-        throw new Error(`blob ${name} differs in size between inputs`);
-      }
-      continue;
+    const source = join(from, name);
+    if (fileDigestHex(source) !== name) {
+      throw new Error(`blob ${name} does not match its digest`);
     }
-    copyFileSync(join(from, name), target);
+    const target = join(to, name);
+    // A blob another input already supplied is the same bytes, verified above. Buildx archives
+    // store blobs read-only, and the halves share layers (the empty layer at least), so copying
+    // over it would fail with EACCES.
+    if (existsSync(target)) continue;
+    copyFileSync(source, target);
   }
 }
 
