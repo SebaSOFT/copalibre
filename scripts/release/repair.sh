@@ -6,7 +6,8 @@
 # directory, which must be the checkout of the release tag.
 #
 #   repair.sh missing  <version>
-#       prints the asset names (write-release-manifest.mjs ASSET_NAMES) the release lacks.
+#       prints the asset names the release lacks: write-release-manifest.mjs ASSET_NAMES, then
+#       release-manifest.json and SHA256SUMS.
 #   repair.sh assemble <version> <new-dir> <out-dir>
 #       fills <out-dir> with every asset: the ones attached to the release, downloaded, and the
 #       missing ones copied from <new-dir>, the new build. install.sh must match the checkout.
