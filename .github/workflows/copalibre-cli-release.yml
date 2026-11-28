@@ -71,7 +71,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          missing=$(.release-tooling/scripts/release/repair.sh missing "${{ steps.version.outputs.version }}" | paste -sd' ' -)
+          set -euo pipefail
+          listing=$(.release-tooling/scripts/release/repair.sh missing "${{ steps.version.outputs.version }}")
+          missing=$(paste -sd' ' - <<<"$listing")
           echo "missing=$missing" >> "$GITHUB_OUTPUT"
           if [ -n "$missing" ]; then
             echo "any=true" >> "$GITHUB_OUTPUT"

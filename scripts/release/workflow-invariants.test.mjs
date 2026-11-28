@@ -243,6 +243,28 @@ export function rehearsalProblems(workflows) {
   return problems;
 }
 
+/**
+ * A run step that pipes the output of repair.sh must set pipefail, or a failing repair.sh is
+ * hidden by the pipe's exit status.
+ *
+ * @param {Map<string, object>} workflows
+ * @returns {string[]} one problem per step that pipes repair.sh without pipefail
+ */
+export function repairPipeProblems(workflows) {
+  const problems = [];
+  for (const { file, job, steps } of jobsOf(workflows)) {
+    for (const step of steps) {
+      const lines = runLines(step);
+      const piped = lines.some((line) => /repair\.sh\s+\S.*\|/.test(line));
+      if (!piped) continue;
+      if (!lines.some((line) => /^\s*set\s.*\bpipefail\b/.test(line))) {
+        problems.push(`${file} ${job}: repair.sh output is piped without pipefail`);
+      }
+    }
+  }
+  return problems;
+}
+
 // ---- Tests -------------------------------------------------------------------------------------
 
 const workflows = loadWorkflows(ROOT);
@@ -318,4 +340,31 @@ test('a bundle step placed after build:mcpb is reported', () => {
     ],
   ]);
   assert.equal(buildOrderProblems(fixture).length, 1);
+});
+
+test('a step that pipes repair.sh output sets pipefail', () => {
+  assert.deepEqual(repairPipeProblems(workflows), []);
+});
+
+test('a repair.sh pipe without pipefail is reported, with pipefail it is not', () => {
+  const unguarded = new Map([
+    [
+      'copalibre-cli-release.yml',
+      { jobs: { prepare: { steps: [{ run: 'missing=$(repair.sh missing 2.0.0 | paste -sd" " -)' }] } } },
+    ],
+  ]);
+  assert.equal(repairPipeProblems(unguarded).length, 1);
+  const guarded = new Map([
+    [
+      'copalibre-cli-release.yml',
+      {
+        jobs: {
+          prepare: {
+            steps: [{ run: 'set -euo pipefail\nmissing=$(repair.sh missing 2.0.0 | paste -sd" " -)' }],
+          },
+        },
+      },
+    ],
+  ]);
+  assert.deepEqual(repairPipeProblems(guarded), []);
 });
