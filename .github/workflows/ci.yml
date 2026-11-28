@@ -58,6 +58,7 @@ jobs:
   detect-changes:
     name: Detect change scope
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       frontend_only: ${{ steps.classify.outputs.frontend_only }}
       backend_only: ${{ steps.classify.outputs.backend_only }}
@@ -102,6 +103,7 @@ jobs:
   install:
     name: Install
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       vulnerability-alerts: read
@@ -148,6 +150,7 @@ jobs:
   lint:
     name: Lint (zero warnings)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: install
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -175,6 +178,7 @@ jobs:
   typecheck:
     name: Typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: install
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -193,6 +197,7 @@ jobs:
   guard-coverage:
     name: Guard coverage
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: install
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -250,6 +255,7 @@ jobs:
   license-scan:
     name: License scan
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: install
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -268,6 +274,7 @@ jobs:
   shellcheck-install-script:
     name: Shellcheck install.sh
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: shellcheck apps/copalibre/install.sh
@@ -283,6 +290,7 @@ jobs:
   enterprise-readiness-doc-lint:
     name: Enterprise readiness doc lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: install
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -375,6 +383,7 @@ jobs:
   unit-tests-group:
     name: Unit tests (group ${{ matrix.group }})
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: install
     strategy:
       fail-fast: false
@@ -506,6 +515,7 @@ jobs:
   unit-tests:
     name: Unit tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [install, unit-tests-group]
     if: always()
     steps:
@@ -528,6 +538,7 @@ jobs:
   crap-report:
     name: Change-risk (CRAP) score report
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [install, unit-tests-group]
     if: always()
     steps:
@@ -571,6 +582,7 @@ jobs:
   third-party-notices:
     name: Third-party notices
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: node scripts/check-third-party-notices.mjs
@@ -582,6 +594,7 @@ jobs:
   web-build-producer:
     name: Web build producer
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [install, detect-changes]
     if: needs.detect-changes.outputs.backend_only != 'true'
     steps:
@@ -619,6 +632,7 @@ jobs:
   public-web-build:
     name: Public web build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [install, detect-changes, web-build-producer]
     if: |
       always() &&
@@ -657,6 +671,7 @@ jobs:
   docs-build:
     name: Help docs build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [install, detect-changes, web-build-producer]
     if: |
       always() &&
@@ -695,6 +710,7 @@ jobs:
   e2e-tests-shard:
     name: E2E tests (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: [install, detect-changes, web-build-producer]
     if: needs.detect-changes.outputs.backend_only != 'true'
     strategy:
@@ -782,6 +798,7 @@ jobs:
   performance-budgets:
     name: Public performance budgets
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     needs: [install, detect-changes, web-build-producer]
     if: |
       needs.detect-changes.outputs.performance_gate == 'true' &&
@@ -835,6 +852,7 @@ jobs:
   e2e-tests:
     name: E2E tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [install, detect-changes, web-build-producer, e2e-tests-shard]
     if: |
       always() &&
@@ -900,6 +918,7 @@ jobs:
   contract-tests:
     name: Trace-equality contract
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: install
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -920,6 +939,7 @@ jobs:
   forbidden-token-scan:
     name: Forbidden token scan
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: install
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -943,6 +963,7 @@ jobs:
   integration-tests-g1:
     name: Integration tests (group 1)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [install, detect-changes]
     if: needs.detect-changes.outputs.frontend_only != 'true'
     services:
@@ -979,6 +1000,7 @@ jobs:
   integration-tests-g2:
     name: Integration tests (group 2)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [install, detect-changes]
     if: needs.detect-changes.outputs.frontend_only != 'true'
     services:
@@ -1061,6 +1083,7 @@ jobs:
   integration-tests:
     name: Integration tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [install, detect-changes, integration-tests-g1, integration-tests-g2]
     if: |
       always() &&
@@ -1085,6 +1108,7 @@ jobs:
   openapi-contract-lint:
     name: OpenAPI contract lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [install, detect-changes]
     # Skipped for a PR confined to apps/copalibre (no other workspace
     # consumes it, and it defines no API endpoints of its own) or to
@@ -1121,6 +1145,7 @@ jobs:
   build:
     name: Release image build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [lint, typecheck, unit-tests, integration-tests, e2e-tests, detect-changes]
     # integration-tests and e2e-tests can each be legitimately skipped now
     # (frontend_only and backend_only respectively — see detect-changes).
@@ -1420,6 +1445,7 @@ jobs:
   deploy-smoke-test:
     name: Deploy smoke test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [build, deployment-e2e]
     # Same taint-stops-here reasoning as deployment-e2e's if: above — and the
     # same !cancelled() requirement, for the same reason.
