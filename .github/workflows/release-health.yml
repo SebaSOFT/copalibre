@@ -1,6 +1,6 @@
 name: Release health
 
-# Checks, daily, that the newest published release is complete (design D7 of change 0481): its
+# Checks, daily, that the newest published release is complete: its
 # tag names the recorded commit, its assets are exactly the expected set with the recorded digests,
 # and both images are indexes for amd64 and arm64 with the recorded digests. A failed check opens
 # or updates the issue "Release v<v> is incomplete"; a passing check closes it.

@@ -1537,7 +1537,7 @@ jobs:
         if: always()
         run: docker compose down --volumes --remove-orphans
 
-  # Release rehearsal (design D6.6, D8 of change 0481). It runs on pull requests into main and on
+  # Release rehearsal. It runs on pull requests into main and on
   # manual dispatch, never on a push to main, which is the release itself. release-artifacts.yml
   # is the release's own producer, called at this commit with no secrets.
   release-rehearsal:
@@ -1598,7 +1598,7 @@ jobs:
       - name: Dry run the release
         run: scripts/release/publish.sh --dry-run "${{ steps.version.outputs.version }}" release
 
-  # The upgrade set must hold the newest stable release (design D8). Routine pull requests into
+  # The upgrade set must hold the newest stable release. Routine pull requests into
   # develop skip it, so a new tag never blocks unrelated work. check-upgrade-matrix.mjs reads the
   # tags and imports yaml, so the checkout fetches the full history and installs dependencies.
   release-readiness:

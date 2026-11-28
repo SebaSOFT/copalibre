@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks that one published release is complete (design D7 of change 0481).
+ * Checks that one published release is complete.
  *
  *   node scripts/release/verify-release-complete.mjs --version <v> [--format text|markdown]
  *   node scripts/release/verify-release-complete.mjs --newest

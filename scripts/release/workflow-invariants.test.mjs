@@ -1,9 +1,9 @@
 /**
- * Structure checks of the release and CI workflows (design D6 of change 0481). They parse the
+ * Structure checks of the release and CI workflows. They parse the
  * workflows with `yaml` and read scripts/release/publish.sh, so they need no network.
  *
  * WORKFLOW_INVARIANTS_ROOT names another checkout (a directory with .github/workflows and
- * scripts/release/publish.sh). It exists for the deliberate-break checks of task 7.1, which run
+ * scripts/release/publish.sh). It exists for the deliberate-break checks, which run
  * this suite on a temporary copy with one change. Unset, the suite reads this repository.
  */
 import assert from 'node:assert/strict';
@@ -56,7 +56,7 @@ export const PUBLICATION_COMMANDS = Object.freeze([
 ]);
 
 /**
- * The only jobs that may publish (D6.3). Every occurrence found by the grep of task 7.1 is in
+ * The only jobs that may publish. Every occurrence found by the repository grep is in
  * one of them. Other occurrences would need an entry here, with its reason.
  */
 export const PUBLISHING_JOBS = Object.freeze([

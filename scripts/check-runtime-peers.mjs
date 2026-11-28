@@ -71,7 +71,7 @@ export function checkRuntimePeers(lock, peers = RUNTIME_PEERS) {
 }
 
 /**
- * Companion → the package it must depend on at one exact version (D9 of change 0481). `@lhci/cli`
+ * Companion → the package it must depend on at one exact version. `@lhci/cli`
  * runs Lighthouse through its own pinned copy, so a root bump of `lighthouse` alone would test a
  * different Lighthouse from the one the companion drives.
  */

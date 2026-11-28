@@ -1,7 +1,7 @@
 name: CopaLibre CLI release repair
 
-# Repairs a published release: attaches the assets it lacks and rewrites its manifest (design D3 of
-# change 0481). Nothing starts it on its own. release.yml publishes every asset of a new release, so
+# Repairs a published release: attaches the assets it lacks and rewrites its manifest. Nothing
+# starts it on its own. release.yml publishes every asset of a new release, so
 # this workflow runs only when a release is missing one, by hand:
 #
 #   gh workflow run copalibre-cli-release.yml -f ref=v<version>

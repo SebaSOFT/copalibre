@@ -5,7 +5,7 @@ name: Release
 # ci.yml's release_candidate) is green. This workflow does the rest, triggered by the push to main
 # that merge produces.
 #
-# Five jobs, run in this order (design D2 of change 0481):
+# Five jobs, run in this order:
 #
 #   prepare    version, state (published when v<version> exists), the dependency and Dependabot
 #              audits, and the static security gate. A failure here publishes nothing.

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks that the newest stable release is in the upgrade test set (design D8 of change 0481).
+ * Checks that the newest stable release is in the upgrade test set.
  *
  *   node scripts/release/check-upgrade-matrix.mjs
  *
