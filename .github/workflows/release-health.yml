@@ -72,7 +72,7 @@ jobs:
         run: |
           set -o pipefail
           node scripts/release/verify-release-complete.mjs --version "$VERSION" --format markdown \
-            2>"$ERRORS" | tee "$REPORT"
+            2> >(tee "$ERRORS" >&2) | tee "$REPORT"
 
       # The issue is found by its exact title. It is updated by a comment, never duplicated. When
       # the check stopped before it reported, its error output is the body; an empty body is refused.

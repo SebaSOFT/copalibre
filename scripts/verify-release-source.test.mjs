@@ -53,7 +53,11 @@ test('new-release: a tag naming another commit is refused', () => {
 });
 
 test('new-release: a push or manual run on another branch is refused', () => {
-  for (const ref of ['refs/heads/develop', 'refs/heads/change/0481', 'refs/tags/v2.0.1']) {
+  for (const ref of [
+    'refs/heads/develop',
+    'refs/heads/feature/release-tooling',
+    'refs/tags/v2.0.1',
+  ]) {
     for (const event of ['push', 'workflow_dispatch']) {
       const problems = releaseSourceProblems(newRelease({ event, ref }));
       assert.match(problems.join('\n'), /may not publish a new release/, `${event} on ${ref}`);
