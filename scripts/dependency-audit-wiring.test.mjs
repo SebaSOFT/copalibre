@@ -20,21 +20,26 @@ function stepIndex(steps, command) {
   return steps.findIndex((step) => typeof step.run === 'string' && step.run.trim() === command);
 }
 
-test('the release job audits the registry and Dependabot before it publishes anything', () => {
-  const steps = workflow('release.yml').jobs.release.steps;
+test('the release audits run in prepare, and every publishing job waits for prepare', () => {
+  const jobs = workflow('release.yml').jobs;
+  const steps = jobs.prepare.steps;
   const registry = stepIndex(steps, REGISTRY_AUDIT);
   const dependabot = stepIndex(steps, DEPENDABOT_AUDIT);
-  assert.ok(registry >= 0, 'release job lost the registry audit');
-  assert.ok(dependabot >= 0, 'release job lost the Dependabot audit');
+  assert.ok(registry >= 0, 'prepare job lost the registry audit');
+  assert.ok(dependabot >= 0, 'prepare job lost the Dependabot audit');
   assert.match(String(steps[dependabot].env?.GH_TOKEN ?? ''), /GITHUB_TOKEN/);
 
-  // The first step that pushes an image, a tag, a release or a package.
-  const firstPublish = steps.findIndex((step) =>
-    /\bpush\b|\bpublish\b|\bupload\b|github release/i.test(step.name ?? ''),
-  );
-  assert.ok(firstPublish > 0, 'no publishing step found; review this guard');
-  assert.ok(registry < firstPublish, 'registry audit runs after publishing starts');
-  assert.ok(dependabot < firstPublish, 'Dependabot audit runs after publishing starts');
+  // Nothing in prepare publishes, and every job that publishes waits for it.
+  const publishing = /\bpush\b|\bpublish\b|\bupload\b|github release/i;
+  assert.ok(!steps.some((step) => publishing.test(step.name ?? '')), 'prepare publishes');
+  for (const name of ['artifacts', 'verify', 'publish']) {
+    const needs = [jobs[name].needs ?? []].flat();
+    assert.ok(
+      needs.includes('prepare') || needs.includes('verify'),
+      `${name} does not wait for the audits`,
+    );
+  }
+  assert.ok([jobs.publish.needs].flat().includes('verify'), 'publish waits for verify');
   // Neither audit may be allowed to fail quietly.
   for (const index of [registry, dependabot]) {
     assert.notEqual(steps[index]['continue-on-error'], true);
