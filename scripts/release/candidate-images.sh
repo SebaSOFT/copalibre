@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 # Release candidate images: build once, scan those bytes, publish those bytes.
 #
-#   candidate-images.sh build   <out-dir>
-#   candidate-images.sh scan    <out-dir>
-#   candidate-images.sh publish <out-dir> <image-ref>...   (e.g. ghcr.io/sebasoft/copalibre:1.3.0)
+#   candidate-images.sh build          <out-dir>
+#   candidate-images.sh build-platform <out-dir> <linux/amd64|linux/arm64>
+#   candidate-images.sh assemble       <out-dir>   (after build-platform for each platform)
+#   candidate-images.sh scan           <out-dir>
+#   candidate-images.sh publish        <out-dir> <image-ref>...   (e.g. ghcr.io/sebasoft/copalibre:1.3.0)
+#
+# build-platform builds one platform per archive (<target>-<arch>.tar), so each half can run on
+# a native runner. assemble merges those halves offline into <target>.tar and writes images.json
+# in the same format build does, so scan and publish treat both paths alike.
 #
 # build writes one OCI archive per target (runtime, web) holding every
 # platform in PLATFORMS, and <out-dir>/images.json with each archive's SHA-256
@@ -53,6 +59,48 @@ build() {
   cat "$out/images.json"
 }
 
+build_platform() {
+  local out="${1:-}" platform="${2:-}"
+  [ -n "$out" ] && [ -n "$platform" ] || die "build-platform needs <out-dir> <platform>"
+  case "$platform" in
+    linux/amd64 | linux/arm64) ;;
+    *) die "build-platform takes linux/amd64 or linux/arm64, not $platform" ;;
+  esac
+  local arch="${platform#linux/}"
+  mkdir -p "$out"
+  for target in "${TARGETS[@]}"; do
+    # --pull: as in build, a cached base image may carry advisories its tag has since fixed.
+    docker buildx build --pull --platform "$platform" --target "$target" \
+      --output "type=oci,dest=$out/$target-$arch.tar" .
+  done
+}
+
+assemble() {
+  local out="${1:-}"
+  [ -n "$out" ] || die "assemble needs <out-dir>"
+  local root platforms arches=()
+  root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+  IFS=, read -ra platforms <<<"$PLATFORMS"
+  for platform in "${platforms[@]}"; do arches+=("${platform#linux/}"); done
+  local entries=()
+  for target in "${TARGETS[@]}"; do
+    local inputs=() arch
+    for arch in "${arches[@]}"; do
+      [ -f "$out/$target-$arch.tar" ] || die "$target-$arch.tar is missing; run build-platform for linux/$arch"
+      inputs+=("$out/$target-$arch.tar")
+    done
+    node "$root/scripts/release/assemble-oci-index.mjs" "$out/$target.tar" "${inputs[@]}"
+    local sha digest
+    sha=$(sha256sum "$out/$target.tar" | cut -d' ' -f1)
+    digest=$(index_digest "$out/$target.tar") || die "$target.tar has no single image index"
+    entries+=("{\"name\":\"$target\",\"file\":\"$target.tar\",\"sha256\":\"$sha\",\"indexDigest\":\"$digest\",\"platforms\":\"$PLATFORMS\"}")
+  done
+  local joined
+  joined=$(IFS=,; echo "${entries[*]}")
+  printf '{"revision":"%s","artifacts":[%s]}\n' "$(git rev-parse HEAD)" "$joined" >"$out/images.json"
+  cat "$out/images.json"
+}
+
 artifact_field() {
   node -e '
     const [file, name, field] = process.argv.slice(1);
@@ -87,6 +135,7 @@ scan() {
     rm -rf "$layout"
   done
   # Evidence for the security gate's release verdict (--runtime-evidence <out-dir>).
+  # shellcheck disable=SC2016 # the JavaScript body is single-quoted on purpose.
   node -e '
     const fs = require("node:fs");
     const [dir] = process.argv.slice(1);
@@ -128,7 +177,9 @@ command="${1:-}"
 shift || true
 case "$command" in
   build) build "$@" ;;
+  build-platform) build_platform "$@" ;;
+  assemble) assemble "$@" ;;
   scan) scan "$@" ;;
   publish) publish "$@" ;;
-  *) die "usage: candidate-images.sh build|scan|publish <out-dir> [image-ref...]" ;;
+  *) die "usage: candidate-images.sh build|build-platform|assemble|scan|publish <out-dir> [platform|image-ref...]" ;;
 esac
