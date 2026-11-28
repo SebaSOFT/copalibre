@@ -1,0 +1,325 @@
+/**
+ * Structure checks of the release and CI workflows (design D6 of change 0481). They parse the
+ * workflows with `yaml` and read scripts/release/publish.sh, so they need no network.
+ *
+ * WORKFLOW_INVARIANTS_ROOT names another checkout (a directory with .github/workflows and
+ * scripts/release/publish.sh). It exists for the deliberate-break checks of task 7.1, which run
+ * this suite on a temporary copy with one change. Unset, the suite reads this repository.
+ */
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { parse } from 'yaml';
+
+const DEFAULT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const ROOT = process.env.WORKFLOW_INVARIANTS_ROOT ?? DEFAULT_ROOT;
+
+/** The workflows whose non-`uses` jobs must declare a time limit (D5). */
+export const TIMED_WORKFLOWS = Object.freeze([
+  'ci.yml',
+  'release.yml',
+  'copalibre-cli-release.yml',
+  'copalibre-cli-build-check.yml',
+  'release-artifacts.yml',
+  'release-health.yml',
+]);
+
+/** The step names publish.sh runs, in the order D2 requires. */
+export const PUBLISH_STEPS = Object.freeze([
+  'draft',
+  'assets',
+  'images',
+  'release',
+  'latest',
+  'smithery',
+]);
+
+/**
+ * Publication commands (D6.3). A line of a workflow `run` script that matches one of these
+ * publishes something. `publish.sh` is a publication unless the line says --dry-run.
+ */
+export const PUBLICATION_COMMANDS = Object.freeze([
+  {
+    label: 'gh release create|upload|edit|delete',
+    re: /\bgh\s+release\s+(create|upload|edit|delete)\b/,
+  },
+  { label: 'skopeo copy', re: /\bskopeo\s+copy\b/ },
+  { label: 'docker push', re: /\bdocker\s+push\b/ },
+  { label: 'buildx --push', re: /\bbuildx\b.*--push\b/ },
+  { label: 'smithery mcp publish', re: /\bsmithery\s+mcp\s+publish\b/ },
+  { label: 'git push', re: /\bgit\s+push\b/ },
+  { label: 'candidate-images.sh publish', re: /candidate-images\.sh\s+publish\b/ },
+  { label: 'repair.sh upload', re: /repair\.sh\s+upload\b/ },
+  { label: 'publish.sh', re: /(^|[\s/])publish\.sh\b/, unlessDryRun: true },
+]);
+
+/**
+ * The only jobs that may publish (D6.3). Every occurrence found by the grep of task 7.1 is in
+ * one of them. Other occurrences would need an entry here, with its reason.
+ */
+export const PUBLISHING_JOBS = Object.freeze([
+  {
+    file: 'release.yml',
+    job: 'publish',
+    reason: 'publish.sh without --dry-run, after verify (D2)',
+  },
+  {
+    file: 'copalibre-cli-release.yml',
+    job: 'publish-missing',
+    reason: 'repair.sh upload of the missing assets (D3)',
+  },
+]);
+
+/** Occurrences outside PUBLISHING_JOBS that are allowed, each with its reason. The grep finds none. */
+export const PUBLICATION_ALLOWLIST = Object.freeze([]);
+
+/**
+ * @param {string} root
+ * @returns {Map<string, object>} every workflow file of <root>/.github/workflows, parsed
+ */
+export function loadWorkflows(root) {
+  const dir = join(root, '.github', 'workflows');
+  const workflows = new Map();
+  for (const name of readdirSync(dir).filter((file) => file.endsWith('.yml'))) {
+    workflows.set(name, parse(readFileSync(join(dir, name), 'utf8')));
+  }
+  return workflows;
+}
+
+/** @returns {{ file: string, job: string, steps: object[] }[]} every job, with its steps */
+function jobsOf(workflows) {
+  const jobs = [];
+  for (const [file, workflow] of workflows) {
+    for (const [job, body] of Object.entries(workflow.jobs ?? {})) {
+      jobs.push({ file, job, body, steps: body.steps ?? [] });
+    }
+  }
+  return jobs;
+}
+
+/** @returns {string[]} the job ids that need a numeric time limit (every job without `uses`) */
+export function timeoutProblems(workflows) {
+  const problems = [];
+  for (const file of TIMED_WORKFLOWS) {
+    const workflow = workflows.get(file);
+    if (!workflow) {
+      problems.push(`${file}: missing`);
+      continue;
+    }
+    for (const [job, body] of Object.entries(workflow.jobs ?? {})) {
+      if (body.uses) continue;
+      if (typeof body['timeout-minutes'] !== 'number') {
+        problems.push(`${file} ${job}: no numeric timeout-minutes`);
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * A `run` script's lines without the comment lines, so a comment that names a command is not a
+ * command.
+ *
+ * @param {object} step
+ * @returns {string[]}
+ */
+function runLines(step) {
+  if (typeof step.run !== 'string') return [];
+  return step.run.split('\n').filter((line) => !/^\s*#/.test(line));
+}
+
+/**
+ * The publication commands a workflow's jobs run, outside the allowed jobs.
+ *
+ * @param {Map<string, object>} workflows
+ * @returns {string[]} one problem per offending line
+ */
+export function publicationProblems(workflows) {
+  const problems = [];
+  for (const { file, job, steps } of jobsOf(workflows)) {
+    const allowed = PUBLISHING_JOBS.some((entry) => entry.file === file && entry.job === job);
+    const allowedHere = PUBLICATION_ALLOWLIST.some(
+      (entry) => entry.file === file && entry.job === job,
+    );
+    if (allowed || allowedHere) continue;
+    for (const step of steps) {
+      for (const line of runLines(step)) {
+        for (const { label, re, unlessDryRun } of PUBLICATION_COMMANDS) {
+          if (!re.test(line)) continue;
+          if (unlessDryRun && line.includes('--dry-run')) continue;
+          problems.push(`${file} ${job}: ${label} (${line.trim()})`);
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * A build step that runs the MCPB or binary build comes after the steps that compile and bundle the
+ * CLI in the same job.
+ *
+ * @param {Map<string, object>} workflows
+ * @returns {string[]}
+ */
+export function buildOrderProblems(workflows) {
+  const problems = [];
+  const BUILD = /\brun build(?![:\w-])/;
+  const BUNDLE = /\brun bundle(?![:\w-])/;
+  const PACKAGE = /\brun build:(mcpb|binary)\b/;
+  for (const { file, job, steps } of jobsOf(workflows)) {
+    steps.forEach((step, index) => {
+      const lines = runLines(step);
+      if (!lines.some((line) => PACKAGE.test(line))) return;
+      const before = steps.slice(0, index).flatMap(runLines);
+      if (!before.some((line) => BUILD.test(line)) || !before.some((line) => BUNDLE.test(line))) {
+        problems.push(
+          `${file} ${job}: ${lines.find((line) => PACKAGE.test(line)).trim()} has no earlier build and bundle in its job`,
+        );
+      }
+    });
+  }
+  return problems;
+}
+
+/** @returns {string[]} workflows whose triggers include workflow_run */
+export function workflowRunProblems(workflows) {
+  const problems = [];
+  for (const [file, workflow] of workflows) {
+    const on = workflow.on ?? workflow[true];
+    const triggers = typeof on === 'string' ? [on] : Array.isArray(on) ? on : Object.keys(on ?? {});
+    if (triggers.includes('workflow_run')) problems.push(`${file}: triggers on workflow_run`);
+  }
+  return problems;
+}
+
+/**
+ * release.yml orders its jobs prepare, artifacts, verify, publish, complete, and publish.sh runs its
+ * six steps in the D2 order.
+ *
+ * @param {Map<string, object>} workflows
+ * @param {string} publishSh the text of scripts/release/publish.sh
+ * @returns {string[]}
+ */
+export function publicationOrderProblems(workflows, publishSh) {
+  const problems = [];
+  const jobs = workflows.get('release.yml')?.jobs ?? {};
+  const needs = (job) => [jobs[job]?.needs ?? []].flat();
+  const requires = [
+    ['verify', 'artifacts'],
+    ['publish', 'verify'],
+    ['complete', 'publish'],
+  ];
+  for (const [job, need] of requires) {
+    if (!needs(job).includes(need)) problems.push(`release.yml: job ${job} does not need ${need}`);
+  }
+  const order = [...publishSh.matchAll(/^step (\w+)$/gm)].map((match) => match[1]);
+  if (order.join(' ') !== PUBLISH_STEPS.join(' ')) {
+    problems.push(
+      `publish.sh runs steps [${order.join(', ')}], expected [${PUBLISH_STEPS.join(', ')}]`,
+    );
+  }
+  return problems;
+}
+
+/** @returns {string[]} problems with the release-rehearsal job of ci.yml (D6.6) */
+export function rehearsalProblems(workflows) {
+  const ci = workflows.get('ci.yml')?.jobs ?? {};
+  const job = ci['release-rehearsal'];
+  if (!job) return ['ci.yml: no release-rehearsal job'];
+  const problems = [];
+  if (job.uses !== './.github/workflows/release-artifacts.yml') {
+    problems.push('ci.yml release-rehearsal does not call release-artifacts.yml');
+  }
+  const gate = String(job.if ?? '');
+  if (
+    !gate.includes("needs.detect-changes.outputs.release_candidate == 'true'") ||
+    !gate.includes("github.event_name != 'push'")
+  ) {
+    problems.push('ci.yml release-rehearsal is not gated on release_candidate and not push');
+  }
+  return problems;
+}
+
+// ---- Tests -------------------------------------------------------------------------------------
+
+const workflows = loadWorkflows(ROOT);
+const publishSh = readFileSync(join(ROOT, 'scripts', 'release', 'publish.sh'), 'utf8');
+
+test('the workflow directory holds the six timed workflows and release-artifacts.yml', () => {
+  for (const file of TIMED_WORKFLOWS) assert.ok(workflows.has(file), `${file} is missing`);
+  assert.ok(workflows.size >= TIMED_WORKFLOWS.length);
+});
+
+test('every job without `uses` in the six workflows declares a numeric time limit (D6.1)', () => {
+  assert.deepEqual(timeoutProblems(workflows), []);
+});
+
+test('a build that runs build:mcpb or build:binary follows the build and the bundle in its job (D6.2)', () => {
+  assert.deepEqual(buildOrderProblems(workflows), []);
+});
+
+test('publication commands appear only in the publishing jobs (D6.3)', () => {
+  assert.deepEqual(publicationProblems(workflows), []);
+});
+
+test('no workflow publishes from a workflow_run trigger (D6.4)', () => {
+  assert.deepEqual(workflowRunProblems(workflows), []);
+});
+
+test('release.yml publishes in the order of D2, and publish.sh runs its steps in that order (D6.5)', () => {
+  assert.deepEqual(publicationOrderProblems(workflows, publishSh), []);
+});
+
+test(
+  'ci.yml runs the release rehearsal on release candidates only (D6.6)',
+  { todo: 'wired in phase D (task 12.1)' },
+  () => {
+    assert.deepEqual(rehearsalProblems(workflows), []);
+  },
+);
+
+// ---- Fixture checks of the matchers, no workflow needed -----------------------------------------
+
+test('a publish.sh line with --dry-run is not a publication', () => {
+  const line = '      - run: scripts/release/publish.sh --dry-run "1.0.0" release';
+  const hits = PUBLICATION_COMMANDS.filter(
+    ({ re, unlessDryRun }) => re.test(line) && !(unlessDryRun && line.includes('--dry-run')),
+  );
+  assert.deepEqual(hits, []);
+});
+
+test('a gh release download is not a publication, a gh release upload is', () => {
+  const download = PUBLICATION_COMMANDS.find((c) => c.label.startsWith('gh release'));
+  assert.equal(download.re.test('gh release download v1 --pattern x'), false);
+  assert.equal(download.re.test('gh release upload v1 file --clobber'), true);
+});
+
+test('a comment that names a publication is not a command', () => {
+  const fixture = new Map([
+    ['ci.yml', { jobs: { lint: { steps: [{ run: '# gh release upload v1 later\necho ok' }] } } }],
+  ]);
+  assert.deepEqual(publicationProblems(fixture), []);
+});
+
+test('a bundle step placed after build:mcpb is reported', () => {
+  const fixture = new Map([
+    [
+      'release-artifacts.yml',
+      {
+        jobs: {
+          mcpb: {
+            steps: [
+              { run: 'yarn workspace @copalibre/copalibre run build' },
+              { run: 'yarn workspace @copalibre/copalibre run build:mcpb' },
+              { run: 'yarn workspace @copalibre/copalibre run bundle' },
+            ],
+          },
+        },
+      },
+    ],
+  ]);
+  assert.equal(buildOrderProblems(fixture).length, 1);
+});
