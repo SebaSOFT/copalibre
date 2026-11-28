@@ -99,3 +99,58 @@ test('an unknown mode, a non-release version or a short SHA is refused', () => {
   assert.notDeepEqual(releaseSourceProblems(repair({ version: 'latest' })), []);
   assert.notDeepEqual(releaseSourceProblems(repair({ headSha: 'abc', tagSha: 'abc' })), []);
 });
+
+const workflow = (name) =>
+  parse(readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8'));
+
+/** The jobs whose steps run the given pattern, by job id, in file order. */
+function jobsRunning(jobs, pattern) {
+  return Object.entries(jobs)
+    .filter(([, job]) => (job.steps ?? []).some((step) => pattern.test(step.run ?? '')))
+    .map(([id]) => id);
+}
+
+test('no release workflow is triggered by workflow_run', () => {
+  for (const name of ['release.yml', 'copalibre-cli-release.yml']) {
+    assert.equal(workflow(name).on.workflow_run, undefined, name);
+  }
+});
+
+test('the repair workflow is dispatch-only, with a required ref', () => {
+  const on = workflow('copalibre-cli-release.yml').on;
+  assert.deepEqual(Object.keys(on), ['workflow_dispatch']);
+  assert.equal(on.workflow_dispatch.inputs.ref.required, true);
+});
+
+test('only the publish job runs publish.sh, after the source check and nothing else', () => {
+  const jobs = workflow('release.yml').jobs;
+  assert.deepEqual(jobsRunning(jobs, /scripts\/release\/publish\.sh/), ['publish']);
+  const steps = jobs.publish.steps.map((step) => step.run ?? '');
+  const check = steps.findIndex((run) => /verify-release-source\.mjs --mode new-release/.test(run));
+  const publish = steps.findIndex((run) => /scripts\/release\/publish\.sh/.test(run));
+  assert.ok(check >= 0 && check < publish, 'the source is verified before publishing');
+});
+
+test('only the repair publish job runs repair.sh upload, after the repair source check', () => {
+  const jobs = workflow('copalibre-cli-release.yml').jobs;
+  assert.deepEqual(jobsRunning(jobs, /repair\.sh upload/), ['publish-missing']);
+  const steps = jobs['publish-missing'].steps.map((step) => step.run ?? '');
+  const check = steps.findIndex((run) => /verify-release-source\.mjs --mode repair/.test(run));
+  const upload = steps.findIndex((run) => /repair\.sh upload/.test(run));
+  assert.ok(check >= 0 && check < upload, 'the source is verified before uploading');
+});
+
+test('publishing jobs are the only ones with write access or the Smithery key', () => {
+  for (const [name, publisher] of [
+    ['release.yml', 'publish'],
+    ['copalibre-cli-release.yml', 'publish-missing'],
+  ]) {
+    const jobs = workflow(name).jobs;
+    for (const [id, job] of Object.entries(jobs)) {
+      const writes = job.permissions?.contents === 'write';
+      assert.equal(writes, id === publisher, `${name}: ${id} contents write`);
+      const holdsKey = JSON.stringify(job).includes('SMITHERY_API_KEY');
+      if (holdsKey) assert.equal(id, publisher, `${name}: ${id} holds the Smithery key`);
+    }
+  }
+});
