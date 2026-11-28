@@ -172,7 +172,10 @@ test('a pre-release does not move latest even when it is newer than every stable
   setState(f.stubs, { pushRaw: f.pushRaw, tags: { 'v2.0.1': OTHER } });
   const result = run(['2.0.2-rc.1', f.dir], { cwd: f.git, stubs: f.stubs });
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(markers(result.stdout), STEPS.map((step) => `==> ${step}`));
+  assert.deepEqual(
+    markers(result.stdout),
+    STEPS.map((step) => `==> ${step}`),
+  );
   assert.ok(!f.stubs.calls().some((call) => /:latest\b/.test(call)));
 });
 
@@ -181,7 +184,10 @@ test('a backport older than a stable tag does not move latest or the Latest rele
   setState(f.stubs, { pushRaw: f.pushRaw, tags: { 'v2.0.0': OTHER, 'v1.2.6': OTHER } });
   const result = run(['1.2.7', f.dir], { cwd: f.git, stubs: f.stubs });
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(markers(result.stdout), STEPS.map((step) => `==> ${step}`));
+  assert.deepEqual(
+    markers(result.stdout),
+    STEPS.map((step) => `==> ${step}`),
+  );
   assert.match(
     result.stdout,
     /v1\.2\.7 is not the newest stable release; latest stays where it is/,
@@ -192,7 +198,10 @@ test('a backport older than a stable tag does not move latest or the Latest rele
     'the backport is published without the Latest mark',
   );
   assert.ok(!calls.some((call) => /:latest\b/.test(call)), 'latest must not be pushed');
-  assert.ok(calls.some((call) => /^yarn smithery mcp publish /.test(call)), 'Smithery still runs');
+  assert.ok(
+    calls.some((call) => /^yarn smithery mcp publish /.test(call)),
+    'Smithery still runs',
+  );
 });
 
 test('the newest stable release moves latest and the Latest mark, comparing numeric parts', () => {
@@ -204,11 +213,18 @@ test('the newest stable release moves latest and the Latest mark, comparing nume
   });
   const result = run(['1.2.10', f.dir], { cwd: f.git, stubs: f.stubs });
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(markers(result.stdout), STEPS.map((step) => `==> ${step}`));
+  assert.deepEqual(
+    markers(result.stdout),
+    STEPS.map((step) => `==> ${step}`),
+  );
   assert.doesNotMatch(result.stdout, /not the newest stable release/);
   const calls = f.stubs.calls();
   assert.ok(calls.some((call) => call === 'gh release edit v1.2.10 --draft=false --latest'));
-  assert.ok(calls.some((call) => /skopeo copy .* docker:\/\/ghcr\.io\/sebasoft\/copalibre:latest$/.test(call)));
+  assert.ok(
+    calls.some((call) =>
+      /skopeo copy .* docker:\/\/ghcr\.io\/sebasoft\/copalibre:latest$/.test(call),
+    ),
+  );
 });
 
 test('a re-run on a finished release skips everything except the Smithery re-check', () => {

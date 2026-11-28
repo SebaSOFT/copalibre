@@ -232,6 +232,8 @@ test('refuses a duplicate blob whose bytes differ from the first input at the sa
   writeFileSync(join(dir, 'oci-layout'), JSON.stringify({ imageLayoutVersion: '1.0.0' }));
   assert.throws(
     () => assembleArchives(join(root, 'dup.tar'), [first, pack(dir)]),
-    new RegExp(`blob ${digestOf(Buffer.from('dup-good layer')).slice(7)} does not match its digest`),
+    new RegExp(
+      `blob ${digestOf(Buffer.from('dup-good layer')).slice(7)} does not match its digest`,
+    ),
   );
 });

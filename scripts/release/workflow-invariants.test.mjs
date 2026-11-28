@@ -361,7 +361,11 @@ test('a repair.sh pipe without pipefail is reported, with pipefail it is not', (
   const unguarded = new Map([
     [
       'copalibre-cli-release.yml',
-      { jobs: { prepare: { steps: [{ run: 'missing=$(repair.sh missing 2.0.0 | paste -sd" " -)' }] } } },
+      {
+        jobs: {
+          prepare: { steps: [{ run: 'missing=$(repair.sh missing 2.0.0 | paste -sd" " -)' }] },
+        },
+      },
     ],
   ]);
   assert.equal(repairPipeProblems(unguarded).length, 1);
@@ -371,7 +375,9 @@ test('a repair.sh pipe without pipefail is reported, with pipefail it is not', (
       {
         jobs: {
           prepare: {
-            steps: [{ run: 'set -euo pipefail\nmissing=$(repair.sh missing 2.0.0 | paste -sd" " -)' }],
+            steps: [
+              { run: 'set -euo pipefail\nmissing=$(repair.sh missing 2.0.0 | paste -sd" " -)' },
+            ],
           },
         },
       },
@@ -395,10 +401,7 @@ function runHealthFailureStep({ report, errors }) {
     const bin = join(dir, 'bin');
     mkdirSync(bin);
     const log = join(dir, 'gh.log');
-    writeFileSync(
-      join(bin, 'gh'),
-      `#!/bin/sh\necho "$*" >> "${log}"\nexit 0\n`,
-    );
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$*" >> "${log}"\nexit 0\n`);
     chmodSync(join(bin, 'gh'), 0o755);
     const reportFile = join(dir, 'report.md');
     const errorsFile = join(dir, 'verify-errors.txt');

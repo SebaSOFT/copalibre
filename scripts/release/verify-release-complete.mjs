@@ -62,7 +62,8 @@ export function expectedAssetNames() {
 function comparePrereleaseIdentifier(a, b) {
   const numericA = /^\d+$/.test(a);
   const numericB = /^\d+$/.test(b);
-  if (numericA && numericB) return a.length !== b.length ? a.length - b.length : (a < b ? -1 : a > b ? 1 : 0);
+  if (numericA && numericB)
+    return a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0;
   if (numericA !== numericB) return numericA ? -1 : 1;
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -138,7 +139,9 @@ export function indexPlatforms(indexJson) {
  */
 export function isAbsentResponse(stderr) {
   const text = String(stderr ?? '');
-  return text.includes('HTTP 404') || (text.includes('HTTP 422') && text.includes('No commit found'));
+  return (
+    text.includes('HTTP 404') || (text.includes('HTTP 422') && text.includes('No commit found'))
+  );
 }
 
 /**
@@ -188,9 +191,7 @@ export function releaseProblems(facts) {
   }
 
   if (release === null) {
-    problems.push(
-      draft ? `release ${tag} is still a draft` : `release ${tag} does not exist`,
-    );
+    problems.push(draft ? `release ${tag} is still a draft` : `release ${tag} does not exist`);
   } else {
     if (release.draft) problems.push(`release ${tag} is still a draft`);
     if (release.prerelease !== isPrerelease(version)) {

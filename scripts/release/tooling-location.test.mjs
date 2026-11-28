@@ -150,7 +150,10 @@ test('repair.sh takes the release from the working directory and the tooling fro
 
   const missing = run(['missing', VERSION]);
   assert.equal(missing.status, 0, missing.stderr);
-  assert.equal(missing.stdout, 'copalibre-linux-arm64\ncopalibre.mcpb\n');
+  assert.equal(
+    missing.stdout,
+    'copalibre-linux-arm64\ncopalibre.mcpb\nrelease-manifest.json\nSHA256SUMS\n',
+  );
 
   const out = join(work, 'out');
   const assembled = run(['assemble', VERSION, build, out]);

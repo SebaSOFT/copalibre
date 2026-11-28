@@ -259,10 +259,7 @@ function fakeGh(replies) {
 const ghFailure = (stderr) => Object.assign(new Error('gh failed'), { stderr });
 
 test('a 422 "No commit found" is an absent tag, reported without a crash', () => {
-  assert.equal(
-    isAbsentResponse('gh: No commit found for SHA: v2.0.1 (HTTP 422)'),
-    true,
-  );
+  assert.equal(isAbsentResponse('gh: No commit found for SHA: v2.0.1 (HTTP 422)'), true);
   assert.equal(isAbsentResponse('gh: Not Found (HTTP 404)'), true);
   assert.equal(isAbsentResponse('gh: Bad credentials (HTTP 401)'), false);
 
