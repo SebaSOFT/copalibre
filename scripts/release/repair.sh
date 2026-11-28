@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Repairs a published release: attaches the assets it lacks and rewrites its manifest (design D3).
+# Repairs a published release: attaches the assets it lacks and rewrites its manifest (see RELEASE.md, "CLI binary releases").
 # Driven by copalibre-cli-release.yml. Two checkouts are involved, and the script takes each from
 # the right place: the release tooling (this script and write-release-manifest.mjs) from its own
 # location, and the release itself (git HEAD, apps/copalibre/install.sh) from the working

@@ -16,7 +16,7 @@ import { parse } from 'yaml';
 const DEFAULT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const ROOT = process.env.WORKFLOW_INVARIANTS_ROOT ?? DEFAULT_ROOT;
 
-/** The workflows whose non-`uses` jobs must declare a time limit (D5). */
+/** The workflows whose non-`uses` jobs must declare a time limit. */
 export const TIMED_WORKFLOWS = Object.freeze([
   'ci.yml',
   'release.yml',
@@ -26,7 +26,7 @@ export const TIMED_WORKFLOWS = Object.freeze([
   'release-health.yml',
 ]);
 
-/** The step names publish.sh runs, in the order D2 requires. */
+/** The step names publish.sh runs, in the order the release requires. */
 export const PUBLISH_STEPS = Object.freeze([
   'draft',
   'assets',
@@ -37,7 +37,7 @@ export const PUBLISH_STEPS = Object.freeze([
 ]);
 
 /**
- * Publication commands (D6.3). A line of a workflow `run` script that matches one of these
+ * Publication commands. A line of a workflow `run` script that matches one of these
  * publishes something. `publish.sh` is a publication unless the line says --dry-run.
  */
 export const PUBLICATION_COMMANDS = Object.freeze([
@@ -63,12 +63,12 @@ export const PUBLISHING_JOBS = Object.freeze([
   {
     file: 'release.yml',
     job: 'publish',
-    reason: 'publish.sh without --dry-run, after verify (D2)',
+    reason: 'publish.sh without --dry-run, after verify',
   },
   {
     file: 'copalibre-cli-release.yml',
     job: 'publish-missing',
-    reason: 'repair.sh upload of the missing assets (D3)',
+    reason: 'repair.sh upload of the missing assets',
   },
 ]);
 
@@ -197,7 +197,7 @@ export function workflowRunProblems(workflows) {
 
 /**
  * release.yml orders its jobs prepare, artifacts, verify, publish, complete, and publish.sh runs its
- * six steps in the D2 order.
+ * six steps in the release order.
  *
  * @param {Map<string, object>} workflows
  * @param {string} publishSh the text of scripts/release/publish.sh
@@ -224,7 +224,7 @@ export function publicationOrderProblems(workflows, publishSh) {
   return problems;
 }
 
-/** @returns {string[]} problems with the release-rehearsal job of ci.yml (D6.6) */
+/** @returns {string[]} problems with the release-rehearsal job of ci.yml */
 export function rehearsalProblems(workflows) {
   const ci = workflows.get('ci.yml')?.jobs ?? {};
   const job = ci['release-rehearsal'];
@@ -253,27 +253,27 @@ test('the workflow directory holds the six timed workflows and release-artifacts
   assert.ok(workflows.size >= TIMED_WORKFLOWS.length);
 });
 
-test('every job without `uses` in the six workflows declares a numeric time limit (D6.1)', () => {
+test('every job without `uses` in the six workflows declares a numeric time limit', () => {
   assert.deepEqual(timeoutProblems(workflows), []);
 });
 
-test('a build that runs build:mcpb or build:binary follows the build and the bundle in its job (D6.2)', () => {
+test('a build that runs build:mcpb or build:binary follows the build and the bundle in its job', () => {
   assert.deepEqual(buildOrderProblems(workflows), []);
 });
 
-test('publication commands appear only in the publishing jobs (D6.3)', () => {
+test('publication commands appear only in the publishing jobs', () => {
   assert.deepEqual(publicationProblems(workflows), []);
 });
 
-test('no workflow publishes from a workflow_run trigger (D6.4)', () => {
+test('no workflow publishes from a workflow_run trigger', () => {
   assert.deepEqual(workflowRunProblems(workflows), []);
 });
 
-test('release.yml publishes in the order of D2, and publish.sh runs its steps in that order (D6.5)', () => {
+test('release.yml publishes draft, assets, images, release, latest, smithery, and publish.sh runs its steps in that order', () => {
   assert.deepEqual(publicationOrderProblems(workflows, publishSh), []);
 });
 
-test('ci.yml runs the release rehearsal on release candidates only (D6.6)', () => {
+test('ci.yml runs the release rehearsal on release candidates only', () => {
   assert.deepEqual(rehearsalProblems(workflows), []);
 });
 

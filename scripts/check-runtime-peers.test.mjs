@@ -56,7 +56,7 @@ test('a package that stops declaring its peer asks for a review instead of passi
   assert.match(checkRuntimePeers(lock)[0], /no longer declares onnxruntime-web/);
 });
 
-test('the repository holds the exact companion pair at one version (D9)', () => {
+test('the repository holds the exact companion pair at one version', () => {
   assert.deepEqual(checkExactCompanions(readLock(), readRootManifest()), []);
 });
 

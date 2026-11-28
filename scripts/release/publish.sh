@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes one release in the six steps of design D2. Each step prints "==> <step>" and is
+# Publishes one release in six steps (see RELEASE.md, "What happens automatically on merge"). Each step prints "==> <step>" and is
 # idempotent, so a re-run finishes a release with the same artifacts.
 #
 #   publish.sh [--dry-run] <version> <dir>

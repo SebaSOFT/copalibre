@@ -129,7 +129,7 @@ export function bareHex(hex) {
  */
 
 /**
- * Compares the facts of one release with the rules of D7.
+ * Compares the facts of one release with what a complete release holds.
  *
  * @param {ReleaseFacts} facts
  * @returns {{ problems: string[], notes: string[] }} problems fail the check; notes do not
