@@ -8,7 +8,8 @@ import { join } from 'node:path';
  *
  * State (state.json, all optional):
  *   releases: { [tag]: { isDraft, target, assets: string[] } }
- *   tags:     { [tag]: commit SHA }          what `gh api .../commits/<tag>` resolves to
+ *   tags:     { [tag]: commit SHA }          what `gh api .../commits/<tag>` resolves to, and
+ *                                            the names `gh api .../tags` lists
  *   raw:      { [ref]: string }              what `skopeo inspect --raw docker://<ref>` prints
  *   pushRaw:  { [ref]: string }              what `skopeo copy` leaves at <ref>
  *   smithery: 'ok' | 'already exists' | 'fail'
@@ -78,6 +79,8 @@ if (group === 'release' && verb === 'view') {
     if (!rel.assets.includes(name)) rel.assets.push(name);
   }
   save(state);
+} else if (group === 'api' && /\\/tags$/.test(verb)) {
+  for (const name of Object.keys(state.tags ?? {})) console.log(name);
 } else if (group === 'api' && /\\/commits\\/v/.test(verb)) {
   const tag = verb.split('/commits/')[1];
   if (!state.tags[tag]) fail('Not Found');

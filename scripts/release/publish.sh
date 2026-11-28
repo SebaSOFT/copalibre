@@ -11,8 +11,10 @@
 # directory, which is the release checkout.
 #
 # Steps, in order: draft, assets, images, release, latest, smithery. Steps 1-5 use gh and skopeo
-# only; step 6 publishes copalibre.mcpb to Smithery with the locked yarn. A pre-release (a hyphen
-# after the numeric core) never moves `latest`.
+# only; step 6 publishes copalibre.mcpb to Smithery with the locked yarn. Before the draft, the
+# script refuses a tag that names another commit. `latest` moves only for the newest stable
+# release: a pre-release, or a backport older than another stable tag, leaves `latest` and the
+# GitHub "Latest" mark where they are.
 #
 # --dry-run checks every input without network access: the files, the manifest's digests, each
 # archive's digest and index digest against images.json, the refs and the pre-release flag. It
@@ -146,6 +148,38 @@ tag_commit() {
   gh api "repos/{owner}/{repo}/commits/$tag" --jq .sha 2>/dev/null || true
 }
 
+# stable_tag_names: the names of the v* tags, one per line. A dry run reads the local tags; a real
+# run asks GitHub, which holds every tag.
+stable_tag_names() {
+  if [ "$dry_run" = true ]; then
+    git tag --list 'v*'
+  else
+    gh api "repos/{owner}/{repo}/tags" --paginate --jq '.[].name'
+  fi
+}
+
+# newest_stable: prints true when <version> is a stable release and no other stable tag is newer,
+# false otherwise. The ordering is verify-release-complete.mjs's compareVersions.
+newest_stable() {
+  if [ "$prerelease" = true ]; then
+    echo false
+    return 0
+  fi
+  local tags
+  tags=$(stable_tag_names) || die "cannot list the tags"
+  printf '%s\n' "$tags" | VRC_PATH="$root/scripts/release/verify-release-complete.mjs" VERSION="$version" \
+    node --input-type=module -e '
+      import { readFileSync } from "node:fs";
+      import { pathToFileURL } from "node:url";
+      const { compareVersions } = await import(pathToFileURL(process.env.VRC_PATH).href);
+      const version = process.env.VERSION;
+      const newer = readFileSync(0, "utf8").split("\n")
+        .map((line) => /^v(\d+\.\d+\.\d+)$/.exec(line.trim())?.[1])
+        .filter((other) => other !== undefined && other !== version)
+        .filter((other) => compareVersions(other, version) > 0);
+      process.stdout.write(newer.length === 0 ? "true" : "false");'
+}
+
 publish_smithery() {
   local output
   if output=$(yarn smithery mcp publish "$dir/copalibre.mcpb" -n "$SMITHERY_NAME" 2>&1); then
@@ -166,6 +200,7 @@ if [ "$dry_run" = true ]; then
     echo "$tag already exists: merging would not release. Nothing to publish."
     exit 0
   fi
+  dry_newest=$(newest_stable)
   echo "Dry run: inputs verified. Would publish $tag at $revision (pre-release: $prerelease)."
   step draft
   echo "would run: gh release create $tag --draft --target $revision --generate-notes"
@@ -174,16 +209,28 @@ if [ "$dry_run" = true ]; then
   step images
   echo "would run: candidate-images.sh publish $dir/images $runtime_ref $web_ref (skipping any ref already at its index digest)"
   step release
-  echo "would run: gh release edit $tag --draft=false, then read the tag back"
+  if [ "$dry_newest" = true ]; then
+    echo "would run: gh release edit $tag --draft=false --latest, then read the tag back"
+  else
+    echo "would run: gh release edit $tag --draft=false --latest=false, then read the tag back"
+  fi
   step latest
   if [ "$prerelease" = true ]; then
     echo "skipped: $version is a pre-release"
+  elif [ "$dry_newest" != true ]; then
+    echo "skipped: $tag is not the newest stable release; latest stays where it is"
   else
     echo "would run: candidate-images.sh publish $dir/images $REGISTRY/copalibre:latest $REGISTRY/copalibre-web:latest"
   fi
   step smithery
   echo "would run: yarn smithery mcp publish $dir/copalibre.mcpb -n $SMITHERY_NAME"
   exit 0
+fi
+
+# A tag that names another commit is refused before anything is drafted, uploaded or pushed.
+before=$(tag_commit)
+if [ -n "$before" ] && [ "$before" != "$revision" ]; then
+  die "tag $tag names $before, not $revision; refusing to publish the release"
 fi
 
 step draft
@@ -222,13 +269,14 @@ step images
 publish_ref "$runtime_ref" runtime
 publish_ref "$web_ref" web
 
+newest=$(newest_stable)
 step release
-before=$(tag_commit)
-if [ -n "$before" ] && [ "$before" != "$revision" ]; then
-  die "tag $tag names $before, not $revision; refusing to publish the release"
-fi
 if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true ]; then
-  gh release edit "$tag" --draft=false
+  if [ "$newest" = true ]; then
+    gh release edit "$tag" --draft=false --latest
+  else
+    gh release edit "$tag" --draft=false --latest=false
+  fi
 else
   echo "$tag is already published"
 fi
@@ -245,6 +293,8 @@ echo "$tag names $revision"
 step latest
 if [ "$prerelease" = true ]; then
   echo "$version is a pre-release; latest stays where it is"
+elif [ "$newest" != true ]; then
+  echo "$tag is not the newest stable release; latest stays where it is"
 else
   publish_ref "$REGISTRY/copalibre:latest" runtime
   publish_ref "$REGISTRY/copalibre-web:latest" web

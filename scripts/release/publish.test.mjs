@@ -131,7 +131,7 @@ test('a stable version runs the six steps in order and moves latest', () => {
     calls,
     /^skopeo copy .* docker:\/\/ghcr\.io\/sebasoft\/copalibre:2\.0\.1$/,
   );
-  const edit = firstCall(calls, /^gh release edit v2\.0\.1 --draft=false$/);
+  const edit = firstCall(calls, /^gh release edit v2\.0\.1 --draft=false --latest$/);
   const latest = firstCall(
     calls,
     /^skopeo copy .* docker:\/\/ghcr\.io\/sebasoft\/copalibre:latest$/,
@@ -160,7 +160,55 @@ test('a pre-release runs the same steps and never moves latest', () => {
   assert.match(result.stdout, /pre-release; latest stays where it is/);
   const calls = f.stubs.calls();
   assert.ok(calls.some((call) => /gh release create v2\.0\.1-rc\.1 .*--prerelease/.test(call)));
+  assert.ok(
+    calls.some((call) => call === 'gh release edit v2.0.1-rc.1 --draft=false --latest=false'),
+    'a pre-release is never the Latest release',
+  );
   assert.ok(!calls.some((call) => /:latest\b/.test(call)), 'latest must not be pushed');
+});
+
+test('a pre-release does not move latest even when it is newer than every stable tag', () => {
+  const f = fixture({ version: '2.0.2-rc.1' });
+  setState(f.stubs, { pushRaw: f.pushRaw, tags: { 'v2.0.1': OTHER } });
+  const result = run(['2.0.2-rc.1', f.dir], { cwd: f.git, stubs: f.stubs });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(markers(result.stdout), STEPS.map((step) => `==> ${step}`));
+  assert.ok(!f.stubs.calls().some((call) => /:latest\b/.test(call)));
+});
+
+test('a backport older than a stable tag does not move latest or the Latest release', () => {
+  const f = fixture({ version: '1.2.7' });
+  setState(f.stubs, { pushRaw: f.pushRaw, tags: { 'v2.0.0': OTHER, 'v1.2.6': OTHER } });
+  const result = run(['1.2.7', f.dir], { cwd: f.git, stubs: f.stubs });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(markers(result.stdout), STEPS.map((step) => `==> ${step}`));
+  assert.match(
+    result.stdout,
+    /v1\.2\.7 is not the newest stable release; latest stays where it is/,
+  );
+  const calls = f.stubs.calls();
+  assert.ok(
+    calls.some((call) => call === 'gh release edit v1.2.7 --draft=false --latest=false'),
+    'the backport is published without the Latest mark',
+  );
+  assert.ok(!calls.some((call) => /:latest\b/.test(call)), 'latest must not be pushed');
+  assert.ok(calls.some((call) => /^yarn smithery mcp publish /.test(call)), 'Smithery still runs');
+});
+
+test('the newest stable release moves latest and the Latest mark, comparing numeric parts', () => {
+  const f = fixture({ version: '1.2.10' });
+  // 1.2.9 is below 1.2.10 numerically; a pre-release tag above it does not count as stable.
+  setState(f.stubs, {
+    pushRaw: f.pushRaw,
+    tags: { 'v1.2.9': OTHER, 'v2.0.0-rc.1': OTHER, 'v1.2.5': OTHER },
+  });
+  const result = run(['1.2.10', f.dir], { cwd: f.git, stubs: f.stubs });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(markers(result.stdout), STEPS.map((step) => `==> ${step}`));
+  assert.doesNotMatch(result.stdout, /not the newest stable release/);
+  const calls = f.stubs.calls();
+  assert.ok(calls.some((call) => call === 'gh release edit v1.2.10 --draft=false --latest'));
+  assert.ok(calls.some((call) => /skopeo copy .* docker:\/\/ghcr\.io\/sebasoft\/copalibre:latest$/.test(call)));
 });
 
 test('a re-run on a finished release skips everything except the Smithery re-check', () => {
@@ -239,16 +287,23 @@ test('a foreign draft is deleted and recreated at the commit being published', (
   );
 });
 
-test('a tag naming another commit fails at step 4, before the release is published', () => {
+test('a tag naming another commit is refused before the draft, with no upload or push', () => {
   const f = fixture();
   setState(f.stubs, { pushRaw: f.pushRaw, tags: { 'v2.0.1': OTHER } });
   const result = run(['2.0.1', f.dir], { cwd: f.git, stubs: f.stubs });
   assert.notEqual(result.status, 0);
-  assert.deepEqual(markers(result.stdout).slice(-1), ['==> release']);
+  assert.deepEqual(markers(result.stdout), [], 'no step starts');
   assert.match(result.stderr, /names b{40}, not a{40}; refusing/);
   const calls = f.stubs.calls();
-  assert.ok(!calls.some((call) => /gh release edit/.test(call)), 'the draft stays a draft');
-  assert.ok(!calls.some((call) => /:latest\b|yarn/.test(call)), 'latest and Smithery never run');
+  for (const forbidden of [
+    /gh release create/,
+    /gh release upload/,
+    /gh release edit/,
+    /skopeo copy/,
+    /yarn/,
+  ]) {
+    assert.ok(!calls.some((call) => forbidden.test(call)), `refused run must not ${forbidden}`);
+  }
 });
 
 test('--dry-run makes no stub call and prints the commands it would run', () => {
