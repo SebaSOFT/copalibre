@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -86,6 +94,9 @@ function arm64Archive(name, platform = { os: 'linux', architecture: 'arm64' }) {
 }
 
 function pack(dir) {
+  // Buildx stores blobs read-only; the fixtures do the same.
+  const blobs = join(dir, 'blobs', 'sha256');
+  for (const name of readdirSync(blobs)) chmodSync(join(blobs, name), 0o444);
   const tar = `${dir}.tar`;
   execFileSync('tar', ['-cf', tar, '-C', dir, '.']);
   return tar;
@@ -145,5 +156,45 @@ test('refuses two inputs that claim the same platform', () => {
   assert.throws(
     () => assembleArchives(join(root, 'clash.tar'), [first, second]),
     /both claim linux\/amd64/,
+  );
+});
+
+test('accepts a read-only blob that both inputs contain', () => {
+  const amd64Dir = join(root, 'shared-amd64');
+  const arm64Dir = join(root, 'shared-arm64');
+  // The empty layer every Buildx image carries: the same bytes, so the same blob, in both halves.
+  const shared = Buffer.from('shared empty layer');
+  for (const [dir, architecture] of [
+    [amd64Dir, 'amd64'],
+    [arm64Dir, 'arm64'],
+  ]) {
+    const config = blob(dir, {
+      os: 'linux',
+      architecture,
+      rootfs: { type: 'layers', diff_ids: [] },
+    });
+    const layer = blob(dir, shared);
+    const manifest = blob(dir, {
+      schemaVersion: 2,
+      mediaType: OCI_MANIFEST,
+      config: { mediaType: CONFIG_TYPE, ...config },
+      layers: [{ mediaType: 'application/vnd.oci.image.layer.v1.tar', ...layer }],
+    });
+    writeFileSync(
+      join(dir, 'index.json'),
+      JSON.stringify({
+        schemaVersion: 2,
+        mediaType: OCI_INDEX,
+        manifests: [{ mediaType: OCI_MANIFEST, ...manifest }],
+      }),
+    );
+    writeFileSync(join(dir, 'oci-layout'), JSON.stringify({ imageLayoutVersion: '1.0.0' }));
+  }
+  const out = join(root, 'shared.tar');
+  assembleArchives(out, [pack(amd64Dir), pack(arm64Dir)]);
+  const index = readIndex(unpack(out, 'shared-out'));
+  assert.deepEqual(
+    index.manifests.map((m) => m.platform.architecture),
+    ['amd64', 'arm64'],
   );
 });

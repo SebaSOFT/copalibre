@@ -18,11 +18,13 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -174,7 +176,19 @@ function copyBlobs(srcDir, outDir) {
   const from = join(srcDir, 'blobs', 'sha256');
   const to = join(outDir, 'blobs', 'sha256');
   mkdirSync(to, { recursive: true });
-  for (const name of readdirSync(from)) copyFileSync(join(from, name), join(to, name));
+  for (const name of readdirSync(from)) {
+    const target = join(to, name);
+    // Blobs are named by their digest, so a blob another input already supplied is the same
+    // bytes. Buildx archives store blobs read-only, and the halves share layers (the empty
+    // layer at least), so copying over it would fail with EACCES.
+    if (existsSync(target)) {
+      if (statSync(target).size !== statSync(join(from, name)).size) {
+        throw new Error(`blob ${name} differs in size between inputs`);
+      }
+      continue;
+    }
+    copyFileSync(join(from, name), target);
+  }
 }
 
 /**
