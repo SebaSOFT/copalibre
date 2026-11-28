@@ -3,8 +3,10 @@ import { test } from 'node:test';
 import {
   compareVersions,
   expectedAssetNames,
+  fetchInputs,
   formatReport,
   indexPlatforms,
+  isAbsentResponse,
   newestStableVersion,
   newestVersion,
   releaseProblems,
@@ -230,4 +232,72 @@ test('the newest version counts pre-releases; the newest stable version does not
   assert.equal(newestVersion(releases), '2.0.1-rc.1');
   assert.equal(newestStableVersion(releases), '2.0.0');
   assert.equal(newestVersion([]), null);
+});
+
+test('a prerelease identifier compares dot by dot, numerically where it is numeric', () => {
+  assert.ok(compareVersions('2.0.0-rc.9', '2.0.0-rc.10') < 0, 'rc.9 sorts before rc.10');
+  assert.ok(compareVersions('1.2.10', '1.2.9') > 0);
+  assert.ok(compareVersions('2.0.0-rc.1', '2.0.0') < 0);
+  assert.ok(compareVersions('2.0.0-1', '2.0.0-alpha') < 0, 'numeric before alphanumeric');
+  assert.ok(compareVersions('2.0.0-alpha.1', '2.0.0-alpha') > 0, 'more identifiers is larger');
+  assert.equal(compareVersions('2.0.0-rc.10', '2.0.0-rc.10'), 0);
+});
+
+/** A gh stand-in: the first reply whose key contains the match text; an Error is thrown. */
+function fakeGh(replies) {
+  return (args) => {
+    const key = args.join(' ');
+    for (const [match, reply] of replies) {
+      if (!key.includes(match)) continue;
+      if (reply instanceof Error) throw reply;
+      return reply;
+    }
+    throw new Error(`unexpected gh call: ${key}`);
+  };
+}
+
+const ghFailure = (stderr) => Object.assign(new Error('gh failed'), { stderr });
+
+test('a 422 "No commit found" is an absent tag, reported without a crash', () => {
+  assert.equal(
+    isAbsentResponse('gh: No commit found for SHA: v2.0.1 (HTTP 422)'),
+    true,
+  );
+  assert.equal(isAbsentResponse('gh: Not Found (HTTP 404)'), true);
+  assert.equal(isAbsentResponse('gh: Bad credentials (HTTP 401)'), false);
+
+  const run = fakeGh([
+    ['commits/v2.0.1', ghFailure('gh: No commit found for SHA: v2.0.1 (HTTP 422)')],
+    ['releases/tags/v2.0.1', ghFailure('gh: Not Found (HTTP 404)')],
+    ['tagName,isDraft', '[]'],
+    ['--exclude-drafts', '[]'],
+  ]);
+  const facts = fetchInputs('2.0.1', {
+    run,
+    inspect: () => ({ error: 'cannot read the ref: manifest unknown' }),
+  });
+  assert.equal(facts.tagCommit, null);
+  assert.equal(facts.release, null);
+  assert.equal(facts.draft, false);
+  const { problems } = releaseProblems(facts);
+  assert.ok(problems.includes('tag v2.0.1 does not exist'));
+  assert.ok(problems.includes('release v2.0.1 does not exist'));
+});
+
+test('a missing release with a draft of the same tag is reported as a draft, not as missing', () => {
+  const run = fakeGh([
+    ['commits/v2.0.1', `${REVISION}\n`],
+    ['releases/tags/v2.0.1', ghFailure('gh: Not Found (HTTP 404)')],
+    ['tagName,isDraft', '[{"tagName":"v2.0.1","isDraft":true}]'],
+    ['--exclude-drafts', '[]'],
+  ]);
+  const facts = fetchInputs('2.0.1', {
+    run,
+    inspect: () => ({ error: 'cannot read the ref: manifest unknown' }),
+  });
+  assert.equal(facts.draft, true);
+  const { problems } = releaseProblems(facts);
+  assert.ok(problems.includes('release v2.0.1 is still a draft'));
+  assert.ok(!problems.some((p) => p.startsWith('missing asset')));
+  assert.ok(!problems.some((p) => p.includes('does not exist')));
 });

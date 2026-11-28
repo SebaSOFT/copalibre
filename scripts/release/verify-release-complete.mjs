@@ -51,8 +51,26 @@ export function expectedAssetNames() {
 }
 
 /**
- * Orders two versions by their numeric core, then pre-release before release. Pre-release
- * identifiers are compared as strings.
+ * Compares two pre-release identifiers by the semver rules: numeric identifiers numerically, and
+ * a numeric identifier below an alphanumeric one. Numeric identifiers have no leading zeros, so a
+ * longer one is the larger.
+ *
+ * @param {string} a
+ * @param {string} b
+ * @returns {number} negative, zero or positive
+ */
+function comparePrereleaseIdentifier(a, b) {
+  const numericA = /^\d+$/.test(a);
+  const numericB = /^\d+$/.test(b);
+  if (numericA && numericB) return a.length !== b.length ? a.length - b.length : (a < b ? -1 : a > b ? 1 : 0);
+  if (numericA !== numericB) return numericA ? -1 : 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Orders two versions by semver: the numeric core part by part, then a pre-release before its
+ * release, and pre-release identifiers dot by dot (rc.9 before rc.10). Build metadata is not part
+ * of these versions.
  *
  * @param {string} a
  * @param {string} b
@@ -70,7 +88,13 @@ export function compareVersions(a, b) {
   if (left[4] === right[4]) return 0;
   if (left[4] === undefined) return 1;
   if (right[4] === undefined) return -1;
-  return left[4] < right[4] ? -1 : 1;
+  const leftIds = left[4].split('.');
+  const rightIds = right[4].split('.');
+  for (let i = 0; i < Math.min(leftIds.length, rightIds.length); i += 1) {
+    const difference = comparePrereleaseIdentifier(leftIds[i], rightIds[i]);
+    if (difference !== 0) return difference;
+  }
+  return leftIds.length - rightIds.length;
 }
 
 /**
@@ -106,6 +130,18 @@ export function indexPlatforms(indexJson) {
 }
 
 /**
+ * True when a failed gh call says the thing it named does not exist: HTTP 404, or the commits
+ * endpoint's HTTP 422 "No commit found" for a tag that is missing.
+ *
+ * @param {unknown} stderr the stderr of the failed call
+ * @returns {boolean}
+ */
+export function isAbsentResponse(stderr) {
+  const text = String(stderr ?? '');
+  return text.includes('HTTP 404') || (text.includes('HTTP 422') && text.includes('No commit found'));
+}
+
+/**
  * @param {string} hex a SHA-256 in the form GitHub reports ("sha256:<hex>") or bare hex
  * @returns {string} the bare hex digest
  */
@@ -118,6 +154,7 @@ export function bareHex(hex) {
  * @property {string} version
  * @property {{ draft: boolean, prerelease: boolean, assets: { name: string }[] } | null} release
  *   the Release of v<version>, or null when none exists
+ * @property {boolean} draft true when no published release exists but a draft of v<version> does
  * @property {string | null} tagCommit the commit the tag names, or null when the tag is missing
  * @property {{ version: string, revision: string, images: { name: string, indexDigest: string }[], assets: { name: string, sha256: string }[] } | null} manifest
  *   the parsed release-manifest.json, or null when the release has none
@@ -135,7 +172,7 @@ export function bareHex(hex) {
  * @returns {{ problems: string[], notes: string[] }} problems fail the check; notes do not
  */
 export function releaseProblems(facts) {
-  const { version, release, tagCommit, manifest, assetDigests, images, latest } = facts;
+  const { version, release, draft, tagCommit, manifest, assetDigests, images, latest } = facts;
   const problems = [];
   const notes = [];
   const tag = `v${version}`;
@@ -151,7 +188,9 @@ export function releaseProblems(facts) {
   }
 
   if (release === null) {
-    problems.push(`release ${tag} does not exist`);
+    problems.push(
+      draft ? `release ${tag} is still a draft` : `release ${tag} does not exist`,
+    );
   } else {
     if (release.draft) problems.push(`release ${tag} is still a draft`);
     if (release.prerelease !== isPrerelease(version)) {
@@ -255,27 +294,39 @@ export function formatReport(version, { problems, notes }, format) {
 }
 
 /**
- * Runs gh and returns its stdout. A 404 resolves to null, so a missing release or tag is a
- * failed check rather than a crash. Any other failure stops the run.
+ * @param {string[]} args
+ * @returns {string} the stdout of `gh <args>`; throws with the error's stderr when gh fails
+ */
+function execGh(args) {
+  return execFileSync('gh', args, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 64 * 1024 * 1024,
+  });
+}
+
+/**
+ * Runs one gh call through `run`. A missing release or tag (see isAbsentResponse) resolves to null,
+ * so it is a failed check rather than a crash. Any other failure stops the run.
  *
  * @param {string[]} args
+ * @param {(args: string[]) => string} run
  * @returns {string | null}
  */
-function gh(args) {
+function ghOrNull(args, run) {
   try {
-    return execFileSync('gh', args, {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      maxBuffer: 64 * 1024 * 1024,
-    });
+    return run(args);
   } catch (error) {
-    if (String(error.stderr).includes('HTTP 404')) return null;
+    if (isAbsentResponse(error.stderr)) return null;
     throw error;
   }
 }
 
-/** @returns {{ tagName: string, isPrerelease: boolean }[]} the published releases, drafts left out */
-function listReleases() {
+/**
+ * @param {(args: string[]) => string | null} gh
+ * @returns {{ tagName: string, isPrerelease: boolean }[]} the published releases, drafts left out
+ */
+function listReleases(gh) {
   return JSON.parse(
     gh([
       'release',
@@ -319,14 +370,24 @@ function inspectRef(ref) {
  * Gathers every network fact for one version. Each fact is read once.
  *
  * @param {string} version
+ * @param {{ run?: (args: string[]) => string, inspect?: (ref: string) => object }} [io] the gh and
+ *   skopeo calls; the defaults run the real executables, tests inject fakes
  * @returns {ReleaseFacts}
  */
-export function fetchInputs(version) {
+export function fetchInputs(version, { run = execGh, inspect = inspectRef } = {}) {
+  const gh = (args) => ghOrNull(args, run);
   const tag = `v${version}`;
   const tagJson = gh(['api', `repos/{owner}/{repo}/commits/${tag}`, '--jq', '.sha']);
   const tagCommit = tagJson === null ? null : tagJson.trim();
   const releaseJson = gh(['api', `repos/{owner}/{repo}/releases/tags/${tag}`]);
   const release = releaseJson === null ? null : JSON.parse(releaseJson);
+  // A draft has no tag path (the call above answers 404), so the listing, which includes drafts,
+  // tells a draft from a release that was never made.
+  const draft =
+    release === null &&
+    JSON.parse(gh(['release', 'list', '--limit', '200', '--json', 'tagName,isDraft']) ?? '[]').some(
+      (entry) => entry.tagName === tag && entry.isDraft,
+    );
 
   const scratch = mkdtempSync(join(tmpdir(), 'verify-release-complete-'));
   try {
@@ -354,21 +415,22 @@ export function fetchInputs(version) {
     const images = {};
     for (const { name, repo } of IMAGES) {
       const ref = `${REGISTRY}/${repo}:${version}`;
-      images[name] = { ref, ...inspectRef(ref) };
+      images[name] = { ref, ...inspect(ref) };
     }
 
     let latest = null;
-    if (!isPrerelease(version) && newestStableVersion(listReleases()) === version) {
+    if (!isPrerelease(version) && newestStableVersion(listReleases(gh)) === version) {
       latest = {};
       for (const { name, repo } of IMAGES) {
         const ref = `${REGISTRY}/${repo}:latest`;
-        latest[name] = { ref, ...inspectRef(ref) };
+        latest[name] = { ref, ...inspect(ref) };
       }
     }
 
     return {
       version,
       release,
+      draft,
       tagCommit,
       manifest,
       assetDigests,
@@ -380,6 +442,8 @@ export function fetchInputs(version) {
   }
 }
 
+const ghOrNullDefault = (args) => ghOrNull(args, execGh);
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
   const option = (flag) => {
@@ -388,7 +452,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   };
   try {
     if (args.includes('--newest')) {
-      const newest = newestVersion(listReleases());
+      const newest = newestVersion(listReleases(ghOrNullDefault));
       if (!newest) {
         process.stderr.write('verify-release-complete: no published release\n');
         process.exit(1);
