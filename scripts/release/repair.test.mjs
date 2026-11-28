@@ -77,7 +77,10 @@ test('missing names exactly the assets the release lacks, in manifest order', ()
   });
   const result = repair(['missing', VERSION], f);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, 'copalibre-macos-arm64\ncopalibre.mcpb\n');
+  assert.equal(
+    result.stdout,
+    `copalibre-macos-arm64\ncopalibre.mcpb\n${MANIFEST_NAME}\n${SUMS_NAME}\n`,
+  );
 });
 
 test('assemble keeps the attached bytes and images, and fills the missing assets from the new build', () => {
@@ -192,4 +195,28 @@ test('a Smithery refusal that says already exists counts as done; any other refu
   const failed = repair(['upload', VERSION, f.out, 'copalibre.mcpb'], f);
   assert.notEqual(failed.status, 0);
   assert.match(failed.stderr, /Smithery refused 2\.0\.0/);
+});
+
+test('a release made before the manifest existed lacks exactly the manifest and checksum file', () => {
+  const f = fixture({ attached: ASSET_NAMES });
+  const result = repair(['missing', VERSION], f);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, `${MANIFEST_NAME}\n${SUMS_NAME}\n`);
+});
+
+test('assemble and upload attach the manifest and checksum file to a release that has the seven assets', () => {
+  const f = fixture({ attached: ASSET_NAMES });
+  const assembled = repair(['assemble', VERSION, f.build, f.out], f);
+  assert.equal(assembled.status, 0, assembled.stderr);
+  const uploaded = repair(['upload', VERSION, f.out, MANIFEST_NAME, SUMS_NAME], f);
+  assert.equal(uploaded.status, 0, uploaded.stderr);
+  const assets = f.stubs.readState().releases[TAG].assets;
+  assert.ok(assets.includes(MANIFEST_NAME));
+  assert.ok(assets.includes(SUMS_NAME));
+  const manifest = JSON.parse(readFileSync(join(f.out, MANIFEST_NAME), 'utf8'));
+  assert.deepEqual(
+    manifest.images.map(({ name }) => name),
+    ['runtime', 'web'],
+    'the images come from the registry',
+  );
 });

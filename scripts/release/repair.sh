@@ -67,7 +67,7 @@ cmd_missing() {
   attached=$(attached_names "v$version")
   while IFS= read -r name; do
     grep -qxF -- "$name" <<<"$attached" || echo "$name"
-  done < <(asset_names)
+  done < <(asset_names; printf '%s\n' release-manifest.json SHA256SUMS)
 }
 
 cmd_assemble() {
