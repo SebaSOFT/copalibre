@@ -230,7 +230,13 @@ if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true ]; then
 else
   echo "$tag is already published"
 fi
-after=$(tag_commit)
+# Publishing the draft creates the tag; the API may take a moment to resolve it.
+after=""
+for _ in 1 2 3 4 5 6; do
+  after=$(tag_commit)
+  [ -n "$after" ] && break
+  sleep "${PUBLISH_TAG_RETRY_SECONDS:-5}"
+done
 [ "$after" = "$revision" ] || die "tag $tag names '${after:-nothing}' after publishing, not $revision"
 echo "$tag names $revision"
 
