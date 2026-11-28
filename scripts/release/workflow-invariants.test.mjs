@@ -273,13 +273,9 @@ test('release.yml publishes in the order of D2, and publish.sh runs its steps in
   assert.deepEqual(publicationOrderProblems(workflows, publishSh), []);
 });
 
-test(
-  'ci.yml runs the release rehearsal on release candidates only (D6.6)',
-  { todo: 'wired in phase D (task 12.1)' },
-  () => {
-    assert.deepEqual(rehearsalProblems(workflows), []);
-  },
-);
+test('ci.yml runs the release rehearsal on release candidates only (D6.6)', () => {
+  assert.deepEqual(rehearsalProblems(workflows), []);
+});
 
 // ---- Fixture checks of the matchers, no workflow needed -----------------------------------------
 
