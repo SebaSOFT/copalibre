@@ -48,6 +48,14 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
+      # The release tooling comes from this workflow's commit, so a repair of an older tag runs the
+      # current scripts. Everything built and audited stays in the ref checkout above.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: .release-tooling
+          persist-credentials: false
+
       # Base images come from Docker Hub, which rate-limits anonymous pulls per runner address;
       # BuildKit takes them from Google's public mirror, which falls back to Docker Hub.
       - name: Pull Docker Hub images through a mirror
@@ -64,7 +72,7 @@ jobs:
       # Each platform is built on a native runner, so no emulation runs and no step can hang
       # under QEMU. assemble merges the halves offline.
       - name: Build the ${{ matrix.arch }} half
-        run: scripts/release/candidate-images.sh build-platform release-candidates linux/${{ matrix.arch }}
+        run: .release-tooling/scripts/release/candidate-images.sh build-platform release-candidates linux/${{ matrix.arch }}
 
       - name: Keep the ${{ matrix.arch }} half
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -86,6 +94,14 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
+      # The release tooling comes from this workflow's commit, so a repair of an older tag runs the
+      # current scripts. Everything built and audited stays in the ref checkout above.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: .release-tooling
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-images-*
@@ -98,10 +114,10 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Assemble the multi-platform images
-        run: scripts/release/candidate-images.sh assemble release-candidates
+        run: .release-tooling/scripts/release/candidate-images.sh assemble release-candidates
 
       - name: Scan the assembled images
-        run: scripts/release/candidate-images.sh scan release-candidates
+        run: .release-tooling/scripts/release/candidate-images.sh scan release-candidates
 
       - name: Keep the images
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -211,6 +227,14 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
+      # The release tooling comes from this workflow's commit, so a repair of an older tag runs the
+      # current scripts. Everything built and audited stays in the ref checkout above.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: .release-tooling
+          persist-credentials: false
+
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -246,8 +270,9 @@ jobs:
           if [ "$INCLUDE_IMAGES" = "true" ]; then
             images_args=(--images images/images.json)
           fi
-          node scripts/release/write-release-manifest.mjs release \
-            --version "$VERSION" --revision "$(git rev-parse HEAD)" "${images_args[@]}"
+          node .release-tooling/scripts/release/write-release-manifest.mjs release \
+            --version "$VERSION" --revision "$(git rev-parse HEAD)" \
+            --install apps/copalibre/install.sh "${images_args[@]}"
 
       - name: Keep the manifest
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

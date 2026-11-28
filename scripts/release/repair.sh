@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Repairs a published release: attaches the assets it lacks and rewrites its manifest (design D3).
-# Driven by copalibre-cli-release.yml; run it from the repository root.
+# Driven by copalibre-cli-release.yml. Two checkouts are involved, and the script takes each from
+# the right place: the release tooling (this script and write-release-manifest.mjs) from its own
+# location, and the release itself (git HEAD, apps/copalibre/install.sh) from the working
+# directory, which must be the checkout of the release tag.
 #
 #   repair.sh missing  <version>
 #       prints the asset names (write-release-manifest.mjs ASSET_NAMES) the release lacks.
@@ -18,7 +21,7 @@ set -euo pipefail
 
 REGISTRY="ghcr.io/sebasoft"
 SMITHERY_NAME="SebaSOFT/copalibre"
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+tooling=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 
 die() {
   echo "repair: $*" >&2
@@ -28,7 +31,7 @@ die() {
 # asset_names: the release's asset names, one per line, from write-release-manifest.mjs.
 asset_names() {
   # The module path goes in the environment: as an argument it would make the module run its CLI.
-  WRM_PATH="$root/scripts/release/write-release-manifest.mjs" node --input-type=module -e '
+  WRM_PATH="$tooling/scripts/release/write-release-manifest.mjs" node --input-type=module -e '
     const { pathToFileURL } = await import("node:url");
     const { ASSET_NAMES } = await import(pathToFileURL(process.env.WRM_PATH).href);
     console.log(ASSET_NAMES.join("\n"));'
@@ -85,7 +88,7 @@ cmd_assemble() {
 
   # The attached install.sh is the one the checkout's tag published: a different copy means the
   # checkout is not the release, and the manifest would describe bytes nobody attached.
-  if [ -f "$out/install.sh" ] && ! cmp -s "$out/install.sh" "$root/apps/copalibre/install.sh"; then
+  if [ -f "$out/install.sh" ] && ! cmp -s "$out/install.sh" "$PWD/apps/copalibre/install.sh"; then
     die "the attached install.sh differs from apps/copalibre/install.sh in this checkout"
   fi
 
@@ -133,9 +136,10 @@ cmd_assemble() {
     die "the attached release-manifest.json cannot be read"
   fi
 
-  node "$root/scripts/release/write-release-manifest.mjs" "$out" \
-    --version "$version" --revision "$revision" --images "$images"
-  node "$root/scripts/release/write-release-manifest.mjs" --check "$out"
+  node "$tooling/scripts/release/write-release-manifest.mjs" "$out" \
+    --version "$version" --revision "$revision" --images "$images" \
+    --install "$PWD/apps/copalibre/install.sh"
+  node "$tooling/scripts/release/write-release-manifest.mjs" --check "$out"
 }
 
 cmd_upload() {

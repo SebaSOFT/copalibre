@@ -154,3 +154,22 @@ test('publishing jobs are the only ones with write access or the Smithery key', 
     }
   }
 });
+
+test('every job that runs release tooling checks out this commit as the tooling', () => {
+  for (const name of ['release-artifacts.yml', 'copalibre-cli-release.yml']) {
+    const jobs = workflow(name).jobs;
+    for (const id of jobsRunning(jobs, /\.release-tooling\//)) {
+      const tooling = jobs[id].steps.find((step) => step.with?.path === '.release-tooling');
+      assert.ok(tooling, `${name}: ${id} checks out the tooling`);
+      assert.match(String(tooling.uses), /^actions\/checkout@/, `${name}: ${id}`);
+      assert.equal(tooling.with.ref, '${{ github.sha }}', `${name}: ${id} tooling ref`);
+      assert.equal(tooling.with['persist-credentials'], false, `${name}: ${id} credentials`);
+    }
+  }
+  const producer = workflow('release-artifacts.yml').jobs;
+  assert.deepEqual(jobsRunning(producer, /\.release-tooling\//).sort(), [
+    'images-assemble',
+    'images-build',
+    'manifest',
+  ]);
+});

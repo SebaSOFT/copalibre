@@ -7,6 +7,8 @@
 # <dir> is the merged artifact directory of release.yml: the assets at its top level (the CLI
 # binaries, copalibre.mcpb, install.sh, release-manifest.json and SHA256SUMS) and the images in
 # <dir>/images (images.json, runtime.tar, web.tar). The published commit is the manifest's revision.
+# The tooling is this script's own checkout; <dir> and the git tags are read from the working
+# directory, which is the release checkout.
 #
 # Steps, in order: draft, assets, images, release, latest, smithery. Steps 1-5 use gh and skopeo
 # only; step 6 publishes copalibre.mcpb to Smithery with the locked yarn. A pre-release (a hyphen

@@ -51,8 +51,16 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The release tooling comes from this workflow's commit, so a repair of an older tag runs the
+      # current scripts. What is built and audited stays in the ref checkout above.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: .release-tooling
+          persist-credentials: false
+
       - name: Verify the release source
-        run: node scripts/verify-release-source.mjs --mode repair
+        run: node .release-tooling/scripts/verify-release-source.mjs --mode repair
 
       - id: version
         run: |
@@ -63,7 +71,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          missing=$(scripts/release/repair.sh missing "${{ steps.version.outputs.version }}" | paste -sd' ' -)
+          missing=$(.release-tooling/scripts/release/repair.sh missing "${{ steps.version.outputs.version }}" | paste -sd' ' -)
           echo "missing=$missing" >> "$GITHUB_OUTPUT"
           if [ -n "$missing" ]; then
             echo "any=true" >> "$GITHUB_OUTPUT"
@@ -118,8 +126,16 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The release tooling comes from this workflow's commit, so a repair of an older tag runs the
+      # current scripts. What is built and audited stays in the ref checkout above.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: .release-tooling
+          persist-credentials: false
+
       - name: Verify the release source
-        run: node scripts/verify-release-source.mjs --mode repair
+        run: node .release-tooling/scripts/verify-release-source.mjs --mode repair
 
       - run: corepack enable
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -146,10 +162,10 @@ jobs:
           path: build
 
       - name: Assemble the release directory
-        run: scripts/release/repair.sh assemble "${{ needs.prepare.outputs.version }}" build release
+        run: .release-tooling/scripts/release/repair.sh assemble "${{ needs.prepare.outputs.version }}" build release
 
       - name: Attach the missing assets and publish the bundle if it was missing
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SMITHERY_API_KEY: ${{ secrets.SMITHERY_API_KEY }}
-        run: scripts/release/repair.sh upload "${{ needs.prepare.outputs.version }}" release ${{ needs.prepare.outputs.missing }}
+        run: .release-tooling/scripts/release/repair.sh upload "${{ needs.prepare.outputs.version }}" release ${{ needs.prepare.outputs.missing }}

@@ -2,11 +2,14 @@
 /**
  * Writes or checks the release manifest for one release's artifacts.
  *
- *   node scripts/release/write-release-manifest.mjs <dir> --version <v> --revision <sha> [--images <images.json>]
+ *   node scripts/release/write-release-manifest.mjs <dir> --version <v> --revision <sha> [--images <images.json>] [--install <install.sh>]
  *   node scripts/release/write-release-manifest.mjs --check <dir>
  *
- * Writing copies apps/copalibre/install.sh into <dir>, then writes release-manifest.json and
- * SHA256SUMS beside the assets. The asset set is fixed: a missing asset fails. --images names the
+ * Writing copies install.sh into <dir>, then writes release-manifest.json and SHA256SUMS beside the
+ * assets. install.sh is the one of the checkout the command runs in (apps/copalibre/install.sh under
+ * the working directory), or the file named by --install. The script's own location is never used:
+ * release tooling runs from a separate checkout of the workflow's commit, while the assets come
+ * from the release's own commit. The asset set is fixed: a missing asset fails. --images names the
  * images.json that candidate-images.sh wrote; its entries are recorded under "images".
  *
  * Checking recomputes every digest and fails on any difference from the manifest or SHA256SUMS.
@@ -145,8 +148,6 @@ export function writeRelease(dir, { version, revision, imagesFile, installScript
   writeFileSync(join(dir, SUMS_NAME), sha256sumsText(assets));
 }
 
-const installScriptPath = new URL('../../apps/copalibre/install.sh', import.meta.url).pathname;
-
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
   try {
@@ -171,7 +172,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const revision = option('--revision');
       if (!dir || !version || !revision) {
         process.stderr.write(
-          'usage: write-release-manifest.mjs <dir> --version <v> --revision <sha> [--images <file>]\n',
+          'usage: write-release-manifest.mjs <dir> --version <v> --revision <sha> [--images <file>] [--install <file>]\n',
         );
         process.exit(2);
       }
@@ -179,7 +180,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         version,
         revision,
         imagesFile: option('--images'),
-        installScript: installScriptPath,
+        installScript: option('--install') ?? join(process.cwd(), 'apps/copalibre/install.sh'),
       });
     }
   } catch (error) {

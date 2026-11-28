@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /**
  * Refuses to publish release assets unless the checked-out commit is the one the release tag
@@ -73,9 +74,15 @@ export function releaseSourceProblems(input) {
   return problems;
 }
 
-function git(args) {
+/**
+ * @param {string[]} args git arguments
+ * @param {string} repoDir the checkout to ask (the release's own, not this script's location)
+ * @returns {string | undefined} trimmed stdout, or undefined when git fails
+ */
+function git(args, repoDir) {
   try {
     return execFileSync('git', args, {
+      cwd: repoDir,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
@@ -85,18 +92,27 @@ function git(args) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const modeAt = process.argv.indexOf('--mode');
-  const mode = modeAt === -1 ? '' : (process.argv[modeAt + 1] ?? '');
+  const argValue = (flag) => {
+    const at = process.argv.indexOf(flag);
+    return at === -1 ? undefined : process.argv[at + 1];
+  };
+  const mode = argValue('--mode') ?? '';
+  // The checkout whose HEAD, package.json and tags are verified. Defaults to the working directory.
+  const repoDir = argValue('--repo-dir') ?? process.cwd();
   if (!MODES.includes(mode)) {
-    process.stderr.write(`usage: verify-release-source.mjs --mode ${MODES.join('|')}\n`);
+    process.stderr.write(
+      `usage: verify-release-source.mjs --mode ${MODES.join('|')} [--repo-dir <checkout>]\n`,
+    );
     process.exit(2);
   }
-  const version = JSON.parse(readFileSync('apps/copalibre/package.json', 'utf8')).version;
+  const version = JSON.parse(
+    readFileSync(join(repoDir, 'apps/copalibre/package.json'), 'utf8'),
+  ).version;
   const problems = releaseSourceProblems({
     mode,
     version,
-    headSha: git(['rev-parse', 'HEAD']) ?? '',
-    tagSha: git(['rev-parse', '--verify', '--quiet', `refs/tags/v${version}^{commit}`]),
+    headSha: git(['rev-parse', 'HEAD'], repoDir) ?? '',
+    tagSha: git(['rev-parse', '--verify', '--quiet', `refs/tags/v${version}^{commit}`], repoDir),
     event: process.env.GITHUB_EVENT_NAME ?? '',
     ref: process.env.GITHUB_REF ?? '',
     githubSha: process.env.GITHUB_SHA ?? '',
