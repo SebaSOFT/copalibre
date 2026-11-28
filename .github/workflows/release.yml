@@ -221,9 +221,11 @@ jobs:
       contents: write
       packages: write
     steps:
+      # publish.sh authenticates with GH_TOKEN, and nothing here pushes with git.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Verify the release source
         run: node scripts/verify-release-source.mjs --mode new-release

@@ -173,3 +173,11 @@ test('every job that runs release tooling checks out this commit as the tooling'
     'manifest',
   ]);
 });
+
+test('the publish job checks out without git credentials, since publish.sh authenticates with GH_TOKEN', () => {
+  const checkout = workflow('release.yml').jobs.publish.steps.find((step) =>
+    String(step.uses ?? '').startsWith('actions/checkout@'),
+  );
+  assert.ok(checkout, 'publish checks out the repository');
+  assert.equal(checkout.with['persist-credentials'], false);
+});
