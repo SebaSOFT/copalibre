@@ -68,26 +68,44 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           REPORT: ${{ runner.temp }}/report.md
+          ERRORS: ${{ runner.temp }}/verify-errors.txt
         run: |
           set -o pipefail
           node scripts/release/verify-release-complete.mjs --version "$VERSION" --format markdown \
-            | tee "$REPORT"
+            2>"$ERRORS" | tee "$REPORT"
 
-      # The issue is found by its exact title. It is updated by a comment, never duplicated.
+      # The issue is found by its exact title. It is updated by a comment, never duplicated. When
+      # the check stopped before it reported, its error output is the body; an empty body is refused.
       - name: Open or update the issue on failure
         if: ${{ always() && steps.verify.outcome == 'failure' }}
         env:
           VERSION: ${{ steps.version.outputs.version }}
           REPORT: ${{ runner.temp }}/report.md
+          ERRORS: ${{ runner.temp }}/verify-errors.txt
+          BODY: ${{ runner.temp }}/issue-body.md
         run: |
           set -euo pipefail
+          if [ -s "$REPORT" ]; then
+            cp "$REPORT" "$BODY"
+          elif [ -s "$ERRORS" ]; then
+            {
+              echo "The completeness check for v$VERSION stopped before it reported:"
+              echo
+              echo '```text'
+              cat "$ERRORS"
+              echo '```'
+            } > "$BODY"
+          else
+            echo "The completeness check failed with no report and no error output; no issue is posted." >&2
+            exit 1
+          fi
           title="Release v$VERSION is incomplete"
           number=$(gh issue list --state open --limit 200 --json number,title \
             --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
           if [ -n "$number" ]; then
-            gh issue comment "$number" --body-file "$REPORT"
+            gh issue comment "$number" --body-file "$BODY"
           else
-            gh issue create --title "$title" --body-file "$REPORT"
+            gh issue create --title "$title" --body-file "$BODY"
           fi
 
       - name: Close the issue when the release is complete

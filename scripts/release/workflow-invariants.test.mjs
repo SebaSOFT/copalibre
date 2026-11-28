@@ -7,7 +7,18 @@
  * this suite on a temporary copy with one change. Unset, the suite reads this repository.
  */
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
@@ -367,4 +378,63 @@ test('a repair.sh pipe without pipefail is reported, with pipefail it is not', (
     ],
   ]);
   assert.deepEqual(repairPipeProblems(guarded), []);
+});
+
+/**
+ * Runs the failure step of release-health.yml with a gh stand-in that logs its calls.
+ *
+ * @param {{ report: string, errors: string }} files the contents of the report and error files
+ * @returns {{ status: number, stderr: string, calls: string[], body: string | null }}
+ */
+function runHealthFailureStep({ report, errors }) {
+  const step = workflows
+    .get('release-health.yml')
+    .jobs.check.steps.find((entry) => entry.name === 'Open or update the issue on failure');
+  const dir = mkdtempSync(join(tmpdir(), 'health-step-'));
+  try {
+    const bin = join(dir, 'bin');
+    mkdirSync(bin);
+    const log = join(dir, 'gh.log');
+    writeFileSync(
+      join(bin, 'gh'),
+      `#!/bin/sh\necho "$*" >> "${log}"\nexit 0\n`,
+    );
+    chmodSync(join(bin, 'gh'), 0o755);
+    const reportFile = join(dir, 'report.md');
+    const errorsFile = join(dir, 'verify-errors.txt');
+    writeFileSync(reportFile, report);
+    writeFileSync(errorsFile, errors);
+    const result = spawnSync('bash', ['-c', step.run], {
+      env: {
+        PATH: `${bin}:${process.env.PATH}`,
+        RUNNER_TEMP: dir,
+        VERSION: '2.0.0',
+        REPORT: reportFile,
+        ERRORS: errorsFile,
+        BODY: join(dir, 'issue-body.md'),
+      },
+      encoding: 'utf8',
+    });
+    const calls = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
+    const body = existsSync(join(dir, 'issue-body.md'))
+      ? readFileSync(join(dir, 'issue-body.md'), 'utf8')
+      : null;
+    return { status: result.status, stderr: result.stderr, calls, body };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('the release-health failure step posts the error output when the report is empty', () => {
+  const result = runHealthFailureStep({ report: '', errors: 'verify-release-complete: boom\n' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.body, /stopped before it reported[\s\S]*verify-release-complete: boom/);
+  assert.match(result.calls.at(-1), /^issue create --title Release v2\.0\.0 is incomplete/);
+});
+
+test('the release-health failure step refuses an empty issue body', () => {
+  const result = runHealthFailureStep({ report: '', errors: '' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /no issue is posted/);
+  assert.deepEqual(result.calls, []);
 });
