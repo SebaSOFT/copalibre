@@ -142,7 +142,6 @@ test('repair.sh takes the release from the working directory and the tooling fro
       'ghcr.io/sebasoft/copalibre-web:2.0.0': '{"web":"2.0.0"}\n',
     },
     pushRaw: {},
-    smithery: 'ok',
   });
 
   const run = (args) =>

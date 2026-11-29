@@ -32,7 +32,6 @@
     "@eslint/js": "^10.0.1",
     "@lhci/cli": "0.15.1",
     "@playwright/test": "^1.65.1",
-    "@smithery/cli": "4.11.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.11",
     "conventional-changelog-cli": "^5.0.0",

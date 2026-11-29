@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes one release in six steps (see RELEASE.md, "What happens automatically on merge"). Each step prints "==> <step>" and is
+# Publishes one release in five steps (see RELEASE.md, "What happens automatically on merge"). Each step prints "==> <step>" and is
 # idempotent, so a re-run finishes a release with the same artifacts.
 #
 #   publish.sh [--dry-run] <version> <dir>
@@ -10,9 +10,8 @@
 # The tooling is this script's own checkout; <dir> and the git tags are read from the working
 # directory, which is the release checkout.
 #
-# Steps, in order: draft, assets, images, release, latest, smithery. Steps 1-5 use gh and skopeo
-# only; step 6 publishes copalibre.mcpb to Smithery with the locked yarn. Before the draft, the
-# script refuses a tag that names another commit. `latest` moves only for the newest stable
+# Steps, in order: draft, assets, images, release, latest. They use gh and skopeo only. Before the
+# draft, the script refuses a tag that names another commit. `latest` moves only for the newest stable
 # release: a pre-release, or a backport older than another stable tag, leaves `latest` and the
 # GitHub "Latest" mark where they are.
 #
@@ -23,7 +22,6 @@
 set -euo pipefail
 
 REGISTRY="ghcr.io/sebasoft"
-SMITHERY_NAME="SebaSOFT/copalibre"
 
 die() {
   echo "publish: $*" >&2
@@ -180,18 +178,6 @@ newest_stable() {
       process.stdout.write(newer.length === 0 ? "true" : "false");'
 }
 
-publish_smithery() {
-  local output
-  if output=$(yarn smithery mcp publish "$dir/copalibre.mcpb" -n "$SMITHERY_NAME" 2>&1); then
-    printf '%s\n' "$output"
-  elif grep -qi 'already exists' <<<"$output"; then
-    echo "Smithery already has $version"
-  else
-    printf '%s\n' "$output" >&2
-    die "Smithery refused $version"
-  fi
-}
-
 check_inputs
 revision=$(json_get "$manifest" revision)
 
@@ -222,8 +208,6 @@ if [ "$dry_run" = true ]; then
   else
     echo "would run: candidate-images.sh publish $dir/images $REGISTRY/copalibre:latest $REGISTRY/copalibre-web:latest"
   fi
-  step smithery
-  echo "would run: yarn smithery mcp publish $dir/copalibre.mcpb -n $SMITHERY_NAME"
   exit 0
 fi
 
@@ -300,5 +284,3 @@ else
   publish_ref "$REGISTRY/copalibre-web:latest" web
 fi
 
-step smithery
-publish_smithery

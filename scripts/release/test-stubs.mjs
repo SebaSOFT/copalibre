@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { join } from 'node:path';
 
 /**
- * Test-only stand-ins for the gh, skopeo and yarn executables. Each stub is a Node script that
+ * Test-only stand-ins for the gh and skopeo executables. Each stub is a Node script that
  * appends its argv to a log and answers from a JSON state file, so a test controls what the
  * "network" holds and reads back every call in order. Not used by the release itself.
  *
@@ -12,7 +12,6 @@ import { join } from 'node:path';
  *                                            the names `gh api .../tags` lists
  *   raw:      { [ref]: string }              what `skopeo inspect --raw docker://<ref>` prints
  *   pushRaw:  { [ref]: string }              what `skopeo copy` leaves at <ref>
- *   smithery: 'ok' | 'already exists' | 'fail'
  * Attached assets are kept as files under <state dir>/attached/<name>.
  */
 
@@ -107,17 +106,6 @@ if (args[0] === 'copy') {
 }
 `;
 
-const YARN = `
-const state = load();
-if (args[0] === 'smithery' && args[1] === 'mcp' && args[2] === 'publish') {
-  if (state.smithery === 'already exists') fail('Error: version already exists on Smithery');
-  if (state.smithery === 'fail') fail('Error: Smithery is down');
-  console.log('published');
-} else {
-  fail('stub: unexpected yarn ' + args.join(' '));
-}
-`;
-
 /**
  * Writes the stub executables into a bin directory, plus an empty state file.
  *
@@ -137,7 +125,7 @@ export function installStubs(dir) {
   const stateFile = join(stateDir, 'state.json');
   mkdirSync(bin, { recursive: true });
   mkdirSync(stateDir, { recursive: true });
-  for (const [name, body] of Object.entries({ gh: GH, skopeo: SKOPEO, yarn: YARN })) {
+  for (const [name, body] of Object.entries({ gh: GH, skopeo: SKOPEO })) {
     const file = join(bin, name);
     writeFileSync(file, `#!${process.execPath}\n${COMMON}${body}`);
     chmodSync(file, 0o755);

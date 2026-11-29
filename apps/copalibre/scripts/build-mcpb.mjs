@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Packages the copalibre MCP server into an MCPB bundle (.mcpb, ZIP format)
-// for distribution on Smithery and client desktop tools. Dynamically resolves
+// for client desktop tools. Dynamically resolves
 // the version from apps/copalibre/package.json to guarantee manifest version parity.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

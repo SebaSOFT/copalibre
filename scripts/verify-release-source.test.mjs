@@ -144,7 +144,7 @@ test('only the repair publish job runs repair.sh upload, after the repair source
   assert.ok(check >= 0 && check < upload, 'the source is verified before uploading');
 });
 
-test('publishing jobs are the only ones with write access or the Smithery key', () => {
+test('publishing jobs are the only ones with write access', () => {
   for (const [name, publisher] of [
     ['release.yml', 'publish'],
     ['copalibre-cli-release.yml', 'publish-missing'],
@@ -153,8 +153,6 @@ test('publishing jobs are the only ones with write access or the Smithery key', 
     for (const [id, job] of Object.entries(jobs)) {
       const writes = job.permissions?.contents === 'write';
       assert.equal(writes, id === publisher, `${name}: ${id} contents write`);
-      const holdsKey = JSON.stringify(job).includes('SMITHERY_API_KEY');
-      if (holdsKey) assert.equal(id, publisher, `${name}: ${id} holds the Smithery key`);
     }
   }
 });

@@ -15,13 +15,10 @@
 #       attached manifest's; a release without one reads its images from the registry with
 #       skopeo inspect --raw. The digests of attached assets stay as they are.
 #   repair.sh upload   <version> <out-dir> <missing-name>...
-#       uploads the missing assets, publishes copalibre.mcpb to Smithery when it was one of them
-#       (a refusal that says "already exists" counts as done), then uploads the manifest and
-#       SHA256SUMS with --clobber.
+#       uploads the missing assets, then uploads the manifest and SHA256SUMS with --clobber.
 set -euo pipefail
 
 REGISTRY="ghcr.io/sebasoft"
-SMITHERY_NAME="SebaSOFT/copalibre"
 tooling=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 
 die() {
@@ -48,19 +45,6 @@ registry_digest() {
   local hash
   hash=$(skopeo inspect --raw "docker://$1" | sha256sum | cut -d' ' -f1) || return 1
   printf 'sha256:%s\n' "$hash"
-}
-
-# publish_smithery <mcpb> <version>: the same tolerance as publish.sh's smithery step.
-publish_smithery() {
-  local output
-  if output=$(yarn smithery mcp publish "$1" -n "$SMITHERY_NAME" 2>&1); then
-    printf '%s\n' "$output"
-  elif grep -qi 'already exists' <<<"$output"; then
-    echo "Smithery already has $2"
-  else
-    printf '%s\n' "$output" >&2
-    die "Smithery refused $2"
-  fi
 }
 
 cmd_missing() {
@@ -150,11 +134,6 @@ cmd_upload() {
   [ "$#" -gt 0 ] || die "upload needs the missing asset names"
   for name in "$@"; do files+=("$out/$name"); done
   gh release upload "$tag" "${files[@]}" --clobber
-  for name in "$@"; do
-    if [ "$name" = copalibre.mcpb ]; then
-      publish_smithery "$out/copalibre.mcpb" "$version"
-    fi
-  done
   gh release upload "$tag" "$out/release-manifest.json" "$out/SHA256SUMS" --clobber
 }
 

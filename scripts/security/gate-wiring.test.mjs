@@ -19,7 +19,7 @@ function ancestors(jobs, name, seen = new Set()) {
 }
 
 const PUBLISHES =
-  /docker buildx build[^\n]*--push|candidate-images\.sh publish|publish\.sh|git push|gh release (create|upload)|smithery mcp publish/;
+  /docker buildx build[^\n]*--push|candidate-images\.sh publish|publish\.sh|git push|gh release (create|upload)/;
 
 test('release blocks on the static security gate before anything is published', () => {
   const jobs = workflow('release.yml').jobs;

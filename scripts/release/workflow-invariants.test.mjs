@@ -38,14 +38,7 @@ export const TIMED_WORKFLOWS = Object.freeze([
 ]);
 
 /** The step names publish.sh runs, in the order the release requires. */
-export const PUBLISH_STEPS = Object.freeze([
-  'draft',
-  'assets',
-  'images',
-  'release',
-  'latest',
-  'smithery',
-]);
+export const PUBLISH_STEPS = Object.freeze(['draft', 'assets', 'images', 'release', 'latest']);
 
 /**
  * Publication commands. A line of a workflow `run` script that matches one of these
@@ -59,7 +52,6 @@ export const PUBLICATION_COMMANDS = Object.freeze([
   { label: 'skopeo copy', re: /\bskopeo\s+copy\b/ },
   { label: 'docker push', re: /\bdocker\s+push\b/ },
   { label: 'buildx --push', re: /\bbuildx\b.*--push\b/ },
-  { label: 'smithery mcp publish', re: /\bsmithery\s+mcp\s+publish\b/ },
   { label: 'git push', re: /\bgit\s+push\b/ },
   { label: 'candidate-images.sh publish', re: /candidate-images\.sh\s+publish\b/ },
   { label: 'repair.sh upload', re: /repair\.sh\s+upload\b/ },
@@ -248,7 +240,7 @@ export function ghTokenProblems(workflows) {
 
 /**
  * release.yml orders its jobs prepare, artifacts, verify, publish, complete, and publish.sh runs its
- * six steps in the release order.
+ * five steps in the release order.
  *
  * @param {Map<string, object>} workflows
  * @param {string} publishSh the text of scripts/release/publish.sh
@@ -342,7 +334,7 @@ test('no workflow publishes from a workflow_run trigger', () => {
   assert.deepEqual(workflowRunProblems(workflows), []);
 });
 
-test('release.yml publishes draft, assets, images, release, latest, smithery, and publish.sh runs its steps in that order', () => {
+test('release.yml publishes draft, assets, images, release, latest, and publish.sh runs its steps in that order', () => {
   assert.deepEqual(publicationOrderProblems(workflows, publishSh), []);
 });
 

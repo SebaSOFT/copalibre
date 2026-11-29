@@ -25,7 +25,7 @@ let counter = 0;
 
 /**
  * A published release: the attached assets (install.sh always the checkout's copy), a rebuilt
- * directory with every asset (the new build), and stub state for gh, skopeo and yarn.
+ * directory with every asset (the new build), and stub state for gh and skopeo.
  */
 function fixture({ attached = ASSET_NAMES.slice(0, -2), manifest } = {}) {
   counter += 1;
@@ -57,7 +57,6 @@ function fixture({ attached = ASSET_NAMES.slice(0, -2), manifest } = {}) {
       [`${REGISTRY}/copalibre-web:${VERSION}`]: WEB_RAW,
     },
     pushRaw: {},
-    smithery: 'ok',
   });
   return { work, build, out: join(work, 'out'), stubs };
 }
@@ -158,7 +157,7 @@ test('assemble refuses a missing asset that the new build did not produce', () =
   assert.match(result.stderr, /copalibre\.mcpb is missing from the new build/);
 });
 
-test('upload attaches only the missing assets, publishes the bundle, then rewrites the manifest', () => {
+test('upload attaches only the missing assets, then rewrites the manifest', () => {
   const f = fixture({ attached: ASSET_NAMES.slice(0, -2) });
   assert.equal(repair(['assemble', VERSION, f.build, f.out], f).status, 0);
   const result = repair(['upload', VERSION, f.out, 'copalibre.mcpb'], f);
@@ -167,34 +166,19 @@ test('upload attaches only the missing assets, publishes the bundle, then rewrit
   const mcpbUpload = calls.findIndex((c) =>
     c.startsWith(`gh release upload ${TAG} ${join(f.out, 'copalibre.mcpb')} --clobber`),
   );
-  const smithery = calls.findIndex((c) => c.startsWith('yarn smithery mcp publish'));
   const manifestUpload = calls.findIndex((c) =>
     c.startsWith(`gh release upload ${TAG} ${join(f.out, MANIFEST_NAME)}`),
   );
-  assert.ok(mcpbUpload >= 0 && mcpbUpload < smithery && smithery < manifestUpload);
+  assert.ok(mcpbUpload >= 0 && mcpbUpload < manifestUpload);
   assert.equal(calls.filter((c) => c.startsWith('gh release upload')).length, 2);
 });
 
-test('upload without the bundle never calls Smithery', () => {
+test('upload never runs yarn', () => {
   const f = fixture({ attached: ASSET_NAMES.slice(0, -2) });
   assert.equal(repair(['assemble', VERSION, f.build, f.out], f).status, 0);
   const result = repair(['upload', VERSION, f.out, 'copalibre-windows-x86_64.exe'], f);
   assert.equal(result.status, 0, result.stderr);
   assert.ok(!f.stubs.calls().some((c) => c.startsWith('yarn')));
-});
-
-test('a Smithery refusal that says already exists counts as done; any other refusal fails', () => {
-  const f = fixture({ attached: ASSET_NAMES.slice(0, -2) });
-  assert.equal(repair(['assemble', VERSION, f.build, f.out], f).status, 0);
-  f.stubs.writeState({ ...f.stubs.readState(), smithery: 'already exists' });
-  const again = repair(['upload', VERSION, f.out, 'copalibre.mcpb'], f);
-  assert.equal(again.status, 0, again.stderr);
-  assert.match(again.stdout, /Smithery already has 2\.0\.0/);
-
-  f.stubs.writeState({ ...f.stubs.readState(), smithery: 'fail' });
-  const failed = repair(['upload', VERSION, f.out, 'copalibre.mcpb'], f);
-  assert.notEqual(failed.status, 0);
-  assert.match(failed.stderr, /Smithery refused 2\.0\.0/);
 });
 
 test('a release made before the manifest existed lacks exactly the manifest and checksum file', () => {
