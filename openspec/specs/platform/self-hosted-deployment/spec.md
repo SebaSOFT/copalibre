@@ -1363,12 +1363,22 @@ The upgrade SHALL run doctor once the stack is up and SHALL exit non-zero, leavi
 
 ### Requirement: The upgrade is proven from published releases
 
-The repository SHALL run, for release candidates, an upgrade from the published images of 1.2.6 and of the oldest supported release to the candidate, and SHALL fail when data is lost, a sign-in fails or doctor fails afterwards.
+The repository SHALL run, for release candidates, an upgrade from the published images of the newest stable release, of 1.2.6 and of the oldest supported release to the candidate, and SHALL fail when data is lost, a sign-in fails or doctor fails afterwards. A release candidate SHALL fail when the newest stable release is missing from that set or from the compose fingerprints the upgrade recognizes.
 
 #### Scenario: Upgrading a published 1.2.6 installation
 
 - **WHEN** the release-candidate run installs 1.2.6 from its published images, loads a tournament with results, and upgrades with the candidate CLI and images
 - **THEN** the tournament and its results are present, an administrator signs in, and doctor passes
+
+#### Scenario: The newest release is not in the upgrade set
+
+- **WHEN** a release candidate runs after `v2.1.0` is tagged, and the upgrade set or the compose fingerprints do not include 2.1.0
+- **THEN** the release candidate fails and names what is missing
+
+#### Scenario: Routine pull requests are not blocked by a new tag
+
+- **WHEN** a pull request into `develop` runs right after a release is tagged
+- **THEN** the upgrade-set check does not run, so the pull request is not failed by the missing follow-up
 
 ### Requirement: Doctor does not report shipped email defaults as configured
 

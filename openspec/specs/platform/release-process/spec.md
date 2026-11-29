@@ -83,11 +83,15 @@ move the `latest` tag, so a self-hoster pulling `latest` never silently receives
   to before
 
 ### Requirement: Container release artifact
-The release workflow `.github/workflows/release.yml` SHALL produce multi-architecture container images supporting both `linux/amd64` and `linux/arm64` architectures via QEMU and Docker Buildx, tagged with the active product release version.
+The release workflow `.github/workflows/release.yml` SHALL produce multi-architecture container images supporting both `linux/amd64` and `linux/arm64` architectures, each platform built on a runner of its own architecture without emulation, combined into one image index per image, and tagged with the active product release version.
 
 #### Scenario: Running release image on ARM64 / Apple Silicon
 - **WHEN** an operator pulls `ghcr.io/sebasoft/copalibre:2.0.0` on an Apple Silicon or ARM64 Linux host
 - **THEN** Docker selects the native `linux/arm64` manifest without platform mismatch warnings or missing image errors.
+
+#### Scenario: The arm64 image is not built under emulation
+- **WHEN** the release or a release candidate builds the `linux/arm64` image
+- **THEN** the build runs on an arm64 runner, and the published index lists the `linux/amd64` and `linux/arm64` manifests that were built and scanned
 
 ### Requirement: Release documentation consistency
 Release preparation SHALL review the changelog, product version references, installation and upgrade commands, deployment examples and translated help against the shipping implementation.
@@ -238,7 +242,7 @@ Every new release SHALL pass security assurance for its exact source revision an
 
 ### Requirement: Every published asset matches verified release evidence
 
-Every published installer, CLI binary, MCP bundle and container image SHALL match trusted security evidence for its exact source revision and final artifact digest. Existing-release uploads SHALL match the release tag's commit. New tags SHALL name the verified revision. Manual dispatch, downstream workflows and asset repair SHALL enforce the same checks; a version string or upstream success alone SHALL NOT authorize publication.
+Every published installer, CLI binary, MCP bundle and container image SHALL match trusted security evidence for its exact source revision and final artifact digest. Existing-release uploads SHALL match the release tag's commit. New tags SHALL name the verified revision. Manual dispatch and asset repair SHALL enforce the same checks; a version string or upstream success alone SHALL NOT authorize publication.
 
 #### Scenario: Manual CLI dispatch selects another commit with the same version
 
@@ -247,9 +251,9 @@ Every published installer, CLI binary, MCP bundle and container image SHALL matc
 
 #### Scenario: Downstream workflow consumes checked candidates
 
-- **WHEN** the CLI publisher is triggered by an upstream release workflow
-- **THEN** it validates the trusted originating run, source/tag binding and final installer/binary digests before upload
-- **AND** a successful upstream conclusion without matching evidence cannot authorize publication
+- **WHEN** the release workflow's publishing job publishes a new version from candidates its earlier jobs built
+- **THEN** every asset and image it publishes was built in the same run from the commit it tags, and each digest is compared with the run's release manifest before upload
+- **AND** no other workflow is triggered to publish release assets
 
 #### Scenario: Missing asset is rebuilt or repaired
 
@@ -273,8 +277,8 @@ Publication tools and their resolved dependencies SHALL be pinned and included i
 
 #### Scenario: MCP publication uses verified bytes
 
-- **WHEN** an MCP bundle is attached to GitHub and published to its registry
-- **THEN** both destinations receive the bundle matching its verified digest through pinned, audited tooling
+- **WHEN** an MCP bundle is published
+- **THEN** it is attached to the GitHub Release only, as the bundle whose digest the release manifest records, and no external MCP registry receives it
 
 ### Requirement: Security evidence survives failed release checks
 
@@ -304,3 +308,70 @@ once in the section.
 #### Scenario: Tooling changes
 - **WHEN** a pull request changes CI, tests or a repository check
 - **THEN** its entry is under "Contributors"
+
+### Requirement: Release candidates rehearse the release
+Every release candidate SHALL build every artifact the release would publish, with the same build steps the release uses, and SHALL check the publication inputs without publishing anything. A rehearsal failure SHALL fail the release candidate.
+
+#### Scenario: A release step needs a file nothing built
+- **WHEN** a release candidate's rehearsal reaches a step whose input was not produced by an earlier step
+- **THEN** the rehearsal fails on the release-candidate pull request, before any merge to `main`
+
+#### Scenario: The rehearsal publishes nothing
+- **WHEN** a rehearsal finishes
+- **THEN** no image was pushed, no tag was created, and no GitHub Release, release asset or registry package was created or changed
+
+### Requirement: A release becomes public only when complete
+A new release SHALL build every artifact before publishing any. It SHALL attach every asset to a draft GitHub Release, push the versioned images, and only then publish the Release and its tag. It SHALL move `latest` after the Release is public.
+
+#### Scenario: An asset fails to build
+- **WHEN** any artifact of a new version fails to build or scan
+- **THEN** no image, tag or published GitHub Release exists for that version
+
+#### Scenario: Publication fails before the Release is public
+- **WHEN** a step fails after the draft was created but before it was published
+- **THEN** the Release stays a draft, `latest` is unchanged, and re-running the failed job completes the release with the same artifacts
+
+### Requirement: Release work is bounded in time
+Every job in the continuous-integration, release, CLI build-check, CLI repair, release-artifact and release-health workflows SHALL declare a time limit. A job that exceeds its limit SHALL fail instead of waiting for someone to cancel it.
+
+#### Scenario: A build stops producing output
+- **WHEN** an image or CLI build hangs
+- **THEN** its job fails when its time limit passes, and the run reports the failure
+
+### Requirement: A published release is verified complete
+After a release, and daily, the repository SHALL check that the newest release has its tag on the recorded commit, is published with the right pre-release flag, holds exactly the expected assets with recorded digests, and has both images for amd64 and arm64 with recorded digests. A failed check SHALL be reported.
+
+#### Scenario: A release lacks an asset
+- **WHEN** the newest release is missing an installer, binary, MCP bundle, manifest or checksum file
+- **THEN** the completeness check fails and names each missing asset
+
+#### Scenario: The daily check finds an incomplete release
+- **WHEN** the scheduled check fails
+- **THEN** an open issue names the release and what is missing, and a later failure updates that issue instead of opening another
+
+#### Scenario: `latest` points elsewhere
+- **WHEN** the newest stable release's images do not carry the `latest` tag
+- **THEN** the completeness check fails
+
+### Requirement: Release workflow structure is checked on every pull request
+Every pull request SHALL check that:
+- every release and CI job declares a time limit;
+- every build step's inputs are produced earlier in the same job;
+- publication commands appear only in publishing jobs;
+- no workflow publishes from a `workflow_run` trigger;
+- the release publishes in the order this specification requires.
+
+#### Scenario: A publishing command is added to the CI workflow
+- **WHEN** a pull request adds an image push, release upload or registry publication outside the publishing jobs
+- **THEN** the pull request's checks fail and name the workflow and job
+
+#### Scenario: A bundle step is added without its build
+- **WHEN** a job runs the MCPB or binary build without first compiling and bundling the CLI in that job
+- **THEN** the pull request's checks fail
+
+### Requirement: Exact companion versions are guarded
+The dependency guard SHALL fail when a root dependency that must equal the exact version a companion tool depends on differs from it, or when more than one version of it is locked. The root `lighthouse` pin and `@lhci/cli`'s `lighthouse` dependency are such a pair.
+
+#### Scenario: Lighthouse is bumped alone
+- **WHEN** the root `lighthouse` version changes while `@lhci/cli` still depends on another exact version
+- **THEN** the dependency guard fails and names both versions

@@ -7,24 +7,39 @@ function workflow(name) {
   return parse(readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), 'utf8'));
 }
 
+/** Every job the given job waits for, directly or through another job. */
+function ancestors(jobs, name, seen = new Set()) {
+  for (const need of [jobs[name].needs ?? []].flat()) {
+    if (!seen.has(need)) {
+      seen.add(need);
+      ancestors(jobs, need, seen);
+    }
+  }
+  return seen;
+}
+
 const PUBLISHES =
-  /docker buildx build[^\n]*--push|candidate-images\.sh publish|git push|gh release (create|upload)|smithery mcp publish/;
+  /docker buildx build[^\n]*--push|candidate-images\.sh publish|publish\.sh|git push|gh release (create|upload)/;
 
 test('release blocks on the static security gate before anything is published', () => {
-  const steps = workflow('release.yml').jobs.release.steps;
+  const jobs = workflow('release.yml').jobs;
+  const steps = jobs.prepare.steps;
   const gate = steps.findIndex((step) => /run\.mjs --mode static/.test(step.run ?? ''));
-  const firstPublish = steps.findIndex((step) => PUBLISHES.test(step.run ?? ''));
-  assert.ok(gate >= 0, 'release runs the static gate');
-  assert.ok(firstPublish > gate, 'the gate runs before the first publication');
+  assert.ok(gate >= 0, 'prepare runs the static gate');
   assert.notEqual(steps[gate]['continue-on-error'], true);
+  assert.ok(!steps.some((step) => PUBLISHES.test(step.run ?? '')), 'prepare publishes nothing');
+  for (const name of ['artifacts', 'verify', 'publish', 'complete']) {
+    assert.ok(ancestors(jobs, name).has('prepare'), `${name} waits for the static gate`);
+  }
 });
 
 test('release records the full verdict and keeps the reports', () => {
-  const steps = workflow('release.yml').jobs.release.steps;
+  const steps = workflow('release.yml').jobs.verify.steps;
   assert.ok(steps.some((step) => /run\.mjs --mode release/.test(step.run ?? '')));
   const keep = steps.find((step) => String(step.uses ?? '').startsWith('actions/upload-artifact@'));
   assert.match(String(keep?.with?.path), /security-report/);
   assert.match(String(keep?.if), /!cancelled\(\)/);
+  assert.equal(keep?.with?.['retention-days'], 90);
 });
 
 test('every pull request runs the static gate, whatever paths changed', () => {
@@ -38,21 +53,31 @@ test('every pull request runs the static gate, whatever paths changed', () => {
 });
 
 test('release publishes only the candidate images it built and scanned', () => {
-  const steps = workflow('release.yml').jobs.release.steps;
+  const jobs = workflow('release.yml').jobs;
+  const artifacts = workflow('release-artifacts.yml');
+  // Build, assemble and scan live in the reusable producer, in that order.
+  const producer = artifacts.jobs['images-assemble'].steps.map((step) => step.run ?? '');
+  const assemble = producer.findIndex((run) => /candidate-images\.sh assemble/.test(run));
+  const scan = producer.findIndex((run) => /candidate-images\.sh scan/.test(run));
+  assert.ok(assemble >= 0 && assemble < scan, 'assemble, then scan');
+  assert.ok(
+    artifacts.jobs['images-build'].steps.some((step) => /build-platform/.test(step.run ?? '')),
+  );
+  assert.ok(ancestors(jobs, 'publish').has('artifacts'), 'publish waits for the artifacts');
+  assert.ok(ancestors(jobs, 'publish').has('verify'), 'publish waits for the verification');
+
+  // Inside publish: source check, then registry login, then publish.sh. Nothing pushes from a build.
+  const steps = jobs.publish.steps;
   const runs = steps.map((step) => step.run ?? '');
   const index = (pattern) => runs.findIndex((run) => pattern.test(run));
-  const build = index(/candidate-images\.sh build/);
-  const scan = index(/candidate-images\.sh scan/);
-  const publish = index(/candidate-images\.sh publish/);
+  const source = index(/verify-release-source\.mjs --mode new-release/);
   const login = steps.findIndex((step) =>
     String(step.uses ?? '').startsWith('docker/login-action@'),
   );
-  assert.ok(build >= 0 && build < scan && scan < publish, 'build, then scan, then publish');
-  assert.ok(login > scan && login < publish, 'registry credentials arrive after the scan');
+  const publish = index(/scripts\/release\/publish\.sh/);
+  assert.ok(source >= 0 && source < login && login < publish, 'source, then login, then publish');
   assert.ok(!runs.some((run) => /--push\b/.test(run)), 'nothing pushes straight from a build');
-  for (const position of [build, scan, publish]) {
-    assert.notEqual(steps[position]['continue-on-error'], true);
-  }
+  assert.notEqual(steps[publish]['continue-on-error'], true);
 });
 
 test('the deployment job probes the installation behind the shipped TLS edge', () => {

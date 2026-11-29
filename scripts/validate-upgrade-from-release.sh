@@ -93,8 +93,14 @@ accept() {
 ACCEPTED_BEFORE=false
 case "${FROM_VERSION}" in
   # These releases sign in natively behind their gateway; 1.0.x only through an external provider.
+  # 1.x serves the API at the root; 2.x moved every route under /api, and its gateway sends only
+  # /api/* to the API.
   1.1.* | 1.2.*)
     [ "$(accept /auth/accept-invitation)" = 200 ] || fail "the invitation could not be accepted on ${FROM_VERSION}"
+    ACCEPTED_BEFORE=true
+    ;;
+  2.*)
+    [ "$(accept /api/auth/accept-invitation)" = 200 ] || fail "the invitation could not be accepted on ${FROM_VERSION}"
     ACCEPTED_BEFORE=true
     ;;
 esac

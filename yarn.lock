@@ -7229,17 +7229,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@smithery/cli@npm:4.11.1":
-  version: 4.11.1
-  resolution: "@smithery/cli@npm:4.11.1"
-  peerDependencies:
-    zod: ^3.20.0 || ^4
-  bin:
-    smithery: dist/index.js
-  checksum: 10c0/1202c12b6cde1438bfd9f8b313611c523f9c54d8032bd0e5137ae7bafd1c7c64b92d8dc34100fb103e1ea5c20a65e3dc708b14563424a59dd88fba962a50fcf9
-  languageName: node
-  linkType: hard
-
 "@smithy/core@npm:^3.33.2":
   version: 3.36.0
   resolution: "@smithy/core@npm:3.36.0"
@@ -10563,12 +10552,11 @@ __metadata:
     "@eslint/js": "npm:^10.0.1"
     "@lhci/cli": "npm:0.15.1"
     "@playwright/test": "npm:^1.65.1"
-    "@smithery/cli": "npm:4.11.1"
     "@types/jest": "npm:^30.0.0"
     "@types/node": "npm:^26.6.11"
     conventional-changelog-cli: "npm:^5.0.0"
     eslint: "npm:10.15.0"
-    eslint-config-prettier: "npm:^10.1.8"
+    eslint-config-prettier: "npm:^10.1.9"
     eslint-plugin-astro: "npm:^3.2.2"
     eslint-plugin-react: "npm:^7.37.5"
     eslint-plugin-react-hooks: "npm:^7.1.1"
@@ -11735,14 +11723,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-config-prettier@npm:^10.1.8":
-  version: 10.1.8
-  resolution: "eslint-config-prettier@npm:10.1.8"
+"eslint-config-prettier@npm:^10.1.9":
+  version: 10.1.9
+  resolution: "eslint-config-prettier@npm:10.1.9"
   peerDependencies:
     eslint: ">=7.0.0"
   bin:
     eslint-config-prettier: bin/cli.js
-  checksum: 10c0/e1bcfadc9eccd526c240056b1e59c5cd26544fe59feb85f38f4f1f116caed96aea0b3b87868e68b3099e55caaac3f2e5b9f58110f85db893e83a332751192682
+  checksum: 10c0/e0dc423810f9877f0b72805ba4e166dc11ff801ee1a5d70f20e973aa3279abcfbffa242c248ce63f04e49a4b543aa6849d2f330bb6961b0b745f6a4c7eeaa30c
   languageName: node
   linkType: hard
 

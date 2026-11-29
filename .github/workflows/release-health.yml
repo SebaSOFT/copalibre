@@ -1,0 +1,123 @@
+name: Release health
+
+# Checks, daily, that the newest published release is complete: its
+# tag names the recorded commit, its assets are exactly the expected set with the recorded digests,
+# and both images are indexes for amd64 and arm64 with the recorded digests. A failed check opens
+# or updates the issue "Release v<v> is incomplete"; a passing check closes it.
+#
+# Scheduled runs use the default branch. A dispatch can name another version to check it.
+#
+# The check itself is scripts/release/verify-release-complete.mjs. Repair an incomplete release
+# with copalibre-cli-release.yml (gh workflow run copalibre-cli-release.yml -f ref=v<version>).
+
+on:
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to check, e.g. 2.0.0. Empty checks the newest published release.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the newest release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      VERSION_INPUT: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: version
+        name: Pick the version
+        run: |
+          set -euo pipefail
+          if [ -n "$VERSION_INPUT" ]; then
+            version="$VERSION_INPUT"
+          else
+            version=$(node scripts/release/verify-release-complete.mjs --newest)
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "not a release version: $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # skopeo reads the images with this login, which the GitHub token provides.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: verify
+        name: Verify the release is complete
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REPORT: ${{ runner.temp }}/report.md
+          ERRORS: ${{ runner.temp }}/verify-errors.txt
+        run: |
+          set -o pipefail
+          node scripts/release/verify-release-complete.mjs --version "$VERSION" --format markdown \
+            2> >(tee "$ERRORS" >&2) | tee "$REPORT"
+
+      # The issue is found by its exact title. It is updated by a comment, never duplicated. When
+      # the check stopped before it reported, its error output is the body; an empty body is refused.
+      - name: Open or update the issue on failure
+        if: ${{ always() && steps.verify.outcome == 'failure' }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REPORT: ${{ runner.temp }}/report.md
+          ERRORS: ${{ runner.temp }}/verify-errors.txt
+          BODY: ${{ runner.temp }}/issue-body.md
+        run: |
+          set -euo pipefail
+          if [ -s "$REPORT" ]; then
+            cp "$REPORT" "$BODY"
+          elif [ -s "$ERRORS" ]; then
+            {
+              echo "The completeness check for v$VERSION stopped before it reported:"
+              echo
+              echo '```text'
+              cat "$ERRORS"
+              echo '```'
+            } > "$BODY"
+          else
+            echo "The completeness check failed with no report and no error output; no issue is posted." >&2
+            exit 1
+          fi
+          title="Release v$VERSION is incomplete"
+          number=$(gh issue list --state open --limit 200 --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file "$BODY"
+          else
+            gh issue create --title "$title" --body-file "$BODY"
+          fi
+
+      - name: Close the issue when the release is complete
+        if: ${{ steps.verify.outcome == 'success' }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          title="Release v$VERSION is incomplete"
+          number=$(gh issue list --state open --limit 200 --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          if [ -n "$number" ]; then
+            gh issue close "$number" \
+              --comment "Release v$VERSION passed the completeness check on $(date -u +%F)."
+          fi

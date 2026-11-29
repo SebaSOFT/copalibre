@@ -1019,7 +1019,7 @@
         {
           "kind": "test",
           "file": "scripts/verify-release-source.test.mjs",
-          "name": "a successful upstream conclusion alone does not authorize publication"
+          "name": "workflow_run is refused in both modes, even on a successful Release on main"
         }
       ]
     },

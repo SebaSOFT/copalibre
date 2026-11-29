@@ -1,15 +1,28 @@
 name: Release
 
-# Established with the first release process. Cutting a release is: bump
-# every package.json's version (see RELEASE.md), open a develop->main pull
-# request, merge once its CI (release-gated, see ci.yml's release_candidate)
-# is green. This workflow does the rest — tag, image publish, GitHub Release
-# — triggered by the push to main that merge produces.
+# Established with the first release process. Cutting a release is: bump every package.json's
+# version (see RELEASE.md), open a develop->main pull request, merge once its CI (release-gated, see
+# ci.yml's release_candidate) is green. This workflow does the rest, triggered by the push to main
+# that merge produces.
 #
-# Idempotent by design: a merge to main that doesn't carry a new version
-# (e.g. a hotfix cherry-pick with no version bump) finds its v{version} tag
-# already exists and completes as a no-op rather than failing or double-
-# publishing.
+# Five jobs, run in this order:
+#
+#   prepare    version, state (published when v<version> exists), the dependency and Dependabot
+#              audits, and the static security gate. A failure here publishes nothing.
+#   artifacts  the reusable release-artifacts.yml: images (native amd64 and arm64, assembled and
+#              scanned offline), CLI binaries, the MCPB bundle and the release manifest. Nothing
+#              is published here, and it has no secrets.
+#   verify     downloads every artifact, checks each digest against release-manifest.json, and
+#              records the release security verdict (recorded, not blocking yet).
+#   publish    the only job with write access. It verifies the source, logs in to GHCR and runs
+#              scripts/release/publish.sh: draft Release, assets, images, the tag (by publishing the
+#              draft), latest for stable versions.
+#   complete   checks the published release against the manifest (verify-release-complete.mjs).
+#
+# Idempotent by design: a merge to main that carries no new version (a hotfix cherry-pick with no
+# version bump) finds its tag already present, so artifacts, verify, publish and complete are
+# skipped. A failed job is finished by "Re-run failed jobs", which reuses the same artifacts. A
+# repair of missing assets on an existing release is copalibre-cli-release.yml's job.
 
 on:
   push:
@@ -20,14 +33,21 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
-  release:
-    name: Cut release
+  prepare:
+    name: Prepare the release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
-      contents: write
-      packages: write
+      contents: read
       vulnerability-alerts: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      is_prerelease: ${{ steps.version.outputs.is_prerelease }}
+      state: ${{ steps.check.outputs.exists == 'true' && 'published' || 'new' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,40 +116,77 @@ jobs:
         if: steps.check.outputs.exists != 'true'
         run: node scripts/security/run.mjs --mode static --out security-report/static
 
-      - name: Pull Docker Hub images through a mirror
-        if: steps.check.outputs.exists != 'true'
-        run: |
-          echo '{"registry-mirrors":["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json
-          sudo systemctl restart docker
+  # Builds every artifact of the release from this commit. Skipped when the tag exists.
+  artifacts:
+    name: Build the release artifacts
+    needs: prepare
+    if: needs.prepare.outputs.state == 'new'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-artifacts.yml
+    with:
+      ref: ${{ github.sha }}
+      include-images: true
 
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        if: steps.check.outputs.exists != 'true'
-
-      # Base images come from Docker Hub, which rate-limits anonymous pulls per runner address;
-      # BuildKit takes them from Google's public mirror, which falls back to Docker Hub.
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: steps.check.outputs.exists != 'true'
+  verify:
+    name: Verify the release artifacts
+    needs: [prepare, artifacts]
+    if: needs.prepare.outputs.state == 'new'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      # The release verdict scans the Git history for secrets, so it needs every commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          buildkitd-config-inline: |
-            [registry."docker.io"]
-              mirrors = ["mirror.gcr.io"]
+          fetch-depth: 0
+          persist-credentials: false
 
-      # Build once, scan those bytes, publish those bytes: the candidate
-      # archives below are what Trivy checks and what skopeo pushes, and the
-      # push is refused if the registry's index digest is not the one built.
+      - run: corepack enable
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: yarn
+      # The security gate imports workspace dependencies (yaml).
+      - run: yarn install --immutable
+
+      # The artifacts are merged into release/ as publish.sh expects them: the assets and the
+      # manifest at the top level, the images in release/images/.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-cli-*
+          merge-multiple: true
+          path: release
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-mcpb
+          path: release
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-manifest
+          path: release
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-images
+          path: release/images
+
+      - name: Check every digest against the release manifest
+        run: node scripts/release/write-release-manifest.mjs --check release
+
+      # Recorded, not blocking (see prepare's note on the static gate).
+      - name: Install the pinned secret scanner
+        run: |
+          scripts/security/install-gitleaks.sh "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       - name: Install the pinned image scanner
-        if: steps.check.outputs.exists != 'true'
         run: |
           scripts/security/install-trivy.sh "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Build candidate images
-        if: steps.check.outputs.exists != 'true'
-        run: scripts/release/candidate-images.sh build release-candidates
-
-      - name: Scan candidate images
-        if: steps.check.outputs.exists != 'true'
-        run: scripts/release/candidate-images.sh scan release-candidates
 
       # The full release verdict is produced and kept with every run but does
       # not block yet: its runtime controls need the production-profile
@@ -137,76 +194,93 @@ jobs:
       # (docs/security/README.md).
       - name: Security verdict (release, recorded)
         id: security_release
-        if: steps.check.outputs.exists != 'true'
         continue-on-error: true
         run: >-
           node scripts/security/run.mjs --mode release --out security-report/release
-          --runtime-evidence release-candidates
-          --artifact-manifest release-candidates/images.json
+          --runtime-evidence release/images
+          --artifact-manifest release/images/images.json
 
       - name: Keep the security reports
-        if: ${{ !cancelled() && steps.check.outputs.exists != 'true' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: security-report-release
           path: |
             security-report/
-            release-candidates/*.json
+            release/images/*.json
           retention-days: 90
+
+  publish:
+    name: Publish the release
+    needs: [prepare, verify]
+    if: needs.prepare.outputs.state == 'new'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The only job with write access. Each step of publish.sh is idempotent.
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      # publish.sh authenticates with GH_TOKEN, and nothing here pushes with git.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the release source
+        run: node scripts/verify-release-source.mjs --mode new-release
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-cli-*
+          merge-multiple: true
+          path: release
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-mcpb
+          path: release
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-manifest
+          path: release
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-images
+          path: release/images
 
       # Registry credentials are provided only now, after every check passed.
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: steps.check.outputs.exists != 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish the scanned images
-        if: steps.check.outputs.exists != 'true'
-        run: |
-          version="${{ steps.version.outputs.version }}"
-          refs=("ghcr.io/sebasoft/copalibre:$version" "ghcr.io/sebasoft/copalibre-web:$version")
-          if [ "${{ steps.version.outputs.is_prerelease }}" != "true" ]; then
-            refs+=("ghcr.io/sebasoft/copalibre:latest" "ghcr.io/sebasoft/copalibre-web:latest")
-          fi
-          scripts/release/candidate-images.sh publish release-candidates "${refs[@]}"
-
-      - name: Create and push tag
-        if: steps.check.outputs.exists != 'true'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag "v${{ steps.version.outputs.version }}"
-          git push origin "v${{ steps.version.outputs.version }}"
-
-      - name: Create GitHub Release
-        if: steps.check.outputs.exists != 'true'
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          prerelease_flag=""
-          if [ "${{ steps.version.outputs.is_prerelease }}" = "true" ]; then
-            prerelease_flag="--prerelease"
-          fi
-          gh release create "v${{ steps.version.outputs.version }}" --generate-notes $prerelease_flag
+        run: scripts/release/publish.sh "${{ needs.prepare.outputs.version }}" release
 
-      - name: Build MCPB bundle
-        if: steps.check.outputs.exists != 'true'
-        run: yarn workspace @copalibre/copalibre build:mcpb
+  complete:
+    name: Check the published release
+    needs: [prepare, publish]
+    if: needs.prepare.outputs.state == 'new'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Upload MCPB bundle to GitHub Release
-        if: steps.check.outputs.exists != 'true'
+      - name: Check the release is complete
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release upload "v${{ steps.version.outputs.version }}" \
-            'apps/copalibre/dist/copalibre.mcpb#copalibre.mcpb' --clobber
-
-      - name: Publish to Smithery
-        if: steps.check.outputs.exists != 'true'
-        env:
-          SMITHERY_API_KEY: ${{ secrets.SMITHERY_API_KEY }}
-        # The Smithery CLI is a pinned devDependency, installed and audited above with
-        # the rest of the lockfile; nothing is downloaded and run with the key in scope.
-        run: yarn smithery mcp publish apps/copalibre/dist/copalibre.mcpb -n SebaSOFT/copalibre
+        run: node scripts/release/verify-release-complete.mjs --version "${{ needs.prepare.outputs.version }}"

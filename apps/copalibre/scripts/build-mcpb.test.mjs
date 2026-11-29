@@ -11,7 +11,7 @@ import { generateMcpbManifest, createZipArchive, buildMcpb } from './build-mcpb.
 const here = dirname(fileURLToPath(import.meta.url));
 const packageRoot = join(here, '..');
 
-test('generateMcpbManifest generates descriptor conforming to Smithery/MCPB spec', () => {
+test('generateMcpbManifest generates descriptor conforming to the MCPB spec', () => {
   const version = '1.2.6';
   const manifest = generateMcpbManifest(version);
 
