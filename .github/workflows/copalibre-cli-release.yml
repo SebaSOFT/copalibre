@@ -163,7 +163,10 @@ jobs:
           name: release-manifest
           path: build
 
+      # assemble reads the attached assets and, for a release without a manifest, the registry.
       - name: Assemble the release directory
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: .release-tooling/scripts/release/repair.sh assemble "${{ needs.prepare.outputs.version }}" build release
 
       - name: Attach the missing assets and publish the bundle if it was missing
