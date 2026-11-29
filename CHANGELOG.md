@@ -10,6 +10,7 @@ From 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.
 - Every CI and release job has a time limit ([#630](https://github.com/SebaSOFT/copalibre/pull/630)).
 - A completeness check runs after each release and daily, and opens an issue when a release is incomplete ([#630](https://github.com/SebaSOFT/copalibre/pull/630)).
 - The CLI release workflow is a dispatch-only repair, which attached v2.0.0's installer, binaries and MCPB bundle ([#626](https://github.com/SebaSOFT/copalibre/pull/626), [#630](https://github.com/SebaSOFT/copalibre/pull/630), [#631](https://github.com/SebaSOFT/copalibre/pull/631)).
+- Releases no longer publish the MCPB bundle to Smithery, which shut down its registry API on 2026-10-31. The bundle stays a GitHub Release asset.
 
 ### Self-hosted CLI and deployment
 
