@@ -50,8 +50,8 @@ Otherwise the workflow runs five jobs, in this order:
    secrets.
 3. **`verify`** downloads every artifact, checks each digest against `release-manifest.json`, and
    records the full security verdict. The reports are kept for 90 days.
-4. **`publish`** is the only job with write access and the Smithery key. It runs
-   `scripts/release/publish.sh`, which does six steps in order:
+4. **`publish`** is the only job with write access. It runs
+   `scripts/release/publish.sh`, which does five steps in order:
    1. create a draft GitHub Release for `v<version>` at the merged commit, with generated notes (a
       draft left over from an earlier run is reused when it targets the same commit);
    2. upload every asset, `release-manifest.json` and `SHA256SUMS`, skipping any asset already
@@ -59,8 +59,7 @@ Otherwise the workflow runs five jobs, in this order:
    3. push the images under the exact version tag, skipping a tag whose index digest already matches;
    4. publish the draft. This creates the tag `v<version>` at the merged commit, and the tag reads
       back as that commit or the step fails. No tag exists before the assets are attached;
-   5. for a stable version only, move both `latest` image tags;
-   6. publish `copalibre.mcpb` to Smithery.
+   5. for a stable version only, move both `latest` image tags.
 5. **`complete`** checks the published release against the manifest with
    `scripts/release/verify-release-complete.mjs`: the tag, the draft flag, the asset names and
    digests, the image indexes and, for the newest stable release, the `latest` tags.
@@ -117,7 +116,7 @@ Scheduled runs use the default branch. To repair an incomplete release, see the 
 The five CLI binaries (`copalibre-linux-x86_64`, `copalibre-linux-arm64`,
 `copalibre-windows-x86_64.exe`, `copalibre-macos-x86_64`, `copalibre-macos-arm64`) and the MCPB bundle
 (`copalibre.mcpb`) are built by `release-artifacts.yml` during the release, and attached to the GitHub
-Release by `publish.sh`. The bundle is also published to Smithery in that step. Each target builds
+Release by `publish.sh`. Each target builds
 from the compiled and bundled CLI with `esbuild`, then becomes a Node Single Executable Application
 binary (`apps/copalibre/scripts/build-binary.mjs`). The macOS targets build on `macos-latest`, because
 codesigning runs only on macOS. The other targets build on `ubuntu-latest`, since `postject` patches the
@@ -137,7 +136,6 @@ gh workflow run copalibre-cli-release.yml --ref <branch> -f ref=v<version>
   and the builds come from the tag. In a release the two are the same commit.
 - Only missing assets are built and attached. Assets already attached are never replaced. The manifest
   and `SHA256SUMS` are rewritten to describe what the release holds.
-- The bundle goes to Smithery only when it was missing.
 - A release with nothing missing is a no-op: no build, no audit, no upload.
 
 `copalibre-cli-build-check.yml` builds the same targets (without uploading anything) on every pull

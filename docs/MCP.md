@@ -66,13 +66,10 @@ This is a curated starting set, not an exhaustive wrapper of every `apps/api` en
 
 ## Connecting an MCP client
 
-### Via Smithery (Claude Desktop, Cursor, Windsurf)
+### From the GitHub Release
 
-Install CopaLibre directly via Smithery CLI:
-
-```bash
-npx -y @smithery/cli install @SebaSOFT/copalibre --client claude
-```
+Download `copalibre.mcpb` from the [latest release](https://github.com/SebaSOFT/copalibre/releases/latest),
+and open it with an MCPB-capable desktop client.
 
 ### Manual configuration
 
