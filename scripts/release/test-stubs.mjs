@@ -80,9 +80,18 @@ if (group === 'release' && verb === 'view') {
   save(state);
 } else if (group === 'api' && /\\/tags$/.test(verb)) {
   for (const name of Object.keys(state.tags ?? {})) console.log(name);
+} else if (group === 'api' && /\\/git\\/matching-refs\\/tags\\//.test(verb)) {
+  // Real gh applies --jq; the stub prints what publish.sh's filter yields: "<type> <sha>" for the
+  // exact tag, nothing when it does not exist (the API answers 200 with []).
+  const tag = verb.split('/matching-refs/tags/')[1];
+  if (state.tags?.[tag]) console.log('commit ' + state.tags[tag]);
 } else if (group === 'api' && /\\/commits\\/v/.test(verb)) {
+  // Like real gh: a missing ref answers HTTP 422, the error body goes to stdout and gh exits 1.
   const tag = verb.split('/commits/')[1];
-  if (!state.tags[tag]) fail('Not Found');
+  if (!state.tags[tag]) {
+    process.stdout.write('{"message":"No commit found for SHA: ' + tag + '","status":"422"}');
+    fail('gh: No commit found for SHA: ' + tag + ' (HTTP 422)');
+  }
   console.log(state.tags[tag]);
 } else {
   fail('stub: unexpected gh ' + args.join(' '));
