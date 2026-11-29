@@ -11,7 +11,7 @@ import { join } from 'node:path';
  *   a shell. Publication tools come from the audited lockfile.
  */
 
-const PUBLISHING = new Set(['release.yml', 'copalibre-cli-release.yml']);
+const PUBLISHING = new Set(['release.yml', 'release-artifacts.yml', 'copalibre-cli-release.yml']);
 const DOWNLOAD_AND_RUN = [
   /\bnpx\s+(?:-y|--yes)\b/,
   /\b(?:yarn|pnpm)\s+dlx\b/,

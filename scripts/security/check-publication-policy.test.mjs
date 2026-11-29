@@ -30,6 +30,21 @@ test('refuses an unpinned download-and-run in a publishing workflow', () => {
   assert.deepEqual(workflowProblems('ci.yml', '        run: npx -y tool'), []);
 });
 
+test('the reusable release producer is held to the publishing rules', () => {
+  assert.equal(
+    workflowProblems('release-artifacts.yml', '        run: npx -y @smithery/cli mcp publish x')
+      .length,
+    1,
+  );
+  assert.deepEqual(
+    workflowProblems(
+      'release-artifacts.yml',
+      `      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`,
+    ),
+    [],
+  );
+});
+
 test('the repository workflows satisfy the policy', () => {
   assert.deepEqual(
     repositoryProblems(new URL('../../.github/workflows', import.meta.url).pathname),

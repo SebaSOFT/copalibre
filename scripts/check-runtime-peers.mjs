@@ -70,17 +70,93 @@ export function checkRuntimePeers(lock, peers = RUNTIME_PEERS) {
   return failures;
 }
 
+/**
+ * Companion → the package it must depend on at one exact version. `@lhci/cli`
+ * runs Lighthouse through its own pinned copy, so a root bump of `lighthouse` alone would test a
+ * different Lighthouse from the one the companion drives.
+ */
+export const EXACT_COMPANIONS = Object.freeze({
+  '@lhci/cli': 'lighthouse',
+});
+
+const EXACT_LOCK_RANGE = /^npm:(\d+\.\d+\.\d+)$/;
+
+/** The version a root manifest declares for `name`, or undefined when it declares none. */
+function declaredVersion(manifest, name) {
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+    if (manifest[field]?.[name] !== undefined) return manifest[field][name];
+  }
+  return undefined;
+}
+
+/**
+ * Returns one message per broken companion; an empty list means each companion depends on the
+ * exact version the lockfile holds, and the root manifest declares the same version. A companion
+ * missing from the lockfile is not a failure, as in checkRuntimePeers.
+ *
+ * @param {object} lock the parsed yarn.lock
+ * @param {{ dependencies?: object, devDependencies?: object, optionalDependencies?: object }} rootManifest
+ * @param {Record<string, string>} companions
+ * @returns {string[]}
+ */
+export function checkExactCompanions(lock, rootManifest, companions = EXACT_COMPANIONS) {
+  const failures = [];
+  for (const [companion, dependency] of Object.entries(companions)) {
+    for (const entry of lockedEntries(lock, companion)) {
+      const range = entry.dependencies?.[dependency];
+      const exact = EXACT_LOCK_RANGE.exec(String(range ?? ''))?.[1];
+      if (exact === undefined) {
+        failures.push(
+          `${companion}@${entry.version} depends on ${dependency} ${range ?? '(nothing)'}, not an exact version`,
+        );
+        continue;
+      }
+      const locked = lockedEntries(lock, dependency).map((depEntry) => depEntry.version);
+      const distinct = [...new Set(locked)];
+      if (distinct.length > 1) {
+        failures.push(
+          `${dependency} is locked at ${distinct.join(' and ')}; it must be one version`,
+        );
+      }
+      for (const version of distinct) {
+        if (version !== exact) {
+          failures.push(
+            `${dependency} ${version} differs from the ${exact} ${companion}@${entry.version} depends on`,
+          );
+        }
+      }
+      const declared = declaredVersion(rootManifest, dependency);
+      if (declared !== exact) {
+        failures.push(
+          `package.json declares ${dependency} ${declared ?? '(nothing)'}, but ${companion}@${entry.version} depends on ${exact}`,
+        );
+      }
+    }
+  }
+  return failures;
+}
+
 export function readLock(path = new URL('../yarn.lock', import.meta.url)) {
   return parse(readFileSync(path, 'utf8'));
 }
 
+export function readRootManifest(path = new URL('../package.json', import.meta.url)) {
+  return JSON.parse(readFileSync(path, 'utf8'));
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const failures = checkRuntimePeers(readLock());
+  const lock = readLock();
+  const failures = [
+    ...checkRuntimePeers(lock).map((failure) => `Runtime peer mismatch: ${failure}`),
+    ...checkExactCompanions(lock, readRootManifest()).map(
+      (failure) => `Exact companion mismatch: ${failure}`,
+    ),
+  ];
   if (failures.length > 0) {
-    for (const failure of failures) process.stderr.write(`Runtime peer mismatch: ${failure}\n`);
+    for (const failure of failures) process.stderr.write(`${failure}\n`);
     process.exit(1);
   }
   process.stdout.write(
-    `Runtime peers satisfied: ${Object.keys(RUNTIME_PEERS).length} reviewed package(s)\n`,
+    `Runtime peers satisfied: ${Object.keys(RUNTIME_PEERS).length} reviewed package(s); exact companions: ${Object.keys(EXACT_COMPANIONS).length}\n`,
   );
 }

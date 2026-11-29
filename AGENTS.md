@@ -366,14 +366,18 @@ Crucially, if you modify **any** infrastructure or deployment file, you MUST exp
 ### Releasing
 
 A release is a `develop` to `main` pull request; merging it runs `.github/workflows/release.yml`
-(audits, builds and pushes the multi-arch images to GHCR, tags `vX.Y.Z`, creates the GitHub Release),
-which triggers `copalibre-cli-release.yml` for the CLI binaries. Versions, image tags in
+(prepare, artifacts, verify, publish, complete). `release-artifacts.yml` is the one producer of the
+images, CLI binaries, MCPB bundle and `release-manifest.json`; `publish` is the only job with write
+access, and it creates the tag by publishing the draft Release. `copalibre-cli-release.yml` is
+repair-only (`gh workflow run copalibre-cli-release.yml --ref <branch> -f ref=v<version>`). Versions, image tags in
 `docker-compose.yml`, the Helm chart, the version pins in `docs/` and the help pages (all eight
 languages) and the `CHANGELOG.md` section are prepared and merged into `develop` first.
 
 - **Release-candidate jobs.** `Deployment E2E`, `Deploy smoke test`, `Release image build` and the
   TV soak step run only when the pull request targets `main` or the run is a `workflow_dispatch`, so
-  nothing exercises them between releases. Before opening the release pull request, run
+  nothing exercises them between releases. The release rehearsal (`release-rehearsal`,
+  `release-rehearsal-publish`) runs on the same runs except a plain push, and `release-readiness`
+  (`scripts/release/check-upgrade-matrix.mjs`) runs on every release-candidate run. Before opening the release pull request, run
   `gh workflow run ci.yml --ref <branch>` on a branch that holds the release content and fix what it
   shows; a dispatched run counts as a release candidate.
 - **Skipped release jobs hide regressions.** Between releases nothing runs those jobs, and failures pile
