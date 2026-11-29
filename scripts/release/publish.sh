@@ -141,9 +141,22 @@ create_draft() {
   fi
 }
 
-# tag_commit: the commit the tag names, or nothing when the tag does not exist.
+# tag_commit: the commit the tag names, or nothing when the tag does not exist. A failed API call
+# stops the script: gh prints the error body on stdout, so it must never be read as a commit.
+# matching-refs answers 200 with an empty list for a missing tag, unlike commits/<tag> (422).
 tag_commit() {
-  gh api "repos/{owner}/{repo}/commits/$tag" --jq .sha 2>/dev/null || true
+  local refs kind sha
+  refs=$(gh api "repos/{owner}/{repo}/git/matching-refs/tags/$tag" \
+    --jq ".[] | select(.ref == \"refs/tags/$tag\") | \"\\(.object.type) \\(.object.sha)\"") ||
+    die "cannot read tag $tag from GitHub"
+  [ -n "$refs" ] || return 0
+  read -r kind sha <<<"$refs"
+  if [ "$kind" = tag ]; then
+    sha=$(gh api "repos/{owner}/{repo}/git/tags/$sha" --jq .object.sha) ||
+      die "cannot read annotated tag $tag from GitHub"
+  fi
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "tag $tag resolves to '$sha', which is not a commit"
+  printf '%s\n' "$sha"
 }
 
 # stable_tag_names: the names of the v* tags, one per line. A dry run reads the local tags; a real
