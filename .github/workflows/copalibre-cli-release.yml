@@ -8,10 +8,9 @@ name: CopaLibre CLI release repair
 #
 # ref names the release tag. verify-release-source.mjs --mode repair refuses the run unless the tag
 # exists and names the checked-out commit, so the bytes attached are the ones that tag was published
-# from. Assets already attached are never replaced. The bundle goes to Smithery only when it was
-# missing. Missing assets are built by release-artifacts.yml (without images), and the manifest and
-# SHA256SUMS are rewritten to describe what the release holds. A release with nothing missing is a
-# no-op: no build, no audit, no upload.
+# from. Assets already attached are never replaced. Missing assets are built by
+# release-artifacts.yml (without images), and the manifest and SHA256SUMS are rewritten to describe
+# what the release holds. A release with nothing missing is a no-op: no build, no audit, no upload.
 #
 # The workflow file keeps its name, so the documented repair command does not change.
 
@@ -139,13 +138,9 @@ jobs:
       - name: Verify the release source
         run: node .release-tooling/scripts/verify-release-source.mjs --mode repair
 
-      - run: corepack enable
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
-          cache: yarn
-      # The Smithery CLI is a pinned devDependency, installed from the audited lockfile.
-      - run: yarn install --immutable
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -172,5 +167,4 @@ jobs:
       - name: Attach the missing assets and publish the bundle if it was missing
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SMITHERY_API_KEY: ${{ secrets.SMITHERY_API_KEY }}
         run: .release-tooling/scripts/release/repair.sh upload "${{ needs.prepare.outputs.version }}" release ${{ needs.prepare.outputs.missing }}

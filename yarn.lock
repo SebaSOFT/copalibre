@@ -7229,17 +7229,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@smithery/cli@npm:4.11.1":
-  version: 4.11.1
-  resolution: "@smithery/cli@npm:4.11.1"
-  peerDependencies:
-    zod: ^3.20.0 || ^4
-  bin:
-    smithery: dist/index.js
-  checksum: 10c0/1202c12b6cde1438bfd9f8b313611c523f9c54d8032bd0e5137ae7bafd1c7c64b92d8dc34100fb103e1ea5c20a65e3dc708b14563424a59dd88fba962a50fcf9
-  languageName: node
-  linkType: hard
-
 "@smithy/core@npm:^3.33.2":
   version: 3.36.0
   resolution: "@smithy/core@npm:3.36.0"
@@ -10563,7 +10552,6 @@ __metadata:
     "@eslint/js": "npm:^10.0.1"
     "@lhci/cli": "npm:0.15.1"
     "@playwright/test": "npm:^1.65.1"
-    "@smithery/cli": "npm:4.11.1"
     "@types/jest": "npm:^30.0.0"
     "@types/node": "npm:^26.6.11"
     conventional-changelog-cli: "npm:^5.0.0"

@@ -1,3 +1,26 @@
+## [2.0.1](https://github.com/SebaSOFT/copalibre/compare/v2.0.0...v2.0.1) (2026-11-29)
+
+From 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.
+
+### Release pipeline
+
+- A release builds every artifact once, with one producer, and rehearses it on every release candidate ([#630](https://github.com/SebaSOFT/copalibre/pull/630)).
+- A release publishes atomically: it stays a draft until every asset is attached, then the tag is created, then `latest` moves only for the highest stable version ([#630](https://github.com/SebaSOFT/copalibre/pull/630)).
+- arm64 images build on native runners ([#630](https://github.com/SebaSOFT/copalibre/pull/630)).
+- Every CI and release job has a time limit ([#630](https://github.com/SebaSOFT/copalibre/pull/630)).
+- A completeness check runs after each release and daily, and opens an issue when a release is incomplete ([#630](https://github.com/SebaSOFT/copalibre/pull/630)).
+- The CLI release workflow is a dispatch-only repair, which attached v2.0.0's installer, binaries and MCPB bundle ([#626](https://github.com/SebaSOFT/copalibre/pull/626), [#630](https://github.com/SebaSOFT/copalibre/pull/630), [#631](https://github.com/SebaSOFT/copalibre/pull/631)).
+- Releases no longer publish the MCPB bundle to Smithery, which shut down its registry API on 2026-10-31. The bundle stays a GitHub Release asset.
+
+### Self-hosted CLI and deployment
+
+- `copalibre upgrade` recognizes 2.0.0 installations by their Compose and gateway fingerprints, and every release candidate upgrades a published 2.0.0 installation ([#627](https://github.com/SebaSOFT/copalibre/pull/627)).
+
+### Dependencies
+
+- `eslint-config-prettier` 10.1.9 ([#628](https://github.com/SebaSOFT/copalibre/pull/628)).
+- The dependency guard fails when the root `lighthouse` differs from the exact version `@lhci/cli` depends on ([#628](https://github.com/SebaSOFT/copalibre/pull/628), [#630](https://github.com/SebaSOFT/copalibre/pull/630)).
+
 ## [2.0.0](https://github.com/SebaSOFT/copalibre/compare/v1.2.6...v2.0.0) (2026-11-27)
 
 ### Breaking changes

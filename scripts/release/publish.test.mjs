@@ -12,7 +12,7 @@ const PUBLISH = new URL('./publish.sh', import.meta.url).pathname;
 const REGISTRY = 'ghcr.io/sebasoft';
 const REVISION = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
-const STEPS = ['draft', 'assets', 'images', 'release', 'latest', 'smithery'];
+const STEPS = ['draft', 'assets', 'images', 'release', 'latest'];
 
 const root = mkdtempSync(join(tmpdir(), 'publish-test-'));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -114,9 +114,9 @@ function firstCall(calls, pattern) {
   return at;
 }
 
-test('a stable version runs the six steps in order and moves latest', () => {
+test('a stable version runs the five steps in order and moves latest', () => {
   const f = fixture();
-  setState(f.stubs, { pushRaw: f.pushRaw, smithery: 'ok' });
+  setState(f.stubs, { pushRaw: f.pushRaw });
   const result = run(['2.0.1', f.dir], { cwd: f.git, stubs: f.stubs });
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(
@@ -136,11 +136,7 @@ test('a stable version runs the six steps in order and moves latest', () => {
     calls,
     /^skopeo copy .* docker:\/\/ghcr\.io\/sebasoft\/copalibre:latest$/,
   );
-  const smithery = firstCall(
-    calls,
-    /^yarn smithery mcp publish .*copalibre\.mcpb -n SebaSOFT\/copalibre$/,
-  );
-  assert.ok(create < upload && upload < push && push < edit && edit < latest && latest < smithery);
+  assert.ok(create < upload && upload < push && push < edit && edit < latest);
   assert.ok(
     calls.some((call) => call.includes('--generate-notes') && !call.includes('--prerelease')),
   );
@@ -198,10 +194,6 @@ test('a backport older than a stable tag does not move latest or the Latest rele
     'the backport is published without the Latest mark',
   );
   assert.ok(!calls.some((call) => /:latest\b/.test(call)), 'latest must not be pushed');
-  assert.ok(
-    calls.some((call) => /^yarn smithery mcp publish /.test(call)),
-    'Smithery still runs',
-  );
 });
 
 test('the newest stable release moves latest and the Latest mark, comparing numeric parts', () => {
@@ -227,16 +219,14 @@ test('the newest stable release moves latest and the Latest mark, comparing nume
   );
 });
 
-test('a re-run on a finished release skips everything except the Smithery re-check', () => {
+test('a re-run on a finished release skips everything', () => {
   const f = fixture();
   setState(f.stubs, { pushRaw: f.pushRaw });
   assert.equal(run(['2.0.1', f.dir], { cwd: f.git, stubs: f.stubs }).status, 0);
   const firstRun = f.stubs.calls().length;
 
-  setState(f.stubs, { smithery: 'already exists' });
   const again = run(['2.0.1', f.dir], { cwd: f.git, stubs: f.stubs });
   assert.equal(again.status, 0, again.stderr);
-  assert.match(again.stdout, /Smithery already has 2\.0\.1/);
   const calls = f.stubs.calls().slice(firstRun);
   for (const forbidden of [
     /gh release create/,
@@ -331,7 +321,6 @@ test('--dry-run makes no stub call and prints the commands it would run', () => 
     STEPS.map((step) => `==> ${step}`),
   );
   assert.match(result.stdout, /would run: gh release create v2\.0\.1 --draft --target a{40}/);
-  assert.match(result.stdout, /would run: yarn smithery mcp publish .*copalibre\.mcpb/);
   assert.deepEqual(f.stubs.calls(), []);
 });
 
