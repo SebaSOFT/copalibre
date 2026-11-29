@@ -277,8 +277,8 @@ Publication tools and their resolved dependencies SHALL be pinned and included i
 
 #### Scenario: MCP publication uses verified bytes
 
-- **WHEN** an MCP bundle is attached to GitHub and published to its registry
-- **THEN** both destinations receive the bundle matching its verified digest through pinned, audited tooling
+- **WHEN** an MCP bundle is published
+- **THEN** it is attached to the GitHub Release only, as the bundle whose digest the release manifest records, and no external MCP registry receives it
 
 ### Requirement: Security evidence survives failed release checks
 
@@ -321,7 +321,7 @@ Every release candidate SHALL build every artifact the release would publish, wi
 - **THEN** no image was pushed, no tag was created, and no GitHub Release, release asset or registry package was created or changed
 
 ### Requirement: A release becomes public only when complete
-A new release SHALL build every artifact before publishing any. It SHALL attach every asset to a draft GitHub Release, push the versioned images, and only then publish the Release and its tag. It SHALL move `latest` and publish to the MCP registry after the Release is public.
+A new release SHALL build every artifact before publishing any. It SHALL attach every asset to a draft GitHub Release, push the versioned images, and only then publish the Release and its tag. It SHALL move `latest` after the Release is public.
 
 #### Scenario: An asset fails to build
 - **WHEN** any artifact of a new version fails to build or scan
