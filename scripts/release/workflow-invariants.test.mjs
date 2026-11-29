@@ -207,6 +207,46 @@ export function workflowRunProblems(workflows) {
 }
 
 /**
+ * Commands that call the GitHub API through `gh`: they fail in Actions without a token, and
+ * stubbed tests cannot notice. A dry run of publish.sh makes no gh call.
+ */
+const GH_CALLERS = [
+  /(^|[\s/;|&(])gh\s/,
+  /repair\.sh\b/,
+  /verify-release-complete\.mjs\b/,
+  /check-dependabot-alerts\.mjs\b/,
+];
+
+/**
+ * Every step that calls gh, directly or through the release scripts, has GH_TOKEN in its own,
+ * its job's or its workflow's env.
+ *
+ * @param {Map<string, object>} workflows
+ * @returns {string[]} one problem per step without a token
+ */
+export function ghTokenProblems(workflows) {
+  const problems = [];
+  for (const [file, workflow] of workflows) {
+    for (const [job, body] of Object.entries(workflow.jobs ?? {})) {
+      for (const step of body.steps ?? []) {
+        const calls = runLines(step).some(
+          (line) =>
+            !/publish\.sh\b[^\n]*--dry-run/.test(line) &&
+            (GH_CALLERS.some((pattern) => pattern.test(line)) || /publish\.sh\b/.test(line)),
+        );
+        const token = step.env?.GH_TOKEN ?? body.env?.GH_TOKEN ?? workflow.env?.GH_TOKEN;
+        if (calls && !token) {
+          problems.push(
+            `${file} ${job}: "${step.name ?? runLines(step)[0]}" calls gh without GH_TOKEN`,
+          );
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+/**
  * release.yml orders its jobs prepare, artifacts, verify, publish, complete, and publish.sh runs its
  * six steps in the release order.
  *
@@ -308,6 +348,10 @@ test('release.yml publishes draft, assets, images, release, latest, smithery, an
 
 test('ci.yml runs the release rehearsal on release candidates only', () => {
   assert.deepEqual(rehearsalProblems(workflows), []);
+});
+
+test('every step that calls gh has GH_TOKEN', () => {
+  assert.deepEqual(ghTokenProblems(workflows), []);
 });
 
 // ---- Fixture checks of the matchers, no workflow needed -----------------------------------------
@@ -440,4 +484,22 @@ test('the release-health failure step refuses an empty issue body', () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /no issue is posted/);
   assert.deepEqual(result.calls, []);
+});
+
+test('a repair.sh step without GH_TOKEN is reported, with it in the step or job env it is not', () => {
+  const step = {
+    name: 'Assemble the release directory',
+    run: '.release-tooling/scripts/release/repair.sh assemble "2.0.0" build release',
+  };
+  const workflow = (steps, env) =>
+    new Map([['copalibre-cli-release.yml', { jobs: { 'publish-missing': { env, steps } } }]]);
+  assert.deepEqual(ghTokenProblems(workflow([step])), [
+    'copalibre-cli-release.yml publish-missing: "Assemble the release directory" calls gh without GH_TOKEN',
+  ]);
+  assert.deepEqual(ghTokenProblems(workflow([{ ...step, env: { GH_TOKEN: 'x' } }])), []);
+  assert.deepEqual(ghTokenProblems(workflow([step], { GH_TOKEN: 'x' })), []);
+  assert.deepEqual(
+    ghTokenProblems(workflow([{ run: 'scripts/release/publish.sh --dry-run "$v" release' }])),
+    [],
+  );
 });
