@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import {
   EMBLEM_RENDITION_CONTENT_TYPE,
   EMBLEM_RENDITION_WIDTHS,
+  derivedObjectKeys,
   emblemRenditionKey,
   hasEmblemRenditions,
   isEmblemRenditionWidth,
@@ -17,8 +18,10 @@ import {
   ObjectMetadataRepository,
   OrganizationRepository,
   TournamentRepository,
+  withTransaction,
   type Database,
   type ObjectMetadata,
+  type UnitOfWork,
 } from '@copalibre/persistence';
 import type { RequestWithSubject } from '../auth/request-context.js';
 import { UploadImageRequest } from '../dto/identity-media.dto.js';
@@ -252,4 +255,71 @@ export async function streamEmblem(
   reply.header('Content-Type', EMBLEM_RENDITION_CONTENT_TYPE);
   reply.header('Cache-Control', IMMUTABLE_CACHE);
   return body;
+}
+
+export async function deleteStoredObjectWithRenditions(
+  storage: ObjectStorageAdapter,
+  storageKey: string,
+): Promise<void> {
+  await Promise.all(
+    [storageKey, ...derivedObjectKeys(storageKey)].map((key) =>
+      storage.delete({ key }).catch(() => undefined),
+    ),
+  );
+}
+
+/**
+ * Persists an uploaded object's metadata and links it to its owner inside one
+ * transaction. Compensates by deleting the uploaded blob if persistence fails,
+ * and deletes any superseded object and its renditions post-commit.
+ */
+export async function persistUploadWithRollback(
+  db: Kysely<Database>,
+  storage: ObjectStorageAdapter,
+  input: {
+    readonly organizationId: string;
+    readonly storageKey: string;
+    readonly contentType: string;
+    readonly sizeBytes: number;
+    readonly actor: string;
+    readonly previousObjectId?: string;
+  },
+  linkToOwner: (uow: UnitOfWork, objectId: string) => Promise<void>,
+): Promise<string> {
+  let supersededStorageKey: string | undefined;
+  let objectId: string;
+  try {
+    objectId = await withTransaction(db, async (uow) => {
+      const metadataRepo = new ObjectMetadataRepository(db);
+      const objectMetadata = await metadataRepo.save(uow, {
+        organizationId: input.organizationId,
+        profile: storage.profile,
+        storageKey: input.storageKey,
+        contentType: input.contentType,
+        sizeBytes: input.sizeBytes,
+        uploadedBy: input.actor,
+      });
+      await linkToOwner(uow, objectMetadata.objectId);
+      if (input.previousObjectId) {
+        const previous = await metadataRepo.findById(input.previousObjectId);
+        if (previous) {
+          const deleted = await metadataRepo.delete(uow, input.previousObjectId, {
+            organizationId: input.organizationId,
+            actor: input.actor,
+            authorizationContext: 'copalibre.control',
+          });
+          supersededStorageKey = deleted.storageKey;
+        }
+      }
+      return objectMetadata.objectId;
+    });
+  } catch (error) {
+    await storage.delete({ key: input.storageKey }).catch(() => undefined);
+    throw error;
+  }
+
+  if (supersededStorageKey) {
+    await deleteStoredObjectWithRenditions(storage, supersededStorageKey);
+  }
+  return objectId;
 }

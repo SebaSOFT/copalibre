@@ -58,9 +58,11 @@ import { recordSensitiveRead } from '../http/sensitive-read-audit.js';
 import {
   actorOf,
   decodeImage,
+  deleteStoredObjectWithRenditions,
   EmblemWidthQuery,
   isPersonInTournament,
   parseEmblemWidth,
+  persistUploadWithRollback,
   resolveAdminOrganization,
   resolveTournament,
   streamEmblem,
@@ -149,24 +151,27 @@ export class PersonMediaController {
     );
     const actor = actorOf(request);
 
-    const objectId = await withTransaction(this.db, async (uow) => {
-      const objectMetadata = await new ObjectMetadataRepository(this.db).save(uow, {
+    const objectId = await persistUploadWithRollback(
+      this.db,
+      this.storage,
+      {
         organizationId,
-        profile: this.storage.profile,
         storageKey: reference.key,
         contentType,
         sizeBytes: bytes.length,
-        uploadedBy: actor,
-      });
-      await new PersonRepository(this.db).setPhoto(uow, {
-        personId,
-        organizationId,
-        photoObjectId: objectMetadata.objectId,
         actor,
-        authorizationContext: 'copalibre.control',
-      });
-      return objectMetadata.objectId;
-    });
+        previousObjectId: person.photoObjectId,
+      },
+      async (uow, newObjectId) => {
+        await new PersonRepository(this.db).setPhoto(uow, {
+          personId,
+          organizationId,
+          photoObjectId: newObjectId,
+          actor,
+          authorizationContext: 'copalibre.control',
+        });
+      },
+    );
 
     return { objectId };
   }
@@ -348,24 +353,27 @@ export class ClubMediaController {
     );
     const actor = actorOf(request);
 
-    const objectId = await withTransaction(this.db, async (uow) => {
-      const objectMetadata = await new ObjectMetadataRepository(this.db).save(uow, {
+    const objectId = await persistUploadWithRollback(
+      this.db,
+      this.storage,
+      {
         organizationId,
-        profile: this.storage.profile,
         storageKey: reference.key,
         contentType,
         sizeBytes: bytes.length,
-        uploadedBy: actor,
-      });
-      await new EnrollmentRepository(this.db).updateClub(uow, {
-        clubId,
-        organizationId,
-        emblemObjectId: objectMetadata.objectId,
         actor,
-        authorizationContext: 'copalibre.control',
-      });
-      return objectMetadata.objectId;
-    });
+        previousObjectId: club.emblemObjectId,
+      },
+      async (uow, newObjectId) => {
+        await new EnrollmentRepository(this.db).updateClub(uow, {
+          clubId,
+          organizationId,
+          emblemObjectId: newObjectId,
+          actor,
+          authorizationContext: 'copalibre.control',
+        });
+      },
+    );
 
     return { objectId };
   }
@@ -419,6 +427,7 @@ export class OrganizationMediaController {
     @Req() request: RequestWithSubject,
   ): Promise<UploadImageResponse> {
     const organizationId = await resolveAdminOrganization(this.db, organizationAlias, request);
+    const organization = await new OrganizationRepository(this.db).findById(organizationId);
 
     const { bytes, contentType, name } = await decodeImage(body);
     const reference = await this.storage.put(
@@ -428,22 +437,25 @@ export class OrganizationMediaController {
     );
     const actor = actorOf(request);
 
-    const objectId = await withTransaction(this.db, async (uow) => {
-      const objectMetadata = await new ObjectMetadataRepository(this.db).save(uow, {
+    const objectId = await persistUploadWithRollback(
+      this.db,
+      this.storage,
+      {
         organizationId,
-        profile: this.storage.profile,
         storageKey: reference.key,
         contentType,
         sizeBytes: bytes.length,
-        uploadedBy: actor,
-      });
-      await new OrganizationRepository(this.db).updateSettings(uow, organizationId, {
-        emblemObjectId: objectMetadata.objectId,
         actor,
-        authorizationContext: 'copalibre.control',
-      });
-      return objectMetadata.objectId;
-    });
+        previousObjectId: organization?.emblemObjectId,
+      },
+      async (uow, newObjectId) => {
+        await new OrganizationRepository(this.db).updateSettings(uow, organizationId, {
+          emblemObjectId: newObjectId,
+          actor,
+          authorizationContext: 'copalibre.control',
+        });
+      },
+    );
 
     return { objectId };
   }
@@ -559,24 +571,27 @@ export class TournamentMediaController {
     );
     const actor = actorOf(request);
 
-    const objectId = await withTransaction(this.db, async (uow) => {
-      const objectMetadata = await new ObjectMetadataRepository(this.db).save(uow, {
+    const objectId = await persistUploadWithRollback(
+      this.db,
+      this.storage,
+      {
         organizationId,
-        profile: this.storage.profile,
         storageKey: reference.key,
         contentType,
         sizeBytes: bytes.length,
-        uploadedBy: actor,
-      });
-      await new TournamentRepository(this.db).updateEmblem(uow, {
-        tournamentId: tournament.tournamentId,
-        organizationId,
-        emblemObjectId: objectMetadata.objectId,
         actor,
-        authorizationContext: 'copalibre.control',
-      });
-      return objectMetadata.objectId;
-    });
+        previousObjectId: tournament.emblemObjectId,
+      },
+      async (uow, newObjectId) => {
+        await new TournamentRepository(this.db).updateEmblem(uow, {
+          tournamentId: tournament.tournamentId,
+          organizationId,
+          emblemObjectId: newObjectId,
+          actor,
+          authorizationContext: 'copalibre.control',
+        });
+      },
+    );
 
     return { objectId };
   }
@@ -644,7 +659,7 @@ export class TournamentMediaController {
     const previousObjectId = tournament.emblemObjectId;
     const actor = actorOf(request);
 
-    await withTransaction(this.db, async (uow) => {
+    const deletedStorageKey = await withTransaction(this.db, async (uow) => {
       await new TournamentRepository(this.db).updateEmblem(uow, {
         tournamentId: tournament.tournamentId,
         organizationId,
@@ -654,13 +669,19 @@ export class TournamentMediaController {
       });
       const metadata = await new ObjectMetadataRepository(this.db).findById(previousObjectId);
       if (metadata) {
-        await new ObjectMetadataRepository(this.db).delete(uow, previousObjectId, {
+        const deleted = await new ObjectMetadataRepository(this.db).delete(uow, previousObjectId, {
           organizationId,
           actor,
           authorizationContext: 'copalibre.control',
         });
+        return deleted.storageKey;
       }
+      return undefined;
     });
+
+    if (deletedStorageKey) {
+      await deleteStoredObjectWithRenditions(this.storage, deletedStorageKey);
+    }
 
     return { ok: true };
   }
