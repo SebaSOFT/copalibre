@@ -362,15 +362,43 @@ test('TV dashboard fits the frame and rotates overflowing standings without scro
   }
 });
 
-test('TV live status badge meets AA contrast', async ({ page }) => {
+test('TV live status badge meets AA contrast and resolves to Signal Cyan across scorebug and spotlight', async ({
+  page,
+}) => {
   await gotoTv(page, `${TV_PATH}?layout=dashboard&lang=es`);
   await expect(page.locator('.tv-scorebug__badge--live').first()).toBeVisible();
+
+  const scorebugColors = await page
+    .locator('.tv-scorebug .tv-scorebug__badge--live')
+    .evaluate((element) => {
+      const computed = getComputedStyle(element);
+      return { borderColor: computed.borderColor, color: computed.color };
+    });
+  // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
+  expect(scorebugColors.borderColor).toBe('rgb(0, 212, 255)');
+  // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
+  expect(scorebugColors.color).toBe('rgb(0, 212, 255)');
 
   const { violations } = await new AxeBuilder({ page })
     .include('.tv-scorebug__badge--live')
     .withRules(['color-contrast'])
     .analyze();
   expect(violations.map(({ nodes }) => nodes.map(({ target }) => target))).toEqual([]);
+
+  await gotoTv(page, `${TV_PATH}?layout=kiosk&lang=es`);
+  const kioskBadges = await page.locator('.tv-scorebug__badge--live').evaluateAll((elements) =>
+    elements.map((element) => {
+      const computed = getComputedStyle(element);
+      return { borderColor: computed.borderColor, color: computed.color };
+    }),
+  );
+  expect(kioskBadges.length).toBeGreaterThanOrEqual(2);
+  for (const badge of kioskBadges) {
+    // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
+    expect(badge.borderColor).toBe('rgb(0, 212, 255)');
+    // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
+    expect(badge.color).toBe('rgb(0, 212, 255)');
+  }
 });
 
 test('the TV dashboard passes the semantic accessibility rules', async ({ page }) => {

@@ -7,7 +7,6 @@
   --tv-text-primary: var(--cl-text-primary);
   --tv-text-secondary: var(--cl-text-secondary);
   --tv-text-muted: var(--cl-text-muted);
-  --tv-live-red: var(--cl-state-destructive);
   --tv-live-cyan: var(--cl-primary);
   --tv-gold: var(--cl-state-upcoming);
   --tv-gold-glow: color-mix(in srgb, var(--cl-state-upcoming) 25%, transparent);

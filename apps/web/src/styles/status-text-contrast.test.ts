@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONTRAST_GATES, contrastRatio, resolveSemantic } from '@copalibre/design-tokens';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (path: string) => readFileSync(join(here, path), 'utf8');
@@ -24,10 +25,34 @@ describe('status text uses the token pairs the contrast check covers', () => {
     expect(rule).toContain('color: var(--cl-text-secondary);');
   });
 
-  it('prints the TV live badge in the primary text colour', () => {
+  it('renders the TV live badge in Signal Cyan on the opaque raised cyan-well surface with AA contrast', () => {
     const rule = /\.tv-scorebug__badge--live \{[^}]*\}/.exec(
       read('tv-broadcast/01-score-bug.css'),
     )?.[0];
-    expect(rule).toContain('color: var(--cl-text-primary);');
+    expect(rule).toContain('background: var(--cl-surface-raised);');
+    expect(rule).toContain('border-color: var(--cl-state-live);');
+    expect(rule).toContain('color: var(--cl-state-live);');
+    expect(
+      contrastRatio(resolveSemantic('state-live'), resolveSemantic('surface-raised')),
+    ).toBeGreaterThanOrEqual(CONTRAST_GATES.normalText);
+  });
+
+  it('renders the TV final badge in Confirm Green on the opaque elevated surface with AA contrast', () => {
+    const rule = /\.tv-scorebug__badge--final \{[^}]*\}/.exec(
+      read('tv-broadcast/01-score-bug.css'),
+    )?.[0];
+    expect(rule).toContain('background: var(--tv-bg-elevated);');
+    expect(rule).toContain('border-color: var(--cl-state-positive);');
+    expect(rule).toContain('color: var(--cl-state-positive);');
+    expect(
+      contrastRatio(resolveSemantic('state-positive'), resolveSemantic('surface-chrome')),
+    ).toBeGreaterThanOrEqual(CONTRAST_GATES.normalText);
+  });
+
+  it('keeps --tv-live-red out of every TV broadcast stylesheet', () => {
+    const tvCssDir = join(here, 'tv-broadcast');
+    for (const file of readdirSync(tvCssDir).filter((name) => name.endsWith('.css'))) {
+      expect(readFileSync(join(tvCssDir, file), 'utf8')).not.toContain('--tv-live-red');
+    }
   });
 });

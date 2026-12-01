@@ -16,6 +16,7 @@ import { TvMatchIndicators } from './ui/organisms/TvMatchIndicators.js';
 import { TvMatchCounters } from './ui/organisms/TvMatchCounters.js';
 import { TvBracketView } from './ui/organisms/TvBracketView.js';
 import { TvStartTime } from './ui/atoms/TvStartTime.js';
+import { TvStatusBadge } from './ui/atoms/TvStatusBadge.js';
 import { ValueFlash } from '../ui/atoms/ValueFlash.js';
 import { LiveMatchClock } from '../ui/atoms/LiveMatchClock.js';
 
@@ -83,11 +84,10 @@ export function TvPresentationLayout(props: TvPresentationLayoutProps): React.JS
         <header className="tv-layout-panel-heading">
           <h2>{dashboardLabels.focalPanelTitle}</h2>
           {spotlightMatch && (
-            <span
-              className={`tv-scorebug__badge tv-scorebug__badge--${isMatchDelayed(spotlightMatch) ? 'delayed' : spotlightMatch.state}`}
-            >
-              {matchBadgeFor(spotlightMatch).label}
-            </span>
+            <TvStatusBadge
+              label={matchBadgeFor(spotlightMatch).label}
+              tone={isMatchDelayed(spotlightMatch) ? 'delayed' : spotlightMatch.state}
+            />
           )}
         </header>
         {spotlightMatch ? (

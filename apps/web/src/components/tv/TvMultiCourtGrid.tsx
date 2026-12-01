@@ -22,7 +22,6 @@ import { formatTimestamp } from '../../lib/format-timestamp.js';
 import { applyTemplate } from '../../lib/matches-view.js';
 import { LiveMatchClock } from '../ui/atoms/LiveMatchClock.js';
 import { ValueFlash } from '../ui/atoms/ValueFlash.js';
-import { Icon } from '../ui/atoms/icon.js';
 import { useHydrated, usePrefersReducedMotion } from '../../lib/island-browser-state.js';
 import { TvStartTime } from './ui/atoms/TvStartTime.js';
 import { TvStatusBadge } from './ui/atoms/TvStatusBadge.js';
@@ -454,16 +453,7 @@ function CourtCard({
         </div>
       )}
       <div className="tv-court-card__footer">
-        <span
-          className={`tv-scorebug__badge tv-scorebug__badge--${delayed ? 'delayed' : badge.state}`}
-        >
-          {badge.state === 'live' ? (
-            <span aria-hidden="true" className="cl-live-dot" />
-          ) : (
-            <Icon name={badge.icon} size={16} />
-          )}
-          <span>{badge.label}</span>
-        </span>
+        <TvStatusBadge label={badge.label} tone={delayed ? 'delayed' : badge.state} />
         {(courtClock || segmentLabel) && (
           <LiveMatchClock
             className="tv-court-card__clock"

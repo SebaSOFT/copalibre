@@ -307,7 +307,7 @@ test('an in-progress tournament between matches reads En progreso and features t
 }) => {
   await gotoTv(page, `${IN_PROGRESS_TV}?lang=es`);
 
-  const badge = page.locator('.tv-scorebug__badge');
+  const badge = page.locator('.tv-scorebug .tv-scorebug__badge');
   await expect(badge).toContainText('En progreso');
   const start = page.locator('.tv-start-time');
   await expect(start).toContainText('Aldo Cantoni');
