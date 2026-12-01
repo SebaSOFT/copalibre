@@ -347,7 +347,7 @@ test('the time correction form and the clock commands keep a gap between them', 
 
   const gap = await time.evaluate((input) => {
     const commands = document.querySelector('.cl-clock-commands') as HTMLElement;
-    const form = input.closest('.cl-platform-form-grid') as HTMLElement;
+    const form = input.closest('.cl-match-console__inline-field-row') as HTMLElement;
     return form.getBoundingClientRect().top - commands.getBoundingClientRect().bottom;
   });
   expect(gap).toBe(12);
@@ -436,7 +436,9 @@ test('a queued action survives a refresh while offline, and drains once back onl
   await selectEnglish(page);
   await expect(page.getByRole('button', { name: 'Correct', exact: true })).toBeVisible();
   await openSyncDetail(page);
-  await expect(page.getByText('goal', { exact: false })).toBeVisible();
+  await expect(
+    page.locator('.cl-platform-update-list').getByText('Gol', { exact: false }),
+  ).toBeVisible();
 });
 
 test('a refused item does not block the rest of the queue from draining', async ({ page }) => {
