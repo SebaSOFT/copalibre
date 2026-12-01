@@ -214,7 +214,6 @@ export function RegistrationAndReviewStep({
                       : messages.wizardIncludesMinorsNo,
                   )}
                 </li>
-                <li>{intl.formatMessage(messages.wizardIncludesMinorsHelp)}</li>
               </ul>
             </CardContent>
           </Card>
@@ -319,6 +318,7 @@ export function RegistrationAndReviewStep({
           </summary>
           <div className="cl-wizard-disclosure__body">
             <DisciplineSummary
+              compactRules
               data={{
                 fieldPolicies,
                 defaults: mergeOverrides(defaults, state.ruleOverrides, fieldPolicies),

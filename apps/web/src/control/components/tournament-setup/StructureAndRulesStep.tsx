@@ -157,6 +157,7 @@ export function StructureAndRulesStep({
           {intl.formatMessage(messages.wizardStep3RulesHeading)}
         </h3>
         <DisciplineSummary
+          compactRules
           data={{
             fieldPolicies,
             defaults: mergeOverrides(defaults, state.ruleOverrides, fieldPolicies),
