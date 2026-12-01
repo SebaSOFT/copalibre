@@ -3688,8 +3688,15 @@ export interface components {
             /** @description The discipline's own segment type name */
             type: string;
             /** @description The segment type's display label in every language the discipline wrote it in. */
-            label?: {
-                [key: string]: unknown;
+            label?: string | {
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
             };
             /** @description Whether the segment runs against a clock; false for one played to a target */
             timed?: boolean;
@@ -3705,7 +3712,14 @@ export interface components {
             label: string;
             /** @description The event's localized discipline labels */
             labels?: {
-                [key: string]: string;
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
             };
             /** Format: date-time */
             occurredAt: string;
@@ -5083,7 +5097,16 @@ export interface components {
             code: string;
             /** @enum {string} */
             target: "group-phase" | "match-roster" | "player-ranking" | "team-ranking" | "schedule-timeframe";
-            label: Record<string, never>;
+            label: string | {
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
+            };
             /** @enum {string} */
             entityGranularity: "person" | "player" | "team" | "club" | "official" | "venue";
         };
@@ -5092,10 +5115,37 @@ export interface components {
         };
         TableColumnResponse: {
             code: string;
-            header: Record<string, never>;
-            shortHeader?: Record<string, never>;
+            header: string | {
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
+            };
+            shortHeader?: string | {
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
+            };
             /** @description The full wording behind an abbreviated header, from the discipline descriptor’s own statistic labels */
-            description?: Record<string, never>;
+            description?: string | {
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
+            };
             /** @description Displayed text when the numeric value is exactly zero */
             zeroDisplay?: string;
             /** @enum {string} */
@@ -5108,7 +5158,7 @@ export interface components {
         };
         TableCellResponse: {
             /** @description Absent when the underlying figure has no value yet */
-            raw?: Record<string, never>;
+            raw?: number | string | boolean;
             /** @description Column-format-rendered text, e.g. "2.50", "4/5", "35%" */
             formatted: string;
             /** @description Present only for a `composite` column source */
@@ -5160,7 +5210,9 @@ export interface components {
             /** @description 1-based seed position in the saved promotion plan */
             promotionSeed?: number;
             /** @description One cell per declared column, keyed by column code */
-            cells: components["schemas"]["TableCellResponse"];
+            cells: {
+                [key: string]: components["schemas"]["TableCellResponse"];
+            };
         };
         TableProjectionSegmentResponse: {
             /**
@@ -5190,7 +5242,16 @@ export interface components {
             layoutCode: string;
             /** @enum {string} */
             target: "group-phase" | "match-roster" | "player-ranking" | "team-ranking" | "schedule-timeframe";
-            label: Record<string, never>;
+            label: string | {
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
+            };
             columns: components["schemas"]["TableColumnResponse"][];
             /** @description The layout’s declared ranking order — a client scaling a chart against "the primary metric" reads its first entry */
             defaultSort: components["schemas"]["TableSortRuleResponse"][];
@@ -5996,7 +6057,14 @@ export interface components {
             name?: string;
             /** @description The discipline name as declared, with its available translations */
             localizedName?: {
-                [key: string]: string;
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
             };
         };
         PublicTournamentDatesResponse: {
@@ -6248,7 +6316,14 @@ export interface components {
             disciplineName?: string;
             /** @description The discipline name as declared, with its available translations */
             localizedDisciplineName?: {
-                [key: string]: string;
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
             };
             /** @description Every venue holding a published match, sorted by name. Free-form venue details are never published. */
             venues?: components["schemas"]["PublicOverviewVenueResponse"][];
@@ -6273,7 +6348,16 @@ export interface components {
             };
             /** @description Each `ruleset` key's declared display label, when the installed discipline's field policy declares one — absent keys fall back to a humanized dot-path client-side . */
             rulesetLabels?: {
-                [key: string]: unknown;
+                [key: string]: string | {
+                    en: string;
+                    es?: string;
+                    fr?: string;
+                    pt?: string;
+                    it?: string;
+                    de?: string;
+                    ru?: string;
+                    zh?: string;
+                };
             };
             /** @enum {string} */
             status?: "upcoming" | "live" | "finished";
@@ -6325,8 +6409,15 @@ export interface components {
             code: string;
             badge?: string;
             /** @description The role label: a plain string, or a localized label with `en` always present. */
-            label: {
-                [key: string]: unknown;
+            label: string | {
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
             };
         };
         PublicMatchEventResponse: {
@@ -6337,7 +6428,14 @@ export interface components {
             label: string;
             /** @description The event definition's label in every language the discipline descriptor declares (`en` always present); absent when the descriptor declares a plain string. */
             labels?: {
-                [key: string]: string;
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
             };
             workflowOutcomeCodes?: string[];
             /** Format: date-time */
@@ -6368,11 +6466,25 @@ export interface components {
             code: string;
             /** @description The counter label in every language the discipline wrote it in. */
             label: string | {
-                [key: string]: unknown;
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
             };
             /** @description The compact label, at most three characters per language. */
             shortLabel: string | {
-                [key: string]: unknown;
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
             };
             /**
              * @description Whether the tally covers the whole match or resets each segment.
@@ -6739,7 +6851,14 @@ export interface components {
             disciplineName?: string;
             /** @description The discipline name as declared, with its available translations */
             localizedDisciplineName?: {
-                [key: string]: string;
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
             };
         };
         PublicPersonCareerStatisticResponse: {
@@ -6747,7 +6866,14 @@ export interface components {
             label: string;
             /** @description The statistic collector label as declared, with its available translations */
             localizedLabel?: {
-                [key: string]: string;
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
             };
             value: number;
             samples?: number;
@@ -6757,7 +6883,14 @@ export interface components {
             disciplineName?: string;
             /** @description The discipline name as declared, with its available translations */
             localizedDisciplineName?: {
-                [key: string]: string;
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
             };
             statistics: components["schemas"]["PublicPersonCareerStatisticResponse"][];
         };
@@ -6801,15 +6934,28 @@ export interface components {
             /** @description Final score of the opponent’s side */
             opponentScore?: number;
             /** @description One cell per collector-kind declared column, keyed by column code — composite and computed columns are aggregate ratios/expressions that do not apply to a single match, so they never appear here */
-            cells: components["schemas"]["TableCellResponse"];
+            cells: {
+                [key: string]: components["schemas"]["TableCellResponse"];
+            };
         };
         PlayerStatisticsDrilldownResponse: {
             layoutCode: string;
-            label: Record<string, never>;
+            label: string | {
+                en: string;
+                es?: string;
+                fr?: string;
+                pt?: string;
+                it?: string;
+                de?: string;
+                ru?: string;
+                zh?: string;
+            };
             /** @description Every non-rank declared column — collector, composite, and computed */
             columns: components["schemas"]["TableColumnResponse"][];
             /** @description One cell per column in `columns`, keyed by column code — the same values as this player’s own leaderboard row. Absent when the player has no recorded roster appearance anywhere in the tournament. */
-            tournamentTotal?: components["schemas"]["TableCellResponse"];
+            tournamentTotal?: {
+                [key: string]: components["schemas"]["TableCellResponse"];
+            };
             /** @description One row per finalized match the player is rostered in, ordered by stage then match number */
             matches: components["schemas"]["PlayerStatisticsMatchRowResponse"][];
         };

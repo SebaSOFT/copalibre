@@ -1,7 +1,7 @@
 /** Standings fixtures: the ranked rows, the standings table and the winner zones. */
 
 import { type StandingsRowView } from '../overview.js';
-import type { PublicTournamentWinnerZoneResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicTournamentWinnerZoneResponse } from '@copalibre/contracts';
 import { REFERENCE_ENTRANTS } from './entrants.ts';
 import { referenceGroupMatches } from './schedule.ts';
 

@@ -4,7 +4,7 @@ import type {
   TableLayoutSummaryResponse,
   TableProjectionResponse,
   TableRowResponse,
-} from '@copalibre/api/src/dto/table-projections.dto.js';
+} from '@copalibre/contracts';
 import { publicTableLayoutLabel } from '../../../lib/public-table-layout-label.ts';
 import { messages } from '../../../lib/i18n/public-messages.en.ts';
 import type { ClubView, StandingsRowView } from '../../../lib/overview.ts';

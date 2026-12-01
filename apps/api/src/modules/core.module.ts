@@ -1,8 +1,8 @@
-import { Logger, Module, type Provider } from '@nestjs/common';
+import { Inject, Logger, Module, type OnApplicationShutdown, type Provider } from '@nestjs/common';
 import { createLocalJWKSet, importPKCS8, SignJWT, type JWK } from 'jose';
 import type { Kysely } from 'kysely';
 import { createObjectStorageAdapter, objectStorageConfigFromEnv } from '@copalibre/object-storage';
-import { createRuntimeDatabase, type Database } from '@copalibre/persistence';
+import { createRuntimeDatabase, destroyDatabase, type Database } from '@copalibre/persistence';
 import { DATABASE } from '../database.token.js';
 import { OBJECT_STORAGE } from '../object-storage.token.js';
 import { authConfigFromEnv } from '../auth/auth-config.js';
@@ -77,4 +77,10 @@ export async function createTokenVerifierFromEnv(): Promise<TokenVerifier> {
   providers,
   exports: [DATABASE, TokenVerifier, OBJECT_STORAGE, SESSION_COOKIE_CONFIG],
 })
-export class CoreModule {}
+export class CoreModule implements OnApplicationShutdown {
+  constructor(@Inject(DATABASE) private readonly db: Kysely<Database>) {}
+
+  async onApplicationShutdown(): Promise<void> {
+    await destroyDatabase(this.db);
+  }
+}

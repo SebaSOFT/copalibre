@@ -10,6 +10,8 @@ export {
   createDatabase,
   databaseConfigFromEnv,
   databasePoolMetrics,
+  destroyDatabase,
+  isDatabasePoolEnded,
   migrationDatabaseConfigFromEnv,
   type DatabaseConfig,
 } from './database.js';

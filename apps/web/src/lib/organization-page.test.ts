@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { featuredTournaments, pickFeaturedTournament } from './organization-page.js';
-import type { PublicTournamentListingItemResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicTournamentListingItemResponse } from '@copalibre/contracts';
 
 const discipline = { descriptorId: 'd-1', version: '1.0.0' };
 

@@ -1,4 +1,4 @@
-import type { PublicMatchReportResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicMatchReportResponse } from '@copalibre/contracts';
 import type { LocalizedLabel } from '@copalibre/domain';
 import { championshipMatch, type BracketMatch } from './bracket.ts';
 import { competitionContext, type CompetitionContextLabels } from './competition-context.ts';

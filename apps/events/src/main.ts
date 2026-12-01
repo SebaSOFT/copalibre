@@ -13,6 +13,7 @@ async function bootstrap(): Promise<void> {
     AppModule,
     new FastifyAdapter({ trustProxy: trustedProxiesFromEnv() as string[] | false }),
   );
+  app.enableShutdownHooks();
   await applyEventsSecurityHeaders(app);
   if (process.env.COPALIBRE_APP_URL) {
     app.enableCors({ origin: process.env.COPALIBRE_APP_URL });

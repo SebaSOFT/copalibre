@@ -533,4 +533,8 @@ export const messages: Record<string, string> = {
   'publicWeb.matchesView.filterClub': 'Club',
   'publicWeb.matchesView.filterClubAll': 'Tutti i club',
   'publicWeb.matchesView.filterClubApply': 'Applica',
+  'publicWeb.serviceUnavailable.pageTitle': 'Servizio temporaneamente non disponibile — CopaLibre',
+  'publicWeb.serviceUnavailable.heading': 'Servizio temporaneamente non disponibile',
+  'publicWeb.serviceUnavailable.body':
+    'Il servizio tornei non risponde al momento. Ricarica la pagina tra un istante.',
 };

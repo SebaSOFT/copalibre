@@ -1,4 +1,4 @@
-import type { TableProjectionResponse } from '@copalibre/api/src/dto/table-projections.dto.js';
+import type { TableProjectionResponse } from '@copalibre/contracts';
 import { buildTickerItems, type TickerLabels } from './ticker-items.js';
 import { publicIntl, tickerLabels } from './i18n/public-intl.js';
 import type { OverviewMatch } from './overview.js';

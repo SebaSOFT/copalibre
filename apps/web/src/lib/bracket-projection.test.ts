@@ -1,6 +1,6 @@
 import { describe, it, expect } from '@jest/globals';
 import { mapBracketResponse } from './bracket-projection.js';
-import type { PublicBracketResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicBracketResponse } from '@copalibre/contracts';
 
 describe('mapBracketResponse', () => {
   it('maps zones, resolved entrants, and finalized scores', () => {
@@ -14,7 +14,7 @@ describe('mapBracketResponse', () => {
           matches: [
             {
               matchId: 'm1',
-              bracket: 'winners',
+              bracket: 'winner',
               round: 1,
               position: 1,
               status: 'finalized',
@@ -67,7 +67,7 @@ describe('mapBracketResponse', () => {
           matches: [
             {
               matchId: 'match-a-1',
-              bracket: 'winners',
+              bracket: 'winner',
               round: 1,
               position: 1,
               status: 'scheduled',
@@ -78,7 +78,7 @@ describe('mapBracketResponse', () => {
             },
             {
               matchId: 'match-a-2',
-              bracket: 'winners',
+              bracket: 'winner',
               round: 2,
               position: 2,
               status: 'scheduled',
@@ -93,7 +93,7 @@ describe('mapBracketResponse', () => {
             {
               // Same numeric position (1) as zA's match, in a different zone.
               matchId: 'match-b-1',
-              bracket: 'winners',
+              bracket: 'winner',
               round: 1,
               position: 1,
               status: 'scheduled',
@@ -124,7 +124,7 @@ describe('mapBracketResponse', () => {
           matches: [
             {
               matchId: 'm9',
-              bracket: 'winners',
+              bracket: 'winner',
               round: 2,
               position: 1,
               status: 'scheduled',
@@ -151,7 +151,7 @@ describe('mapBracketResponse', () => {
           matches: [
             {
               matchId: 'm1',
-              bracket: 'winners',
+              bracket: 'winner',
               round: 1,
               position: 1,
               status: 'scheduled',

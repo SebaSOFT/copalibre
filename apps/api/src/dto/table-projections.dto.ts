@@ -1,10 +1,14 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiExtraModels, ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
 import type { LocalizedLabel } from '@copalibre/domain';
+import { localizedLabelOneOf } from './stage.dto.js';
 
 /** Wire DTOs are camelCase, per the naming-conventions casing rule. */
 
 export class TableCellResponse {
-  @ApiPropertyOptional({ description: 'Absent when the underlying figure has no value yet' })
+  @ApiPropertyOptional({
+    oneOf: [{ type: 'number' }, { type: 'string' }, { type: 'boolean' }],
+    description: 'Absent when the underlying figure has no value yet',
+  })
   raw?: number | string | boolean;
 
   @ApiProperty({ description: 'Column-format-rendered text, e.g. "2.50", "4/5", "35%"' })
@@ -17,6 +21,7 @@ export class TableCellResponse {
   denominator?: number;
 }
 
+@ApiExtraModels(TableCellResponse)
 export class TableRowResponse {
   @ApiProperty({ format: 'uuid' })
   actorId!: string;
@@ -95,7 +100,8 @@ export class TableRowResponse {
 
   @ApiProperty({
     description: 'One cell per declared column, keyed by column code',
-    type: TableCellResponse,
+    type: 'object',
+    additionalProperties: { $ref: getSchemaPath(TableCellResponse) },
   })
   cells!: Record<string, TableCellResponse>;
 }
@@ -129,13 +135,14 @@ export class TableColumnResponse {
   @ApiProperty()
   code!: string;
 
-  @ApiProperty()
+  @ApiProperty({ oneOf: localizedLabelOneOf })
   header!: string | LocalizedLabel;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ oneOf: localizedLabelOneOf })
   shortHeader?: string | LocalizedLabel;
 
   @ApiPropertyOptional({
+    oneOf: localizedLabelOneOf,
     description:
       'The full wording behind an abbreviated header, from the discipline descriptor’s own statistic labels',
   })
@@ -157,7 +164,7 @@ export class TableLayoutSummaryResponse {
   })
   target!: string;
 
-  @ApiProperty()
+  @ApiProperty({ oneOf: localizedLabelOneOf })
   label!: string | LocalizedLabel;
 
   @ApiProperty({ enum: ['person', 'player', 'team', 'club', 'official', 'venue'] })
@@ -205,7 +212,7 @@ export class TableProjectionResponse {
   })
   target!: string;
 
-  @ApiProperty()
+  @ApiProperty({ oneOf: localizedLabelOneOf })
   label!: string | LocalizedLabel;
 
   @ApiProperty({ type: TableColumnResponse, isArray: true })

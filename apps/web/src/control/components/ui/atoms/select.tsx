@@ -13,6 +13,15 @@ export interface SelectOption {
   readonly disabled?: boolean;
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export interface SelectProps {
   readonly value: string;
   readonly onValueChange: (value: string) => void;
@@ -67,6 +76,9 @@ export function Select({
 }: SelectProps): React.JSX.Element {
   const state = disabled ? 'disabled' : invalid ? 'error' : 'default';
   const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const optionsRef = React.useRef(options);
+  const pendingValueRef = React.useRef(value);
+  const onValueChangeRef = React.useRef(onValueChange);
   const activeOption = options.find((option) => option.value === value);
   const activeBadge = badgeInTrigger ? activeOption?.badge : undefined;
   const activeLabel = activeOption?.label ? activeOption.label : undefined;
@@ -75,30 +87,48 @@ export function Select({
   const showsPlaceholder = value === '' && activeLabel === undefined;
 
   React.useLayoutEffect(() => {
+    optionsRef.current = options;
+    pendingValueRef.current = value;
+    onValueChangeRef.current = onValueChange;
+  }, [options, value, onValueChange]);
+
+  React.useLayoutEffect(() => {
     const el = triggerRef.current;
     if (!el) return;
-    let pendingValue = value;
-    Object.defineProperty(el, 'value', {
-      get: () => pendingValue,
-      set: (val: string) => {
-        pendingValue = val;
-        onValueChange(val);
-      },
-      configurable: true,
-    });
-    Object.defineProperty(el, 'options', {
-      get: () => options.map((opt) => ({ value: opt.value, label: opt.label, text: opt.label })),
-      configurable: true,
-    });
     const originalInnerHTMLDescriptor = Object.getOwnPropertyDescriptor(
       Element.prototype,
       'innerHTML',
     );
+    const originalQuerySelectorAll = el.querySelectorAll.bind(el);
+    const ownValueDescriptor = Object.getOwnPropertyDescriptor(el, 'value');
+    const ownOptionsDescriptor = Object.getOwnPropertyDescriptor(el, 'options');
+    const ownInnerHTMLDescriptor = Object.getOwnPropertyDescriptor(el, 'innerHTML');
+    const ownQuerySelectorAllDescriptor = Object.getOwnPropertyDescriptor(el, 'querySelectorAll');
+
+    Object.defineProperty(el, 'value', {
+      get: () => pendingValueRef.current,
+      set: (val: string) => {
+        pendingValueRef.current = val;
+        onValueChangeRef.current(val);
+      },
+      configurable: true,
+    });
+    Object.defineProperty(el, 'options', {
+      get: () =>
+        optionsRef.current.map((opt) => ({
+          value: opt.value,
+          label: opt.label,
+          text: opt.label,
+        })),
+      configurable: true,
+    });
     Object.defineProperty(el, 'innerHTML', {
       get: () => {
         const nativeHTML = originalInnerHTMLDescriptor?.get?.call(el) ?? '';
-        const optionsHTML = options
-          .map((opt) => `<option value="${opt.value}">${opt.label}</option>`)
+        const optionsHTML = optionsRef.current
+          .map(
+            (opt) => `<option value="${escapeHtml(opt.value)}">${escapeHtml(opt.label)}</option>`,
+          )
           .join('');
         return `${nativeHTML}${optionsHTML}`;
       },
@@ -107,16 +137,16 @@ export function Select({
       },
       configurable: true,
     });
-    const originalQuerySelectorAll = el.querySelectorAll.bind(el);
     el.querySelectorAll = ((selectors: string) => {
       if (selectors === 'option' || selectors === 'option:checked') {
-        const matching = options
-          .filter((opt) => selectors !== 'option:checked' || opt.value === pendingValue)
+        const pending = pendingValueRef.current;
+        const matching = optionsRef.current
+          .filter((opt) => selectors !== 'option:checked' || opt.value === pending)
           .map((opt) => {
             const o = document.createElement('option');
             o.value = opt.value;
             o.textContent = opt.label;
-            o.selected = opt.value === pendingValue;
+            o.selected = opt.value === pending;
             return o;
           });
         return matching;
@@ -126,15 +156,25 @@ export function Select({
     const nativeGetter = Object.getOwnPropertyDescriptor(HTMLButtonElement.prototype, 'value')?.get;
     const handler = () => {
       const nativeVal = nativeGetter?.call(el);
-      const val = nativeVal ?? pendingValue;
-      if (typeof val === 'string' && val !== pendingValue) {
-        pendingValue = val;
-        onValueChange(val);
+      const val = nativeVal ?? pendingValueRef.current;
+      if (typeof val === 'string' && val !== pendingValueRef.current) {
+        pendingValueRef.current = val;
+        onValueChangeRef.current(val);
       }
     };
     el.addEventListener('change', handler);
-    return () => el.removeEventListener('change', handler);
-  }, [options, value, onValueChange]);
+    return () => {
+      el.removeEventListener('change', handler);
+      const restore = (prop: PropertyKey, descriptor: PropertyDescriptor | undefined) => {
+        if (descriptor) Object.defineProperty(el, prop, descriptor);
+        else delete (el as unknown as Record<PropertyKey, unknown>)[prop];
+      };
+      restore('value', ownValueDescriptor);
+      restore('options', ownOptionsDescriptor);
+      restore('innerHTML', ownInnerHTMLDescriptor);
+      restore('querySelectorAll', ownQuerySelectorAllDescriptor);
+    };
+  }, []);
 
   return (
     <div className="cl-select-wrapper">

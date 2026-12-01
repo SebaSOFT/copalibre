@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { LocalizedLabel } from '@copalibre/domain';
 import { FixtureSourcesResponse } from './fixture-side-source.dto.js';
 import { PublicPreviousPlacementResponse } from './public-overview.dto.js';
+import { localizedLabelOneOf } from './stage.dto.js';
 
 export class PublicLiveMatchSideResponse {
   @ApiProperty({ format: 'uuid' })
@@ -62,13 +63,13 @@ export class PublicMatchCounterResponse {
   code!: string;
 
   @ApiProperty({
-    oneOf: [{ type: 'string' }, { type: 'object', additionalProperties: true }],
+    oneOf: localizedLabelOneOf,
     description: 'The counter label in every language the discipline wrote it in.',
   })
   label!: string | LocalizedLabel;
 
   @ApiProperty({
-    oneOf: [{ type: 'string' }, { type: 'object', additionalProperties: true }],
+    oneOf: localizedLabelOneOf,
     description: 'The compact label, at most three characters per language.',
   })
   shortLabel!: string | LocalizedLabel;
@@ -108,8 +109,7 @@ export class PublicSegmentSummaryResponse {
   type!: string;
 
   @ApiPropertyOptional({
-    type: 'object',
-    additionalProperties: true,
+    oneOf: localizedLabelOneOf,
     description: "The segment type's display label in every language the discipline wrote it in.",
   })
   label?: string | LocalizedLabel;

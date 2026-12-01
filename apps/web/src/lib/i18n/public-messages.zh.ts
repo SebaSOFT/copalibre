@@ -524,4 +524,7 @@ export const messages: Record<string, string> = {
   'publicWeb.matchesView.filterClub': '俱乐部',
   'publicWeb.matchesView.filterClubAll': '全部俱乐部',
   'publicWeb.matchesView.filterClubApply': '应用',
+  'publicWeb.serviceUnavailable.pageTitle': '服务暂时不可用 — CopaLibre',
+  'publicWeb.serviceUnavailable.heading': '服务暂时不可用',
+  'publicWeb.serviceUnavailable.body': '赛事服务当前无响应，请稍后刷新页面。',
 };

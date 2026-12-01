@@ -5,6 +5,7 @@
  */
 
 export { ok, err, unwrap, type Result } from './result.js';
+export type { ObjectReference } from './object-reference.js';
 export {
   DomainError,
   InvalidUuidError,

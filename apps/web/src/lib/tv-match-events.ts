@@ -1,4 +1,4 @@
-import type { PublicMatchReportResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicMatchReportResponse } from '@copalibre/contracts';
 import type { SupportedLanguage } from '@copalibre/domain';
 import { eventLabel } from './event-label.js';
 

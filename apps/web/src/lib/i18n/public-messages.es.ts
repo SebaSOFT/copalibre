@@ -340,6 +340,10 @@ export const messages: Record<string, string> = {
   'publicWeb.notFound.homeLink': 'Volver al inicio',
   'publicWeb.notFound.tournamentsLink': 'Volver a los torneos',
   'publicWeb.notFound.liveMatchesLink': 'Ver partidos en vivo',
+  'publicWeb.serviceUnavailable.pageTitle': 'Servicio temporalmente no disponible — CopaLibre',
+  'publicWeb.serviceUnavailable.heading': 'Servicio temporalmente no disponible',
+  'publicWeb.serviceUnavailable.body':
+    'El servicio de torneos no responde en este momento. Recargá en unos instantes.',
 
   'publicWeb.ticker.label': 'Ticker del torneo',
   'publicWeb.ticker.leader': 'Líder',

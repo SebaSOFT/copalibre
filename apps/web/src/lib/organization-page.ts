@@ -1,4 +1,4 @@
-import type { PublicTournamentListingItemResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicTournamentListingItemResponse } from '@copalibre/contracts';
 
 /**
  * The organization page's featured block.

@@ -1,6 +1,6 @@
 /** Reference entrants and clubs for the review fixtures. */
 
-import type { PublicOverviewClubResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicOverviewClubResponse } from '@copalibre/contracts';
 
 /** The eight entrants every fixture below draws from. */
 export const REFERENCE_ENTRANTS = [

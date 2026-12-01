@@ -1,5 +1,5 @@
 import { useMemo, type RefObject } from 'react';
-import type { TableProjectionResponse } from '@copalibre/api/src/dto/table-projections.dto.js';
+import type { TableProjectionResponse } from '@copalibre/contracts';
 import type { SupportedLanguage } from '@copalibre/domain';
 import type { LiveMatch } from '../../lib/live-state.js';
 import type { StandingsRowView } from '../../lib/overview.js';

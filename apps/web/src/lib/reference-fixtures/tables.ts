@@ -1,9 +1,6 @@
 /** Table layout and table projection fixtures, with and without promotion bands. */
 
-import type {
-  TableLayoutSummaryResponse,
-  TableProjectionResponse,
-} from '@copalibre/api/src/dto/table-projections.dto.js';
+import type { TableLayoutSummaryResponse, TableProjectionResponse } from '@copalibre/contracts';
 import { referenceStandingsTable } from './standings.ts';
 
 /** The declared table layouts and a `team-ranking` projection over the tied standings. */
