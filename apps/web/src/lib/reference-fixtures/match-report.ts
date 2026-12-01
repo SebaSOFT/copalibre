@@ -5,7 +5,7 @@ import type { MatchReportModel, MatchReportTimelineGroup } from '../match-report
 import type {
   PublicMatchOfficialResponse,
   PublicMatchRosterMemberResponse,
-} from '@copalibre/api/src/dto/public-tournament.dto.js';
+} from '@copalibre/contracts';
 import { REFERENCE_ENTRANTS } from './entrants.ts';
 
 const REFERENCE_ROSTER_HOME: PublicMatchRosterMemberResponse[] = [

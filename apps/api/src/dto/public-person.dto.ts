@@ -1,6 +1,7 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiExtraModels, ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
 import { TableCellResponse, TableColumnResponse } from './table-projections.dto.js';
 import type { LocalizedLabel } from '@copalibre/domain';
+import { localizedLabelObjectSchema, localizedLabelOneOf } from './stage.dto.js';
 
 export class PublicPersonCompetitionHistoryResponse {
   @ApiProperty({ format: 'uuid' })
@@ -53,8 +54,7 @@ export class PublicPersonCompetitionHistoryResponse {
 
   @ApiPropertyOptional({
     description: 'The discipline name as declared, with its available translations',
-    type: 'object',
-    additionalProperties: { type: 'string' },
+    oneOf: [localizedLabelObjectSchema],
   })
   localizedDisciplineName?: LocalizedLabel;
 }
@@ -68,8 +68,7 @@ export class PublicPersonCareerStatisticResponse {
 
   @ApiPropertyOptional({
     description: 'The statistic collector label as declared, with its available translations',
-    type: 'object',
-    additionalProperties: { type: 'string' },
+    oneOf: [localizedLabelObjectSchema],
   })
   localizedLabel?: LocalizedLabel;
 
@@ -89,8 +88,7 @@ export class PublicPersonCareerDisciplineTotalsResponse {
 
   @ApiPropertyOptional({
     description: 'The discipline name as declared, with its available translations',
-    type: 'object',
-    additionalProperties: { type: 'string' },
+    oneOf: [localizedLabelObjectSchema],
   })
   localizedDisciplineName?: LocalizedLabel;
 
@@ -127,6 +125,7 @@ export class PublicPersonProfileResponse {
   careerStatistics!: PublicPersonCareerDisciplineTotalsResponse[];
 }
 
+@ApiExtraModels(TableCellResponse)
 export class PlayerStatisticsMatchRowResponse {
   @ApiProperty({ description: 'Public stage number, for linking to this match’s public report' })
   stageNumber!: number;
@@ -167,16 +166,18 @@ export class PlayerStatisticsMatchRowResponse {
       'One cell per collector-kind declared column, keyed by column code — composite and ' +
       'computed columns are aggregate ratios/expressions that do not apply to a single match, ' +
       'so they never appear here',
-    type: TableCellResponse,
+    type: 'object',
+    additionalProperties: { $ref: getSchemaPath(TableCellResponse) },
   })
   cells!: Record<string, TableCellResponse>;
 }
 
+@ApiExtraModels(TableCellResponse)
 export class PlayerStatisticsDrilldownResponse {
   @ApiProperty()
   layoutCode!: string;
 
-  @ApiProperty()
+  @ApiProperty({ oneOf: localizedLabelOneOf })
   label!: string | LocalizedLabel;
 
   @ApiProperty({
@@ -187,7 +188,8 @@ export class PlayerStatisticsDrilldownResponse {
   columns!: TableColumnResponse[];
 
   @ApiPropertyOptional({
-    type: TableCellResponse,
+    type: 'object',
+    additionalProperties: { $ref: getSchemaPath(TableCellResponse) },
     description:
       'One cell per column in `columns`, keyed by column code — the same values as this ' +
       'player’s own leaderboard row. Absent when the player has no recorded roster appearance ' +

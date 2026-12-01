@@ -1,5 +1,5 @@
 import type { LocalizedLabel } from '@copalibre/domain';
-import type { PlayerStatisticsDrilldownResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PlayerStatisticsDrilldownResponse } from '@copalibre/contracts';
 import { localizedText } from './localized-label.js';
 import { applyTemplate } from './matches-view.js';
 import { formatPlayerStatCell } from './player-profile.js';

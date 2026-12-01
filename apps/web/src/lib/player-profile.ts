@@ -1,5 +1,7 @@
-import type { PublicPersonCompetitionHistoryResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
-import type { TableCellResponse } from '@copalibre/api/src/dto/table-projections.dto.js';
+import type {
+  PublicPersonCompetitionHistoryResponse,
+  TableCellResponse,
+} from '@copalibre/contracts';
 import { applyTemplate, type MatchCardData } from './matches-view.js';
 import { formatSideSource, type SideSourceMessages } from './side-source.js';
 

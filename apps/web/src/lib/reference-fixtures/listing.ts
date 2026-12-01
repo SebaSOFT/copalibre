@@ -1,7 +1,7 @@
 /** Tournament listing, overview and audit trail fixtures. */
 
 import { buildOverview, type OverviewModel } from '../overview.js';
-import type { PublicTournamentListingItemResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicTournamentListingItemResponse } from '@copalibre/contracts';
 import { referenceStandings, referenceWinnerZones } from './standings.ts';
 import { referenceGroupMatches } from './schedule.ts';
 import { referenceClubs } from './entrants.ts';

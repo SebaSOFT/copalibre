@@ -1,5 +1,5 @@
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'react';
-import type { PublicMatchesViewResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicMatchesViewResponse } from '@copalibre/contracts';
 import { API_PATH_PREFIX } from '../../lib/api-path.ts';
 import type { LiveDashboard, LiveMatch } from '../../lib/live-state.js';
 import { overlayLive, settleLeftLive, type SnapshotScore } from '../../lib/tv-dashboard-source.js';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import type { PublicOrganizationClubTournamentResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicOrganizationClubTournamentResponse } from '@copalibre/contracts';
 import { publicIntl } from './i18n/public-intl.js';
 import {
   clubHonours,

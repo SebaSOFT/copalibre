@@ -1,3 +1,7 @@
+import type { ObjectReference } from '@copalibre/domain';
+
+export type { ObjectReference };
+
 /**
  * Which backend is actually storing bytes for this adapter instance — fixed
  * at configuration time, never chosen per call. Exposed on the adapter (task
@@ -7,15 +11,6 @@
  * active (callers never see which profile is active).
  */
 export type StorageProfile = 's3' | 'filesystem';
-
-/**
- * A profile-agnostic pointer to a stored object. Only the adapter's own
- * implementation knows whether `key` resolves to an S3 object key or a path
- * under a local root directory.
- */
-export interface ObjectReference {
-  readonly key: string;
-}
 
 export interface StoredObject {
   readonly body: Uint8Array;

@@ -1,6 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import type { PublicOverviewStageResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
-import type { TableProjectionResponse } from '@copalibre/api/src/dto/table-projections.dto.js';
+import type { PublicOverviewStageResponse, TableProjectionResponse } from '@copalibre/contracts';
 import { publicIntl, sideSourceLabels } from './i18n/public-intl.js';
 import type { MatchCardData } from './matches-view.js';
 import {

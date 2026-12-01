@@ -8,16 +8,23 @@ import {
   StageAllocationRequest,
 } from './tournament.dto.js';
 
+export const localizedLabelObjectSchema: {
+  type: 'object';
+  required: string[];
+  additionalProperties: boolean;
+  properties: Record<string, { type: 'string'; minLength: number }>;
+} = {
+  type: 'object',
+  required: ['en'],
+  additionalProperties: false,
+  properties: Object.fromEntries(
+    SUPPORTED_LANGUAGES.map((language) => [language, { type: 'string' as const, minLength: 1 }]),
+  ),
+};
+
 export const localizedLabelOneOf = [
   { type: 'string' as const, minLength: 1 },
-  {
-    type: 'object' as const,
-    required: ['en'],
-    additionalProperties: false,
-    properties: Object.fromEntries(
-      SUPPORTED_LANGUAGES.map((language) => [language, { type: 'string', minLength: 1 }]),
-    ),
-  },
+  localizedLabelObjectSchema,
 ];
 
 /** Same shape as `RulesetOverridesRequest`/`Response`, one layer down: a stage's own overrides. */

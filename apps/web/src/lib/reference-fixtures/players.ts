@@ -1,6 +1,6 @@
 /** Player profile fixtures. */
 
-import type { PublicPersonProfileResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicPersonProfileResponse } from '@copalibre/contracts';
 import { REFERENCE_ENTRANTS } from './entrants.ts';
 
 /** One player profile with both competition history and career statistics populated. */

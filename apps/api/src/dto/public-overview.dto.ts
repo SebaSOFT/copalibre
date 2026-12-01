@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { LocalizedLabel } from '@copalibre/domain';
 import { FixtureSourcesResponse } from './fixture-side-source.dto.js';
 import { PublicStandingsRowResponse } from './public-standings.dto.js';
+import { localizedLabelObjectSchema, localizedLabelOneOf } from './stage.dto.js';
 
 export class PublicScheduleVenueResponse {
   @ApiProperty()
@@ -227,8 +228,7 @@ export class PublicOverviewResponse {
 
   @ApiPropertyOptional({
     description: 'The discipline name as declared, with its available translations',
-    type: 'object',
-    additionalProperties: { type: 'string' },
+    oneOf: [localizedLabelObjectSchema],
   })
   localizedDisciplineName?: LocalizedLabel;
 
@@ -274,7 +274,7 @@ export class PublicOverviewResponse {
 
   @ApiPropertyOptional({
     type: 'object',
-    additionalProperties: true,
+    additionalProperties: { oneOf: localizedLabelOneOf },
     description:
       "Each `ruleset` key's declared display label, when the installed discipline's field " +
       'policy declares one — absent keys fall back to a humanized dot-path client-side ' +
@@ -356,8 +356,7 @@ export class PublicTournamentDisciplineSummaryResponse {
 
   @ApiPropertyOptional({
     description: 'The discipline name as declared, with its available translations',
-    type: 'object',
-    additionalProperties: { type: 'string' },
+    oneOf: [localizedLabelObjectSchema],
   })
   localizedName?: LocalizedLabel;
 }

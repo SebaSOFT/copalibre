@@ -2029,7 +2029,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@copalibre/domain@workspace:packages/domain"
   dependencies:
-    "@copalibre/object-storage": "workspace:^"
     "@types/jest": "npm:^30.0.0"
     "@types/semver": "npm:^7.8.0"
     ajv: "npm:^8.20.0"
@@ -2125,6 +2124,7 @@ __metadata:
   resolution: "@copalibre/object-storage@workspace:packages/object-storage"
   dependencies:
     "@aws-sdk/client-s3": "npm:^3.1178.0"
+    "@copalibre/domain": "workspace:^"
     "@types/jest": "npm:^30.0.0"
     jest: "npm:^30.5.2"
     sharp: "npm:^0.35.5"

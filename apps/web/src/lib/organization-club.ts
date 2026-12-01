@@ -2,7 +2,7 @@ import type { IntlShape } from 'react-intl';
 import type {
   PublicClubPlacementResponse,
   PublicOrganizationClubTournamentResponse,
-} from '@copalibre/api/src/dto/public-tournament.dto.js';
+} from '@copalibre/contracts';
 import { messages } from './i18n/public-messages.en.js';
 
 /** One title or podium place, with the tournament it was won in. */

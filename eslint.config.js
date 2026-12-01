@@ -140,6 +140,26 @@ export default tseslint.config(
     },
   },
 
+  // apps/web must consume @copalibre/contracts rather than reaching into
+  // internal @copalibre/api DTOs or source modules.
+  {
+    files: ['apps/web/**/*.ts', 'apps/web/**/*.tsx', 'apps/web/**/*.astro'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@copalibre/api', '@copalibre/api/*'],
+              message:
+                'Import API contract types from @copalibre/contracts rather than reaching into @copalibre/api internals.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // Config files run in Node (CommonJS) without type info.
   {
     files: ['**/*.config.js', '**/*.config.mjs', '**/*.cjs', 'jest.*.js', '**/scripts/**/*.mjs'],
