@@ -5554,6 +5554,26 @@ export interface components {
             /** @description Whether this stage already holds a generated fixture. Present on the list read only — `create`/`update`/`remove` do not compute it. */
             seeded?: boolean;
             /**
+             * @description Resolved matches (finalized or forfeited) in this stage. Present on the list read only — `create`/`update`/`remove` do not compute it.
+             * @example 12
+             */
+            resolvedMatches?: number;
+            /**
+             * @description Total active matches in this stage (excluding not-required). Present on the list read only — `create`/`update`/`remove` do not compute it.
+             * @example 18
+             */
+            totalMatches?: number;
+            /**
+             * @description Unsettled matches in this stage without a published schedule assignment. Present on the list read only — `create`/`update`/`remove` do not compute it.
+             * @example 4
+             */
+            unscheduledMatches?: number;
+            /**
+             * @description True when prior stage(s) finished and this stage has an unconfirmed promotion plan awaiting qualification confirmation. Present on the list read only.
+             * @example false
+             */
+            qualificationPending?: boolean;
+            /**
              * @description The tournament's discipline-declared formats to choose from. Present on the list read only — `create`/`update`/`remove` do not compute it.
              * @example [
              *       "single-elimination",

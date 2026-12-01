@@ -133,30 +133,29 @@ creation, and the preview SHALL NOT be editable from the wizard.
   stage-management surface
 
 ### Requirement: The wizard offers a per-event rule-authoring step
-The tournament setup wizard SHALL offer a step where an organizer may define zero or more custom
-rules — each an ordered list of conditions and one or more actions — attached to a published hook
-point supported by tournament custom scripts, using only hooks and vocabulary the registry-introspection
-contract lists.
+Step 3 (`Fases y Reglas`) SHALL include a collapsible Advanced section (collapsed by default with an active-rule count badge) hosting the reusable dynamic `GIVEN / WHEN / THEN` (`DADO QUE / CUANDO / ENTONCES`) rule editor (`0488`) where an organizer may define zero or more custom rules attached to published hook points supported by tournament custom scripts, using only hooks and vocabulary the registry-introspection contract lists.
 
 #### Scenario: An organizer composes a rule from listed vocabulary
-- **WHEN** an organizer builds a rule in the wizard's rule-authoring step
-- **THEN** every hook, condition, action, named parameter, parameter type, value control, and expression
-  mode offered comes from the registry-introspection contract's declarative definitions
+- **WHEN** an organizer expands the Advanced per-event rules section in Step 3 and builds a rule
+- **THEN** every hook, condition, action, named parameter, parameter type, value control, and expression mode offered comes from the registry-introspection contract's declarative definitions
 - **AND** frontend contains no independent list of executable vocabulary
 
 #### Scenario: Parameter controls follow backend schemas
 - **WHEN** an organizer selects a condition or action
-- **THEN** wizard renders its required and optional named parameters from their JSON Schemas
+- **THEN** the dynamic rule editor renders its required and optional named parameters inline from their JSON Schemas
 - **AND** values that fail those schemas cannot be submitted
 
 #### Scenario: A rule with no conditions is explained before saving
-- **WHEN** an organizer saves a rule that declares no conditions
-- **THEN** the wizard states that the rule's actions will fire every time the hook is reached,
-  consistent with `rules-engine`'s degenerate-script semantics, rather than saving silently
+- **WHEN** an organizer authors a rule that declares no conditions
+- **THEN** the editor states explicitly that the rule's actions will fire every time the hook is reached, consistent with `rules-engine`'s degenerate-script semantics, rather than saving silently
 
 #### Scenario: Skipping the step is valid
-- **WHEN** an organizer completes the wizard without defining any custom rule
+- **WHEN** an organizer completes the wizard without expanding or defining any custom rule
 - **THEN** the tournament is created normally with no custom scripts attached
+
+#### Scenario: Advanced per-event rules stay out of the main path until opened
+- **WHEN** an organizer opens Step 3 on a new tournament
+- **THEN** the Advanced per-event rules section is collapsed by default; expanding it renders the reusable dynamic `DADO QUE / CUANDO / ENTONCES` rule editor and any authored rules are included in the creation request
 
 ### Requirement: An invalid rule is refused with the offending reference named
 The wizard SHALL surface the same reference-vetting refusal the backend produces when a composed rule
@@ -757,16 +756,13 @@ The unsaved-changes bar SHALL appear only when a form differs from its saved sta
 - **THEN** the plain action gives way to the unsaved-changes bar, which stays hidden until an edit differs from the saved plan
 
 ### Requirement: Wizard step 1 offers the tournament emblem
-
-The wizard's first step SHALL set an optional emblem beside the name fields, and SHALL send the emblem once the tournament exists.
+The wizard's Identity step (Step 2) SHALL set an optional emblem beside the name, capacity, and youth-privacy fields, and SHALL send the emblem once the tournament exists.
 
 #### Scenario: Emblem picked
-
-- **WHEN** the operator crops an emblem in step 1 and creates the tournament
+- **WHEN** the operator crops an emblem in the Identity step (Step 2) and creates the tournament
 - **THEN** the emblem is uploaded to the new tournament after it is created
 
 #### Scenario: Emblem upload fails
-
 - **WHEN** the tournament is created but the emblem upload fails
 - **THEN** the tournament is kept and the page says the emblem can be added from the tournament settings
 
@@ -783,3 +779,24 @@ The zone select SHALL keep the form width, and each group card SHALL state its m
 
 - **WHEN** the matches view cannot be read
 - **THEN** the group cards say nothing about fixtures
+
+### Requirement: Tournament setup wizard guides organizers through four human-first steps
+The tournament setup wizard SHALL organize creation into four sequential steps: (1) Discipline and Template/Profile selection, (2) Identity, Emblem, Capacity, Region, and Youth-Privacy declaration, (3) Stage Structure and Collapsible Rules, and (4) Registration Settings and Plain-Language Review. Every field accepted by the tournament-creation API SHALL remain reachable without data loss.
+
+#### Scenario: Organizer creates a tournament following the four-step flow
+- **WHEN** an organizer picks a discipline card and optional profile in Step 1, enters a tournament name, capacity of 16 teams, and youth-privacy answer in Step 2, reviews the 16-team stage preview in Step 3, and confirms registration settings in Step 4
+- **THEN** Step 3 computes its structure preview immediately from Step 2's capacity, Step 4 displays a complete plain-language summary with edit links per section, and submitting creates the tournament with identical API payload fidelity
+
+### Requirement: Alias auto-generates from tournament name with optional manual override
+Step 2 SHALL automatically derive a valid kebab-case URL `alias` as the organizer types the tournament name and display the resulting public URL preview with an explicit `"Edit URL"` control. Once manually edited, further changes to `name` SHALL NOT overwrite the custom `alias`.
+
+#### Scenario: Auto-generated alias tracks name until manually customized
+- **WHEN** an organizer types `"Panamericano Clubes 2026"` in Step 2 without editing the URL field
+- **THEN** the wizard generates alias `panamericano-clubes-2026` and submits it in the creation payload; if the organizer clicks `"Edit URL"` and sets `pana-2026`, subsequent edits to the name keep `pana-2026`
+
+### Requirement: Discipline rule overrides appear grouped behind a plain-language defaults summary
+Step 3 SHALL display a plain-language summary of the selected discipline's active defaults before any override controls, and SHALL present customizable `fieldPolicies` inside a collapsible section grouped by human category (Scoring, Timing & Segments, Tiebreakers, Rosters & Eligibility, Other) showing an active-override count badge.
+
+#### Scenario: Organizer uses defaults without opening raw ruleset fields
+- **WHEN** an organizer lands on Step 3 and accepts the discipline defaults shown in the summary
+- **THEN** the discipline-rule override panel stays collapsed showing `0` overrides and the organizer can advance directly to Step 4

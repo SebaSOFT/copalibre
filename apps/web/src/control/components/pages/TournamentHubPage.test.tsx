@@ -46,7 +46,7 @@ describe('TournamentHubPage', () => {
 
     await waitFor(() => screen.getByRole('heading', { level: 1, name: /stages/i }));
     expect(await screen.findByText(/Fase de grupos/)).toBeTruthy();
-    expect(screen.getByText(/Playoffs/)).toBeTruthy();
+    expect(screen.getAllByText(/Playoffs/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Seeded')).toBeTruthy();
     expect(screen.getByText('Unseeded')).toBeTruthy();
 
@@ -117,5 +117,108 @@ describe('TournamentHubPage', () => {
     await waitFor(() =>
       expect(container.querySelector('.cl-stale-mark')?.textContent).toContain('Stale'),
     );
+  });
+
+  it('enriches the hub with tournament status, completion KPIs, and pending registrations', async () => {
+    const client = stubClient({
+      listMyOrganizations: async () => [
+        {
+          organizationId: 'org-1',
+          organizationAlias: 'liga-mendocina',
+          organizationName: 'Liga Mendocina',
+          role: 'admin',
+          status: 'active',
+          timezone: 'America/Argentina/Mendoza',
+        },
+      ],
+      listActiveTournaments: async () => [
+        {
+          tournamentId: 'tour-1',
+          organizationId: 'org-1',
+          alias: 'apertura-2026',
+          name: 'Apertura 2026',
+          status: 'started',
+        },
+      ],
+      fetchCompletion: async () => ({
+        totalMatches: 18,
+        resolvedMatches: 12,
+        liveMatches: 2,
+        scheduledMatches: 4,
+        finalizedMatches: 12,
+        forfeitedMatches: 0,
+        stages: [],
+      }),
+      listRegistrations: async () => [
+        { entrantId: 'e-1', tournamentId: 'tour-1', status: 'pending', displayName: 'Club A' },
+      ],
+      fetchTournamentSettings: async () => ({
+        name: 'Apertura 2026',
+        featured: false,
+        includesMinors: false,
+        showYouthProfiles: false,
+      }),
+    });
+
+    render(
+      withIntl(
+        <TournamentHubPage
+          client={client}
+          organizationAlias="liga-mendocina"
+          tournamentAlias="apertura-2026"
+        />,
+      ),
+    );
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Apertura 2026' })).toBeTruthy();
+    expect(await screen.findByText('2 matches live now')).toBeTruthy();
+    expect(await screen.findByText('1 pending registration')).toBeTruthy();
+    expect(screen.getByTestId('tournament-hub-lifecycle-badge').textContent).toContain('LIVE');
+  });
+
+  it('does not query restricted endpoints for a viewer role and degrades cleanly when optional methods throw', async () => {
+    let registrationCalls = 0;
+    let tournamentListCalls = 0;
+    const listRegistrations = async () => {
+      registrationCalls += 1;
+      return [];
+    };
+    const listActiveTournaments = async () => {
+      tournamentListCalls += 1;
+      return [];
+    };
+    const client = stubClient({
+      listMyOrganizations: async () => [
+        {
+          organizationId: 'org-1',
+          organizationAlias: 'liga-mendocina',
+          organizationName: 'Liga Mendocina',
+          role: 'viewer',
+          status: 'active',
+          timezone: 'America/Argentina/Mendoza',
+        },
+      ],
+      listRegistrations,
+      listActiveTournaments,
+      fetchCompletion: () => Promise.reject(new Error('unavailable')),
+      fetchTournamentSettings: () => {
+        throw new Error('proxy missing');
+      },
+    });
+
+    render(
+      withIntl(
+        <TournamentHubPage
+          client={client}
+          organizationAlias="liga-mendocina"
+          tournamentAlias="apertura-2026"
+        />,
+      ),
+    );
+
+    expect(await screen.findByText(/Fase de grupos/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull());
+    expect(registrationCalls).toBe(0);
+    expect(tournamentListCalls).toBe(0);
   });
 });

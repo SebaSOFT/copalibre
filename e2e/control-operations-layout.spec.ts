@@ -155,6 +155,46 @@ async function mockApi(page: Page): Promise<{ readonly createdVenues: Venue[] }>
         },
       };
     }
+    if (url === `${orgPath}/tournaments/apertura-2026/settings`) {
+      return { body: { name: 'Apertura 2026', featured: false } };
+    }
+    if (url === `${orgPath}/tournaments/apertura-2026/stages`) {
+      return {
+        body: [
+          {
+            stageId: 'stage-1',
+            seasonId: 'season-1',
+            number: 1,
+            name: 'Fase de grupos',
+            format: 'round-robin',
+            seeded: true,
+            resolvedMatches: 4,
+            totalMatches: 10,
+            unscheduledMatches: 2,
+            qualificationPending: false,
+          },
+          {
+            stageId: 'stage-2',
+            seasonId: 'season-1',
+            number: 2,
+            name: 'Playoffs',
+            format: 'single-elimination',
+            seeded: false,
+            resolvedMatches: 0,
+            totalMatches: 0,
+            unscheduledMatches: 0,
+            qualificationPending: false,
+          },
+        ],
+      };
+    }
+    if (url === `${orgPath}/tournaments/apertura-2026/registrations?status=pending`) {
+      return {
+        body: [
+          { entrantId: 'e-1', tournamentId: 't-1', status: 'pending', displayName: 'Club Sur' },
+        ],
+      };
+    }
     if (url.startsWith(`${orgPath}/audit-trail`)) {
       return {
         body: {
@@ -205,6 +245,7 @@ const SCREENS = [
   ['analytics', `/control/${ORG_ALIAS}/analytics`],
   ['audit trail', `/control/${ORG_ALIAS}/audit-trail`],
   ['preferences', `/control/${ORG_ALIAS}/organization`],
+  ['tournament hub', `/control/${ORG_ALIAS}/tournaments/apertura-2026`],
 ] as const;
 
 async function navigateInControl(page: Page, target: string): Promise<void> {

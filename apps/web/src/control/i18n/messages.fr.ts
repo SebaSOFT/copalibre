@@ -996,6 +996,56 @@ export const messages: Record<string, string> = {
   'control.tournamentHub.openStage': 'Ouvrir la phase {number} : {name}',
   'control.tournamentHub.loading': 'Chargement des phases…',
   'control.tournamentHub.loadFailed': 'Impossible de charger les phases de ce tournoi.',
+  'control.tournamentHub.overviewLabel': 'Résumé du tournoi',
+  'control.tournamentHub.kpiStripLabel': 'Indicateurs du tournoi',
+  'control.tournamentHub.kpiResolvedMatches': 'Matchs résolus',
+  'control.tournamentHub.kpiStages': 'Phases',
+  'control.tournamentHub.kpiPendingRegistrations': 'Inscriptions en attente',
+  'control.tournamentHub.kpiLiveMatches': 'En direct',
+  'control.tournamentHub.linkRegistrations': 'Inscriptions',
+  'control.tournamentHub.linkSettings': 'Paramètres',
+  'control.tournamentHub.linkRuleset': 'Règlement',
+  'control.tournamentHub.attentionHeading': 'Actions requérant attention',
+  'control.tournamentHub.allClearBadge': 'À jour',
+  'control.tournamentHub.allClearNote':
+    'Tout est à jour — aucune action opérationnelle en attente.',
+  'control.tournamentHub.attentionLiveBadge': 'En direct',
+  'control.tournamentHub.attentionPendingBadge': 'En attente',
+  'control.tournamentHub.attentionLiveTitle':
+    '{count, plural, one {# match en direct} other {# matchs en direct}}',
+  'control.tournamentHub.attentionLiveDetail':
+    'Des matchs actifs nécessitent la console en direct.',
+  'control.tournamentHub.attentionLiveCta': 'Ouvrir la console en direct',
+  'control.tournamentHub.attentionUnseededTitle': 'Phase {number} : {name} sans tirage',
+  'control.tournamentHub.attentionUnseededDetail':
+    'Configurez le tirage et générez les rencontres de cette phase.',
+  'control.tournamentHub.attentionUnseededCta': 'Tirer la phase',
+  'control.tournamentHub.attentionQualificationTitle':
+    'Phase {number} : {name} attend qualification',
+  'control.tournamentHub.attentionQualificationDetail':
+    'La phase précédente est terminée ; confirmez les qualifiés.',
+  'control.tournamentHub.attentionQualificationCta': 'Confirmer la qualification',
+  'control.tournamentHub.attentionRegistrationsTitle':
+    '{count, plural, one {# inscription en attente} other {# inscriptions en attente}}',
+  'control.tournamentHub.attentionRegistrationsDetail':
+    'Examinez les participants avant le tirage au sort.',
+  'control.tournamentHub.attentionRegistrationsCta': 'Examiner les inscriptions',
+  'control.tournamentHub.attentionUnscheduledTitle':
+    'Phase {number} : {name} — {count, plural, one {# match non planifié} other {# matchs non planifiés}}',
+  'control.tournamentHub.attentionUnscheduledDetail':
+    'Attribuez les créneaux et publiez le calendrier.',
+  'control.tournamentHub.attentionUnscheduledCta': 'Ouvrir le calendrier',
+  'control.tournamentHub.stageTag': 'Phase {number}',
+  'control.tournamentHub.stageProgressLabel': 'Avancement des matchs pour {name}',
+  'control.tournamentHub.noMatchesYet': 'Aucune rencontre générée pour l’instant.',
+  'control.tournamentHub.stageUnscheduledNote':
+    '{count, plural, one {# match non planifié} other {# matchs non planifiés}}',
+  'control.tournamentHub.seedStageAction': 'Tirer la phase',
+  'control.tournamentHub.confirmQualificationAction': 'Confirmer la qualification',
+  'control.tournamentHub.openStageAction': 'Ouvrir la phase',
+  'control.tournamentHub.toolStage': 'Phase',
+  'control.tournamentHub.toolZones': 'Zones',
+  'control.tournamentHub.toolMatches': 'Matchs',
   'control.stageHub.title': 'Phase {number}',
   'control.stageHub.toolsHeading': 'Outils de la phase',
   'control.stageHub.seedingLink': 'Tirage au sort',
