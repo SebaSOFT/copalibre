@@ -341,7 +341,7 @@ describe('MatchConsolePage', () => {
     expect(
       screen.getByText(
         (_text, element) =>
-          element?.tagName === 'STRONG' && element.textContent === 'goal · half 1 · 12:34',
+          element?.tagName === 'STRONG' && element.textContent === 'Gol · Half 1 · 12:34',
       ),
     ).toBeDefined();
   });
@@ -362,8 +362,7 @@ describe('MatchConsolePage', () => {
 
     expect(
       screen.getByText(
-        (_text, element) =>
-          element?.tagName === 'STRONG' && element.textContent === 'goal · half 1',
+        (_text, element) => element?.tagName === 'STRONG' && element.textContent === 'Gol · Half 1',
       ),
     ).toBeDefined();
   });

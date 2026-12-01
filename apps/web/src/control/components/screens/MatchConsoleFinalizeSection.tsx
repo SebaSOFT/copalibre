@@ -9,7 +9,6 @@ import { RadioGroup, RadioGroupItem } from '../ui/atoms/radio.js';
 import { EntrantName } from '../../../components/ui/atoms/EntrantName.js';
 import { FieldSet } from '../ui/molecules/field-set.js';
 import { messages } from '../../i18n/messages.en.js';
-import { variantOf } from './match-console-model.js';
 
 /**
  * Radix's `RadioGroup` treats an empty string value as "nothing selected,"
@@ -22,7 +21,7 @@ export interface MatchConsoleFinalizeSectionProps {
   readonly canFinalize: boolean;
   readonly confirmingFinalize: boolean;
   readonly entrantById: ReadonlyMap<string, MatchConsoleResponse['entrants'][number]>;
-  readonly finalizePrimary: boolean;
+  readonly finalizePrimary?: boolean;
   readonly finalizeWinner: string;
   readonly finalizing: boolean;
   readonly handleCancelFinalize: () => void;
@@ -37,7 +36,6 @@ export function MatchConsoleFinalizeSection({
   canFinalize,
   confirmingFinalize,
   entrantById,
-  finalizePrimary,
   finalizeWinner,
   finalizing,
   handleCancelFinalize,
@@ -61,7 +59,7 @@ export function MatchConsoleFinalizeSection({
             disabled={!canFinalize || projection.status !== 'in-progress'}
             onClick={() => setConfirmingFinalize(true)}
             type="button"
-            variant={variantOf(finalizePrimary)}
+            variant="destructive-outline"
           >
             <FormattedMessage {...messages.matchConsoleFinalizeMatch} />
           </Button>

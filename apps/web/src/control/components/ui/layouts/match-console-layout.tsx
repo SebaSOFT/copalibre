@@ -16,6 +16,7 @@ export interface MatchConsoleLayoutProps {
   readonly scoreboard?: ReactNode;
   readonly primary: ReactNode;
   readonly rail: ReactNode;
+  readonly finalize?: ReactNode;
   readonly sectionLabel?: string;
   readonly primaryLabel?: string;
   readonly railLabel?: string;
@@ -31,6 +32,7 @@ export function MatchConsoleLayout({
   scoreboard,
   primary,
   rail,
+  finalize,
   sectionLabel,
   primaryLabel,
   railLabel,
@@ -60,6 +62,7 @@ export function MatchConsoleLayout({
         <aside aria-label={railLabel} className="cl-match-console-screen__rail">
           {rail}
         </aside>
+        {finalize ? <div className="cl-match-console-screen__finalize">{finalize}</div> : null}
       </div>
     </section>
   );

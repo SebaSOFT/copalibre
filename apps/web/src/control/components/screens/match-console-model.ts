@@ -1,11 +1,87 @@
+import type { MessageDescriptor } from 'react-intl';
 import type {
   ConsoleEventDefinition,
   ConsoleMatchEvent,
   ConsoleSegment,
   MatchConsoleResponse,
 } from '../../lib/api-client.js';
-import { eventSyncKey } from '../../lib/match-console.js';
+import { eventSyncKey, type ClockAction, type ClockActions } from '../../lib/match-console.js';
 import type { QueuedMutation } from '../../lib/offline-queue.js';
+import { messages } from '../../i18n/messages.en.js';
+
+const CLOCK_TOGGLE_PRIORITY: readonly Exclude<ClockAction, 'reopen-segment'>[] = [
+  'pause',
+  'resume',
+  'start-segment',
+  'start-match',
+];
+
+function isEditableShortcutTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+}
+
+function isInteractiveControlTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.closest('button, [role="button"], [role="combobox"], [role="radio"], a') !== null;
+}
+
+/** Dispatches guarded control-table keyboard shortcuts (`Space` clock toggle, `1`–`9` events, `Esc` clear). */
+export function dispatchMatchConsoleShortcut(
+  event: KeyboardEvent,
+  handlers: {
+    readonly blocked: boolean;
+    readonly canControlClock: boolean;
+    readonly canRecordEvent: boolean;
+    readonly clockActions: ClockActions['actions'];
+    readonly permittedEvents: readonly ConsoleEventDefinition[];
+    readonly onClockAction: (action: Exclude<ClockAction, 'reopen-segment'>) => void;
+    readonly onClearSelection: () => void;
+    readonly onRecordEvent: (definition: ConsoleEventDefinition) => void;
+  },
+): void {
+  if (handlers.blocked || isEditableShortcutTarget(event.target)) return;
+
+  if (event.key === ' ' || event.code === 'Space') {
+    if (!handlers.canControlClock || isInteractiveControlTarget(event.target)) return;
+    const action = CLOCK_TOGGLE_PRIORITY.find((candidate) =>
+      handlers.clockActions.some((entry) => entry.action === candidate),
+    );
+    if (!action) return;
+    event.preventDefault();
+    handlers.onClockAction(action);
+    return;
+  }
+
+  if (event.key === 'Escape') {
+    handlers.onClearSelection();
+    return;
+  }
+
+  const isDigitKey =
+    event.key >= '1' && event.key <= '9' && !event.metaKey && !event.ctrlKey && !event.altKey;
+  if (!isDigitKey || !handlers.canRecordEvent) return;
+  const definition = handlers.permittedEvents[Number(event.key) - 1];
+  if (!definition) return;
+  event.preventDefault();
+  handlers.onRecordEvent(definition);
+}
+
+const SEGMENT_TYPE_FALLBACK_MESSAGES: Readonly<Record<string, MessageDescriptor>> = {
+  half: messages.matchConsoleSegmentTypeHalf,
+  quarter: messages.matchConsoleSegmentTypeQuarter,
+  period: messages.matchConsoleSegmentTypePeriod,
+  set: messages.matchConsoleSegmentTypeSet,
+  'extra-time': messages.matchConsoleSegmentTypeExtraTime,
+  overtime: messages.matchConsoleSegmentTypeOvertime,
+  penalties: messages.matchConsoleSegmentTypePenalties,
+};
+
+/** Returns the localized fallback descriptor for a discipline segment type slug, if known. */
+export function segmentTypeFallbackMessage(type: string): MessageDescriptor | undefined {
+  return SEGMENT_TYPE_FALLBACK_MESSAGES[type];
+}
 
 export const segmentIdOf = (segment: ConsoleSegment | undefined): string =>
   segment?.segmentId ?? '';

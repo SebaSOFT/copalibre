@@ -1161,6 +1161,58 @@ export const messages = defineMessages({
     id: 'control.matchConsole.unknownSegment',
     defaultMessage: 'Unknown segment',
   },
+  matchConsoleSegmentTypeHalf: {
+    id: 'control.matchConsole.segmentType.half',
+    defaultMessage: 'Half',
+  },
+  matchConsoleSegmentTypeQuarter: {
+    id: 'control.matchConsole.segmentType.quarter',
+    defaultMessage: 'Quarter',
+  },
+  matchConsoleSegmentTypePeriod: {
+    id: 'control.matchConsole.segmentType.period',
+    defaultMessage: 'Period',
+  },
+  matchConsoleSegmentTypeSet: {
+    id: 'control.matchConsole.segmentType.set',
+    defaultMessage: 'Set',
+  },
+  matchConsoleSegmentTypeExtraTime: {
+    id: 'control.matchConsole.segmentType.extraTime',
+    defaultMessage: 'Extra time',
+  },
+  matchConsoleSegmentTypeOvertime: {
+    id: 'control.matchConsole.segmentType.overtime',
+    defaultMessage: 'Overtime',
+  },
+  matchConsoleSegmentTypePenalties: {
+    id: 'control.matchConsole.segmentType.penalties',
+    defaultMessage: 'Penalties',
+  },
+  matchConsoleShortcutsAriaLabel: {
+    id: 'control.matchConsole.shortcutsAriaLabel',
+    defaultMessage: 'Keyboard shortcuts',
+  },
+  matchConsoleShortcutSpaceKey: {
+    id: 'control.matchConsole.shortcutSpaceKey',
+    defaultMessage: 'Space',
+  },
+  matchConsoleShortcutSpace: {
+    id: 'control.matchConsole.shortcutSpace',
+    defaultMessage: 'Clock toggle',
+  },
+  matchConsoleShortcutEvents: {
+    id: 'control.matchConsole.shortcutEvents',
+    defaultMessage: 'Quick event',
+  },
+  matchConsoleShortcutEscapeKey: {
+    id: 'control.matchConsole.shortcutEscapeKey',
+    defaultMessage: 'Esc',
+  },
+  matchConsoleShortcutEscape: {
+    id: 'control.matchConsole.shortcutEscape',
+    defaultMessage: 'Clear selection',
+  },
   matchConsoleClockAriaLabel: {
     id: 'control.matchConsole.clockAriaLabel',
     defaultMessage: 'Clock {time}',
