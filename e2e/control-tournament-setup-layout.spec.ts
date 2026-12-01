@@ -256,6 +256,22 @@ test('the wizard lays out the responsive emblem split and advances when step 1 i
       .toBeLessThanOrEqual(768);
   });
 
+  await test.step('step 1 emblem helper is unclipped above footer and stepper labels center', async () => {
+    const helper = page.getByText('Opcional. Se agrega cuando el torneo está creado.');
+    const footer = page.locator('.cl-wizard-shell__actions');
+    const stepLabel = page.locator('.cl-wizard-step-label').first();
+    const [helperBox, footerBox, labelAlign] = await Promise.all([
+      helper.boundingBox(),
+      footer.boundingBox(),
+      stepLabel.evaluate((el) => getComputedStyle(el).textAlign),
+    ]);
+    if (helperBox === null || footerBox === null) {
+      throw new Error('wizard step 1 helper or footer missing bounding box');
+    }
+    expect.soft(helperBox.y + helperBox.height).toBeLessThan(footerBox.y);
+    expect.soft(labelAlign).toBe('center');
+  });
+
   await test.step('next-step label updates after step 1 fields are filled', async () => {
     await page.setViewportSize(DESKTOP);
     await expect(page.getByText('Siguiente: Privacidad')).toBeVisible();
@@ -264,6 +280,14 @@ test('the wizard lays out the responsive emblem split and advances when step 1 i
     await page.getByRole('button', { name: 'Continuar al siguiente paso' }).click();
     await expect(page.getByText('Siguiente: Disciplina')).toBeVisible();
   });
+});
+
+test('control login emits an SSR shell before client JS hydration', async ({ request }) => {
+  const response = await request.get('/control/login');
+  expect(response.status()).toBe(200);
+  const html = await response.text();
+  expect(html).toContain('id="control-ssr-shell"');
+  expect(html).toContain('CopaLibre');
 });
 
 test('the tournament overview meets AA contrast in dark and light themes', async ({ page }) => {

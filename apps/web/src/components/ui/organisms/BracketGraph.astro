@@ -84,12 +84,24 @@ const placedRounds = rounds
     return { round, nodes, heads };
   })
   .filter((entry) => entry.nodes.length > 0);
-const captionOf = (match: (typeof layout.nodes)[number]['match']): string | undefined =>
-  match.role !== undefined
-    ? bracketRoleLabel(intl, match.role, overallPlaceOffset)
-    : championship?.matchNumber === match.matchNumber && championship?.branch === match.branch
-      ? intl.formatMessage(messages.bracketChampionshipTitle)
-      : undefined;
+const captionOf = (
+  match: (typeof layout.nodes)[number]['match'],
+  roundTitle: string,
+): string | undefined => {
+  const caption =
+    match.role !== undefined
+      ? bracketRoleLabel(intl, match.role, overallPlaceOffset)
+      : championship?.matchNumber === match.matchNumber && championship?.branch === match.branch
+        ? intl.formatMessage(messages.bracketChampionshipTitle)
+        : undefined;
+  if (
+    caption !== undefined &&
+    caption.trim().toLocaleLowerCase() === roundTitle.trim().toLocaleLowerCase()
+  ) {
+    return undefined;
+  }
+  return caption;
+};
 ---
 
 <div
@@ -149,7 +161,7 @@ const captionOf = (match: (typeof layout.nodes)[number]['match']): string | unde
         </RoundHeading>
       ))}
       {nodes.map((node) => {
-        const caption = captionOf(node.match);
+        const caption = captionOf(node.match, bracketRoundTitle(intl, round, rounds));
         const focused = highlightMatchNumber === node.match.matchNumber;
         return (
           <div

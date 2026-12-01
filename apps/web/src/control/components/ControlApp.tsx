@@ -145,6 +145,17 @@ export function ControlApp(): React.JSX.Element | null {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPublicRoute, sessionEstablished]);
 
+  const hasRenderedView =
+    route === undefined ||
+    isPublicRoute ||
+    (session !== 'restoring' && session !== undefined && !isUnauthorizedPlatformRoute);
+
+  useEffect(() => {
+    if (hasRenderedView) {
+      document.getElementById('control-ssr-shell')?.remove();
+    }
+  }, [hasRenderedView]);
+
   if (route === undefined)
     return (
       <ControlIntl locale={activeControlLanguage()}>

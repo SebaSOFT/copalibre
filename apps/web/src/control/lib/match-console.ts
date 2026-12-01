@@ -229,9 +229,13 @@ export function addSegmentOptionsOf(
   projection: Pick<MatchConsoleResponse, 'segmentPlan'>,
   language: SupportedLanguage,
   outsidePlanSuffix: string,
+  fallbackTypeText?: (type: string) => string,
 ): readonly { readonly value: string; readonly label: string }[] {
   return projection.segmentPlan.addable.map((entry) => {
-    const name = resolveLabel(entry.typeLabel ?? entry.type, language);
+    const name =
+      entry.typeLabel !== undefined
+        ? resolveLabel(entry.typeLabel, language)
+        : (fallbackTypeText?.(entry.type) ?? entry.type);
     return {
       value: entry.type,
       label: entry.withinPlan ? name : `${name} ${outsidePlanSuffix}`,

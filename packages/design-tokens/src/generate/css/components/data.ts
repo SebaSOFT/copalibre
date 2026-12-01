@@ -224,6 +224,7 @@ export function dataCollections(): string[] {
     '}',
     '.cl-data-table--scroll, .cl-table-scroll { background: linear-gradient(to right, var(--cl-surface-panel), transparent) left center / 1.5rem 100% no-repeat local, linear-gradient(to left, var(--cl-surface-panel), transparent) right center / 1.5rem 100% no-repeat local, linear-gradient(to right, var(--cl-scroll-edge), transparent) left center / 0.75rem 100% no-repeat scroll, linear-gradient(to left, var(--cl-scroll-edge), transparent) right center / 0.75rem 100% no-repeat scroll; background-color: var(--cl-surface-panel); }',
     '.cl-data-table--scroll .cl-data-table__table :is(th, td):first-child, .cl-table-scroll .cl-table :is(th, td):first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--cl-surface-panel); }',
+    '.cl-table-scroll .cl-table thead th:first-child { background: var(--cl-surface-chrome); }',
     '',
   ];
 }
@@ -321,6 +322,9 @@ export function dataTables(): string[] {
     '}',
     '/* Numeric columns read right-aligned against the figure above them. */',
     '.cl-table__num { text-align: right; }',
+    '.cl-table th.cl-table__num { text-align: right; }',
+    '.cl-table th.cl-table__num .cl-table__sort, .cl-table th.cl-table__num .cl-column-header-tooltip { justify-content: flex-end; width: 100%; }',
+    '.cl-table thead th[aria-sort="ascending"], .cl-table thead th[aria-sort="descending"] { background: var(--cl-surface-raised); color: var(--cl-text-accent); }',
     '.cl-tabular-nums { font-variant-numeric: tabular-nums; line-height: var(--cl-line-height-figure); }',
     '.cl-table tbody tr:last-child th,',
     '.cl-table tbody tr:last-child td { border-block-end: none; }',

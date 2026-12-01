@@ -11,6 +11,7 @@ import {
   queuedEventsOf,
   secondaryActorFieldsOf,
   segmentIdOf,
+  segmentTypeFallbackMessage,
   variantOf,
 } from './match-console-model.js';
 
@@ -252,5 +253,13 @@ describe('segmentIdOf and variantOf', () => {
   it('maps the primary flag to the button variant', () => {
     expect(variantOf(true)).toBe('primary');
     expect(variantOf(false)).toBe('secondary');
+  });
+});
+
+describe('segmentTypeFallbackMessage', () => {
+  it('resolves known segment type slugs and returns undefined for unknown slugs', () => {
+    expect(segmentTypeFallbackMessage('half')).toBeDefined();
+    expect(segmentTypeFallbackMessage('overtime')).toBeDefined();
+    expect(segmentTypeFallbackMessage('unknown-slug')).toBeUndefined();
   });
 });

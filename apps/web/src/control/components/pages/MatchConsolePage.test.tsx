@@ -305,7 +305,7 @@ describe('MatchConsolePage', () => {
 
       await waitFor(() =>
         expect(container.querySelector('#console-segment')?.textContent).toContain(
-          'half 1 · active',
+          'Half 1 · active',
         ),
       );
       expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
@@ -319,7 +319,7 @@ describe('MatchConsolePage', () => {
 
       await waitFor(() =>
         expect(container.querySelector('#console-segment')?.textContent).toContain(
-          'half 1 · pending',
+          'Half 1 · pending',
         ),
       );
       expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
@@ -333,19 +333,20 @@ describe('MatchConsolePage', () => {
 
       await waitFor(() =>
         expect(container.querySelector('#console-segment')?.textContent).toContain(
-          'half 2 · pending',
+          'Half 2 · pending',
         ),
       );
       expect(primaryButtons(container)).toEqual(['Start segment']);
     });
 
-    it('leaves Finalize as the one primary action when every segment has ended', async () => {
+    it('leaves Finalize as destructive-outline with no clock primary action when every segment has ended', async () => {
       const { container } = await renderConsole({ segments: [segment(1, 'completed')] });
 
-      await waitFor(() => screen.getByRole('button', { name: 'Finalize match' }));
+      const finalize = await waitFor(() => screen.getByRole('button', { name: 'Finalize match' }));
       expect(screen.queryByRole('button', { name: 'Start segment' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
-      expect(primaryButtons(container)).toEqual(['Finalize match']);
+      expect(primaryButtons(container)).toEqual([]);
+      expect(finalize.classList.contains('cl-btn--destructive-outline')).toBe(true);
     });
 
     it('says so, and offers no clock, when the match has no segments', async () => {
@@ -354,7 +355,12 @@ describe('MatchConsolePage', () => {
       expect(screen.getByText('This match has no segments yet.')).toBeDefined();
       expect(container.querySelector('#console-segment')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Start segment' })).toBeNull();
-      expect(primaryButtons(container)).toEqual(['Finalize match']);
+      expect(primaryButtons(container)).toEqual([]);
+      expect(
+        screen
+          .getByRole('button', { name: 'Finalize match' })
+          .classList.contains('cl-btn--destructive-outline'),
+      ).toBe(true);
     });
 
     it('states that no event has been recorded instead of drawing an empty box', async () => {

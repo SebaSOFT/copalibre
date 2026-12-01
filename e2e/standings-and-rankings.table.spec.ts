@@ -134,6 +134,9 @@ test.describe('B2: public tournament page', () => {
       for (const column of ['GF', 'GC', 'Dif', 'Avg']) {
         await expect.soft(page.getByRole('columnheader', { name: column })).toBeVisible();
       }
+      await expect
+        .soft(page.locator('#standings table.cl-table thead th.cl-table__num').first())
+        .toHaveCSS('text-align', 'right');
       await expect.soft(page.getByRole('cell', { name: '4.00' })).toBeVisible();
     });
 
@@ -160,6 +163,7 @@ test.describe('B2: public tournament page', () => {
       await page.setViewportSize({ width: 375, height: 800 });
       const table = page.locator('table.cl-table').first();
       await expect(table).toBeVisible();
+      await expect.soft(table.getByRole('cell', { name: /Talleres/ })).toBeVisible();
       const header = table.locator('thead th').first();
       await expect.soft(header).toBeVisible();
       await expect.soft(header).toHaveCSS('text-transform', 'uppercase');

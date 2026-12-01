@@ -61,7 +61,9 @@ export function WizardEmblemPane({
         }}
         {...filePickerLabels(intl, { accept: 'image/*' })}
       />
-      <p className="cl-form-field__help">{intl.formatMessage(messages.wizardEmblemHelp)}</p>
+      <p className="cl-form-field__help cl-wizard-emblem-pane__help">
+        {intl.formatMessage(messages.wizardEmblemHelp)}
+      </p>
       {emblem !== undefined && (
         <Button onClick={() => onChange(undefined)} type="button" variant="secondary">
           {intl.formatMessage(messages.settingsRemoveEmblem)}

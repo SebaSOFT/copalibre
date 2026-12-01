@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { FormattedMessage, useIntl, type MessageDescriptor } from 'react-intl';
 import { isSupportedLanguage, resolveLabel } from '@copalibre/domain';
 import type {
@@ -35,7 +35,6 @@ import { Select } from '../ui/atoms/select.js';
 import { Field } from '../ui/molecules/field.js';
 import { BracketCanvas } from '../BracketCanvas.js';
 import type { CanvasMatch } from '../../lib/bracket-canvas.js';
-import { EntrantName } from '../../../components/ui/atoms/EntrantName.js';
 import { ValueFlash } from '../../../components/ui/atoms/ValueFlash.js';
 import { MatchConsoleLayout } from '../ui/layouts/match-console-layout.js';
 import { ConnectionStatus } from '../ui/organisms/connection-status.js';
@@ -58,10 +57,12 @@ import { MatchConsoleFinalizeSection } from './MatchConsoleFinalizeSection.js';
 import { MatchConsoleLedgerSection, type EventCategory } from './MatchConsoleLedgerSection.js';
 import { MatchConsoleRecordSection } from './MatchConsoleRecordSection.js';
 import {
+  dispatchMatchConsoleShortcut,
   matchConsoleBreadcrumbsOf,
   matchConsoleLoadDataHrefOf,
   queuedEventsOf,
   secondaryActorFieldsOf,
+  segmentTypeFallbackMessage,
 } from './match-console-model.js';
 import { useMatchConsoleSelection } from './use-match-console-selection.js';
 import { useSegmentClockDraft } from './use-segment-clock-draft.js';
@@ -156,10 +157,14 @@ export function MatchConsoleTemplate({
   // react-intl's own IntlShape types it as a bare `string` — narrow it here,
   // once, rather than at every resolveLabel call site.
   const language = isSupportedLanguage(intl.locale) ? intl.locale : 'en';
-  // `typeLabel` is discipline-declared — falls back to the raw
-  // slug only for a descriptor that hasn't set one, never a hardcoded guess.
+  const segmentTypeTextForSlug = (type: string): string => {
+    const fallback = segmentTypeFallbackMessage(type);
+    return fallback ? intl.formatMessage(fallback) : type;
+  };
   const segmentTypeText = (segment: ConsoleSegment): string =>
-    resolveLabel(segment.typeLabel ?? segment.type, language);
+    segment.typeLabel !== undefined
+      ? resolveLabel(segment.typeLabel, language)
+      : segmentTypeTextForSlug(segment.type);
   const segmentTextOf = (segment: ConsoleSegment): string =>
     `${segmentTypeText(segment)} ${segment.number}`;
   const segmentPhaseMessages: Readonly<Record<SegmentPhase, MessageDescriptor>> = {
@@ -276,6 +281,7 @@ export function MatchConsoleTemplate({
         projection,
         language,
         intl.formatMessage(messages.matchConsoleOutsidePlan),
+        segmentTypeTextForSlug,
       )}
       visible={projection.status === 'in-progress'}
     />
@@ -417,24 +423,56 @@ export function MatchConsoleTemplate({
   );
 
   const scoreboardNode = (
-    <section aria-label={intl.formatMessage(messages.matchConsoleCurrentScoreboard)}>
-      {projection.liveScores.map((side) => {
-        const entrant = entrantById.get(side.entrantId);
-        return (
-          <div key={side.entrantId} className="cl-match-console-screen__score-side">
-            <EntrantName
-              className="cl-match-console-screen__score-entrant"
-              {...(entrant?.abbreviation === undefined
-                ? {}
-                : { abbreviation: entrant.abbreviation })}
-              fullName={entrant?.name ?? intl.formatMessage(messages.matchConsoleUnnamedEntrant)}
-            />
-            <strong>
-              <ValueFlash className="cl-tabular-nums" value={side.score} />
-            </strong>
-          </div>
-        );
-      })}
+    <section
+      aria-label={intl.formatMessage(messages.matchConsoleCurrentScoreboard)}
+      className={
+        projection.liveScores.length === 2
+          ? 'cl-match-console-screen__scoreboard-strip'
+          : 'cl-match-console-screen__scoreboard-strip cl-match-console-screen__scoreboard-strip--multi'
+      }
+    >
+      {projection.liveScores.length === 2
+        ? (() => {
+            const [homeSide, awaySide] = projection.liveScores;
+            const homeEntrant = entrantById.get(homeSide.entrantId);
+            const awayEntrant = entrantById.get(awaySide.entrantId);
+            return (
+              <>
+                <div className="cl-match-console-screen__score-side cl-match-console-screen__score-side--home">
+                  <span className="cl-match-console-screen__score-entrant">
+                    {homeEntrant?.name ?? intl.formatMessage(messages.matchConsoleUnnamedEntrant)}
+                  </span>
+                  <strong className="cl-match-console-screen__score-figure">
+                    <ValueFlash className="cl-tabular-nums" value={homeSide.score} />
+                  </strong>
+                </div>
+                <span aria-hidden="true" className="cl-match-console-screen__score-divider">
+                  —
+                </span>
+                <div className="cl-match-console-screen__score-side cl-match-console-screen__score-side--away">
+                  <strong className="cl-match-console-screen__score-figure">
+                    <ValueFlash className="cl-tabular-nums" value={awaySide.score} />
+                  </strong>
+                  <span className="cl-match-console-screen__score-entrant">
+                    {awayEntrant?.name ?? intl.formatMessage(messages.matchConsoleUnnamedEntrant)}
+                  </span>
+                </div>
+              </>
+            );
+          })()
+        : projection.liveScores.map((side) => {
+            const entrant = entrantById.get(side.entrantId);
+            return (
+              <div key={side.entrantId} className="cl-match-console-screen__score-side">
+                <span className="cl-match-console-screen__score-entrant">
+                  {entrant?.name ?? intl.formatMessage(messages.matchConsoleUnnamedEntrant)}
+                </span>
+                <strong className="cl-match-console-screen__score-figure">
+                  <ValueFlash className="cl-tabular-nums" value={side.score} />
+                </strong>
+              </div>
+            );
+          })}
     </section>
   );
 
@@ -562,26 +600,53 @@ export function MatchConsoleTemplate({
         setRosterStepOpen={setRosterStepOpen}
         tournamentAlias={tournamentAlias}
       />
-
-      <MatchConsoleFinalizeSection
-        canFinalize={canFinalize}
-        confirmingFinalize={confirmingFinalize}
-        entrantById={entrantById}
-        finalizePrimary={clockActions.finalizePrimary}
-        finalizeWinner={finalizeWinner}
-        finalizing={finalizing}
-        handleCancelFinalize={handleCancelFinalize}
-        handleConfirmFinalize={handleConfirmFinalize}
-        projection={projection}
-        setConfirmingFinalize={setConfirmingFinalize}
-        setFinalizeWinner={setFinalizeWinner}
-      />
     </>
+  );
+
+  const finalizeNode = (
+    <MatchConsoleFinalizeSection
+      canFinalize={canFinalize}
+      confirmingFinalize={confirmingFinalize}
+      entrantById={entrantById}
+      finalizePrimary={clockActions.finalizePrimary}
+      finalizeWinner={finalizeWinner}
+      finalizing={finalizing}
+      handleCancelFinalize={handleCancelFinalize}
+      handleConfirmFinalize={handleConfirmFinalize}
+      projection={projection}
+      setConfirmingFinalize={setConfirmingFinalize}
+      setFinalizeWinner={setFinalizeWinner}
+    />
   );
 
   // A side still waiting on another match leaves nothing to operate: the console says what it is
   // waiting for instead of offering a start, an event or a result the server would refuse.
   const undecided = undecidedSidesOf(projection);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      dispatchMatchConsoleShortcut(event, {
+        blocked: undecided.length > 0,
+        canControlClock,
+        canRecordEvent:
+          canRecord && Boolean(activeSegment) && !confirmingFinalize && !conditionalEvent,
+        clockActions: clockActions.actions,
+        permittedEvents,
+        onClockAction: issueClockAction,
+        onClearSelection: () => {
+          selection.setSelectedPersonId('');
+          selection.setSelectedSide('');
+          selection.setSelectedStaffId('');
+          selection.setSecondaryActorSelections({});
+          selection.setActiveSecondaryField(undefined);
+        },
+        onRecordEvent: record,
+      });
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
   const sourceLabels = sideSourceLabelsFromControlIntl(intl);
   const finalRound = finalRoundOf(
     (bracketMatches ?? []).map((match) => ({ nodeKey: match.matchId, round: match.round })),
@@ -688,6 +753,7 @@ export function MatchConsoleTemplate({
       actions={loadMatchDataAction}
       alerts={alertsNode}
       breadcrumbs={breadcrumbs}
+      finalize={undecided.length > 0 ? undefined : finalizeNode}
       primary={undecided.length > 0 ? awaitingNode : primaryNode}
       primaryLabel={intl.formatMessage(messages.matchConsoleControls)}
       rail={railNode}

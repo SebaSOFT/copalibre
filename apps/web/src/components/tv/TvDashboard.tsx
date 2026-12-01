@@ -606,6 +606,7 @@ export function TvDashboard({
               isMatchDelayed={isMatchDelayed}
               matchBadgeFor={matchBadgeFor}
               venueOf={venueOf}
+              showClock={spotlightClock === undefined}
             />
           )}
           <TvRailPanel

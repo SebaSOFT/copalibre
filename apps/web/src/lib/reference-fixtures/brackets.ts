@@ -87,18 +87,42 @@ export function referenceBracket(): readonly BracketMatch[] {
 export function referenceJourneyBracket(complete = false): readonly BracketMatch[] {
   const bracket = referenceBracket();
   if (!complete) return bracket;
-  const slot = (index: number) => ({
+  const slot = (index: number, fromMatchNumber?: number) => ({
     kind: 'entrant' as const,
     entrantId: REFERENCE_ENTRANTS[index].id,
     name: REFERENCE_ENTRANTS[index].name,
+    abbreviation: REFERENCE_ENTRANTS[index].abbreviation,
+    ...(fromMatchNumber === undefined
+      ? {}
+      : {
+          from: {
+            matchId: `winners:${fromMatchNumber <= 4 ? 1 : 2}:${fromMatchNumber}`,
+            outcome: 'winner' as const,
+          },
+        }),
   });
   return bracket.map((match) => {
     if (match.matchNumber === 5)
-      return { ...match, state: 'final' as const, slots: [slot(0), slot(4)], scores: [3, 1] };
+      return {
+        ...match,
+        state: 'final' as const,
+        slots: [slot(0, 1), slot(4, 2)],
+        scores: [3, 1],
+      };
     if (match.matchNumber === 6)
-      return { ...match, state: 'final' as const, slots: [slot(2), slot(1)], scores: [1, 2] };
+      return {
+        ...match,
+        state: 'final' as const,
+        slots: [slot(2, 3), slot(1, 4)],
+        scores: [1, 2],
+      };
     if (match.matchNumber === 7)
-      return { ...match, state: 'final' as const, slots: [slot(0), slot(1)], scores: [2, 1] };
+      return {
+        ...match,
+        state: 'final' as const,
+        slots: [slot(0, 5), slot(1, 6)],
+        scores: [2, 1],
+      };
     return match;
   });
 }

@@ -109,7 +109,10 @@ describe('the control shell', () => {
     // are.
     const active = screen.getByRole('link', { name: 'Panel' });
     const other = screen.getByRole('link', { name: 'Clubes' });
-    expect(active.getAttribute('style')).not.toBe(other.getAttribute('style'));
+    expect(active.getAttribute('aria-current')).toBe('page');
+    expect(other.getAttribute('aria-current')).toBeNull();
+    expect(active.classList.contains('cl-control__nav-link--active')).toBe(true);
+    expect(other.classList.contains('cl-control__nav-link--active')).toBe(false);
   });
 
   it('links to the matching help page, in a new tab that never loses in-progress work', () => {

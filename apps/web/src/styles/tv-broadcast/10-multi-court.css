@@ -13,7 +13,7 @@
   margin: 0;
   color: var(--tv-text-muted);
   font-family: var(--cl-font-mono);
-  font-size: var(--tv-min-secondary-size);
+  font-size: var(--tv-min-secondary-size, 1.8vmin);
   text-align: right;
   text-transform: uppercase;
 }
@@ -80,7 +80,7 @@
 .tv-court-card__venue {
   font-family: var(--cl-font-mono);
   /* The court name is a caption: never under the secondary floor. */
-  font-size: max(var(--tv-min-secondary-size), 2vmin);
+  font-size: max(var(--tv-min-secondary-size, 1.8vmin), 2vmin);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -179,7 +179,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--tv-text-muted);
-  font-size: var(--tv-min-secondary-size);
+  font-size: var(--tv-min-secondary-size, 1.8vmin);
   text-transform: uppercase;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -190,7 +190,7 @@
   grid-area: when;
   text-align: center;
   color: var(--tv-text-muted);
-  font-size: var(--tv-min-secondary-size);
+  font-size: var(--tv-min-secondary-size, 1.8vmin);
   overflow-wrap: anywhere;
 }
 
@@ -207,7 +207,7 @@
 }
 
 .tv-match-list__start .tv-start-time__when {
-  font-size: var(--tv-min-team-name-size);
+  font-size: var(--tv-min-team-name-size, 3.5vmin);
 }
 
 /* A block heading of the ordered list: it spans both columns and names the block's state. */
@@ -216,7 +216,7 @@
   padding-top: 0.6vmin;
   color: var(--cl-primary);
   font-family: var(--cl-font-display);
-  font-size: var(--tv-min-secondary-size);
+  font-size: var(--tv-min-secondary-size, 1.8vmin);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -240,7 +240,7 @@
   white-space: nowrap;
   font-family: var(--cl-font-display);
   /* The team names are the largest text on a list entry: the broadcast team-name size. */
-  font-size: var(--tv-min-team-name-size);
+  font-size: var(--tv-min-team-name-size, 3.5vmin);
   line-height: 1.1;
 }
 
@@ -272,7 +272,7 @@
 
 .tv-match-list__score {
   color: var(--tv-text-primary);
-  font-size: var(--tv-min-team-name-size);
+  font-size: var(--tv-min-team-name-size, 3.5vmin);
   font-variant-numeric: tabular-nums;
   font-weight: var(--cl-weight-bold);
 }
@@ -289,7 +289,7 @@
 .tv-recent-results__team {
   margin: 0;
   font-family: var(--cl-font-display);
-  font-size: var(--tv-min-team-name-size);
+  font-size: var(--tv-min-team-name-size, 3.5vmin);
   text-transform: uppercase;
 }
 
@@ -307,7 +307,7 @@
   justify-content: space-between;
   gap: 1vmin;
   min-width: 0;
-  font-size: var(--tv-min-secondary-size);
+  font-size: var(--tv-min-secondary-size, 1.8vmin);
 }
 
 .tv-recent-results__when {
@@ -329,7 +329,7 @@
   margin: 0;
   color: var(--tv-text-muted);
   font-family: var(--cl-font-mono);
-  font-size: var(--tv-min-secondary-size);
+  font-size: var(--tv-min-secondary-size, 1.8vmin);
   text-align: right;
   text-transform: uppercase;
 }
@@ -427,7 +427,7 @@
   }
 
   .tv-score-center__digits {
-    font-size: max(var(--tv-min-score-size), clamp(2.2rem, 11vw, 3.5rem));
+    font-size: max(var(--tv-min-score-size, 12vmin), clamp(2.2rem, 11vw, 3.5rem));
     letter-spacing: 0;
     white-space: nowrap;
   }

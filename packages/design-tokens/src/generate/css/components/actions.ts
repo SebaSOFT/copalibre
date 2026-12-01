@@ -70,6 +70,11 @@ export function actionButtons(): string[] {
     '  cursor: not-allowed;',
     '  filter: none;',
     '}',
+    '.cl-btn--destructive-outline:disabled {',
+    '  opacity: 0.75;',
+    '  color: color-mix(in srgb, var(--cl-state-destructive) 85%, var(--cl-text-primary));',
+    '  border-color: color-mix(in srgb, var(--cl-state-destructive) 65%, var(--cl-border-muted));',
+    '}',
     '',
     /*
      * The public (Persuade) treatment: the display face, uppercase, tracked out.

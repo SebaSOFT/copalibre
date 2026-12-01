@@ -137,15 +137,23 @@
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
 }
 
+.cl-wizard-step-label {
+  text-align: center;
+}
+
+.cl-wizard-emblem-pane__help {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .cl-wizard-shell__actions {
-  position: sticky;
-  bottom: var(--cl-space-4);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--cl-space-3);
   margin-top: var(--cl-space-6);
-  padding-block: var(--cl-space-3);
+  padding-top: var(--cl-space-4);
+  border-top: 1px solid var(--cl-border-muted);
   background: var(--cl-surface-panel);
 }
 

@@ -490,10 +490,15 @@ test('records events, branches workflows, adds extra time, corrects clock, and r
 
   await test.step('records goal and updates scoreboard and ledger', async () => {
     await expect(page.getByLabel('Marcador actual')).toContainText('1');
+    await expect.soft(page.locator('.cl-match-console-screen__scoreboard-strip')).toBeVisible();
     await page.getByRole('button', { name: 'Gol', exact: true }).click();
     await expect.soft(page.getByLabel('Marcador actual')).toContainText('2');
-    await expect.soft(page.getByLabel('Ledger y estado')).toContainText('goal');
-    await expect.soft(page.getByLabel('Ledger y estado').getByText('02:00')).toBeVisible();
+    await expect.soft(page.getByLabel('Registro y estado')).toContainText('Gol');
+    await expect.soft(page.getByLabel('Registro y estado').getByText('02:00')).toBeVisible();
+    await expect.soft(page.getByRole('heading', { name: 'Temporizadores activos' })).toBeVisible();
+    await expect
+      .soft(page.getByRole('button', { name: 'Finalizar partido' }))
+      .toHaveClass(/cl-btn--destructive-outline/);
   });
 
   await test.step('branches penalty and foul into descriptor-declared outcomes', async () => {
@@ -520,7 +525,7 @@ test('records events, branches workflows, adds extra time, corrects clock, and r
           body: expect.objectContaining({ definitionCode: 'yellow-card' }),
         }),
       );
-    await expect.soft(page.getByLabel('Ledger y estado')).toContainText('yellow-card');
+    await expect.soft(page.getByLabel('Registro y estado')).toContainText('Tarjeta amarilla');
   });
 
   await test.step('adds extra time from Add segment', async () => {
@@ -542,7 +547,7 @@ test('records events, branches workflows, adds extra time, corrects clock, and r
     await page.getByRole('button', { name: 'Corregir', exact: true }).click();
     await expect(page.getByLabel('Reloj 04:05')).toBeVisible();
     await page.getByRole('button', { name: 'Resolver' }).click();
-    await expect(page.getByText('Sin timers activos.')).toBeVisible();
+    await expect(page.getByText('Sin temporizadores activos.')).toBeVisible();
     await page.reload();
     if (page.url().includes('/control/login')) {
       await seedLoginTransaction(page, target);
@@ -590,7 +595,7 @@ test('recovers the server projection after an optimistic event differs', async (
 
   await page.getByRole('button', { name: 'Gol', exact: true }).click();
   await expect(page.getByLabel('Marcador actual')).toContainText('1');
-  await expect(page.getByLabel('Ledger y estado')).toContainText('goal');
+  await expect(page.getByLabel('Registro y estado')).toContainText('Gol');
 });
 
 test('without finalization or clock capability, disables finalize and clock commands', async ({
