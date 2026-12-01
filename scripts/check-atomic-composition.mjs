@@ -144,8 +144,6 @@ export const KNOWN_INLINE_LAYOUT = new Map([
   // Remaining inline layout is the distribution-bar chart pending its own
   // presentation primitive; one tiebreak disclosure's inline layout was removed.
   ['control/components/screens/StandingsTemplate.tsx', 3],
-  // Historical debt from before the rule existed, moved with the wizard steps.
-  ['control/components/tournament-setup/TournamentSetupFormatSteps.tsx', 5],
   // A stage is genuinely an ordered list; the layout primitives (Stack/
   // Inline/Grid) only ever render a <div> and cannot become an <ol>, the
   // same class of exception as AstroPreview.tsx's <iframe> above.

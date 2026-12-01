@@ -178,6 +178,7 @@ test('Control form sizing, 200% text size readability, and callback progress wid
   await page.waitForURL('**/control/liga-mendocina/tournaments/new');
 
   await test.step('form controls keep 16px font-size and 44px height', async () => {
+    await page.getByRole('button', { name: 'Continuar' }).click();
     const controls = page.locator('main').locator('input.cl-input, button.cl-select');
     await expect(controls.first()).toBeVisible();
     for (const control of await controls.all()) {

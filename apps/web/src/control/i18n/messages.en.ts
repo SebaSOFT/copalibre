@@ -5965,4 +5965,169 @@ export const messages = defineMessages({
     id: 'control.ruleset.customRulesChangedLabel',
     defaultMessage: 'Per-event rules',
   },
+  // 0489 4-step Tournament Setup Wizard
+  wizardStepDisciplineAndTemplate: {
+    id: 'control.wizard.step.disciplineAndTemplate',
+    defaultMessage: 'Discipline & template',
+  },
+  wizardStepIdentityAndCapacity: {
+    id: 'control.wizard.step.identityAndCapacity',
+    defaultMessage: 'Identity & capacity',
+  },
+  wizardStepStructureAndRules: {
+    id: 'control.wizard.step.structureAndRules',
+    defaultMessage: 'Stages & rules',
+  },
+  wizardStepRegistrationAndReview: {
+    id: 'control.wizard.step.registrationAndReview',
+    defaultMessage: 'Registration & review',
+  },
+  wizardStep1DisciplineHeading: {
+    id: 'control.wizard.step1.disciplineHeading',
+    defaultMessage: 'Choose a discipline',
+  },
+  wizardStep1TemplateHeading: {
+    id: 'control.wizard.step1.templateHeading',
+    defaultMessage: 'Choose a starting structure',
+  },
+  wizardStep1TemplateHint: {
+    id: 'control.wizard.step1.templateHint',
+    defaultMessage: 'Start from a ready-made template or build every stage yourself in Step 3.',
+  },
+  wizardProfileCustomTitle: {
+    id: 'control.wizard.profile.customTitle',
+    defaultMessage: 'Build structure from scratch',
+  },
+  wizardProfileCustomDescription: {
+    id: 'control.wizard.profile.customDescription',
+    defaultMessage: 'Choose your own stage formats, groups, zones, and seeding in Step 3.',
+  },
+  wizardPublicUrlPreview: {
+    id: 'control.wizard.publicUrlPreview',
+    defaultMessage: 'Public URL: .../tournaments/{alias}',
+  },
+  wizardEditUrl: {
+    id: 'control.wizard.editUrl',
+    defaultMessage: 'Edit URL',
+  },
+  wizardHideUrl: {
+    id: 'control.wizard.hideUrl',
+    defaultMessage: 'Hide URL field',
+  },
+  wizardStep3StagesHeading: {
+    id: 'control.wizard.step3.stagesHeading',
+    defaultMessage: 'Stage structure',
+  },
+  wizardCustomizeStages: {
+    id: 'control.wizard.customizeStages',
+    defaultMessage: 'Customize stages',
+  },
+  wizardStep3RulesHeading: {
+    id: 'control.wizard.step3.rulesHeading',
+    defaultMessage: 'Discipline rules',
+  },
+  wizardCustomizeRulesDisclosure: {
+    id: 'control.wizard.step3.customizeRulesDisclosure',
+    defaultMessage: 'Customize discipline rules',
+  },
+  wizardRuleOverrideCount: {
+    id: 'control.wizard.step3.ruleOverrideCount',
+    defaultMessage: '{count, plural, one {# change} other {# changes}}',
+  },
+  wizardRulesGroupScoring: {
+    id: 'control.wizard.rulesGroup.scoring',
+    defaultMessage: 'Scoring',
+  },
+  wizardRulesGroupTiming: {
+    id: 'control.wizard.rulesGroup.timing',
+    defaultMessage: 'Duration & segments',
+  },
+  wizardRulesGroupStandings: {
+    id: 'control.wizard.rulesGroup.standings',
+    defaultMessage: 'Tiebreakers & standings',
+  },
+  wizardRulesGroupEligibility: {
+    id: 'control.wizard.rulesGroup.eligibility',
+    defaultMessage: 'Rosters & eligibility',
+  },
+  wizardRulesGroupOther: {
+    id: 'control.wizard.rulesGroup.other',
+    defaultMessage: 'Other rules',
+  },
+  wizardAdvancedEventRulesDisclosure: {
+    id: 'control.wizard.step3.advancedEventRulesDisclosure',
+    defaultMessage: 'Advanced: Event rules',
+  },
+  wizardCustomRuleCount: {
+    id: 'control.wizard.step3.customRuleCount',
+    defaultMessage: '{count, plural, one {# rule} other {# rules}}',
+  },
+  wizardStep4RegistrationHeading: {
+    id: 'control.wizard.step4.registrationHeading',
+    defaultMessage: 'Registration and check-in',
+  },
+  wizardStep4ReviewHeading: {
+    id: 'control.wizard.step4.reviewHeading',
+    defaultMessage: 'Tournament summary',
+  },
+  wizardSummaryDisciplineSection: {
+    id: 'control.wizard.summary.disciplineSection',
+    defaultMessage: 'Discipline & template',
+  },
+  wizardSummaryIdentitySection: {
+    id: 'control.wizard.summary.identitySection',
+    defaultMessage: 'Identity, capacity & minors',
+  },
+  wizardSummaryStructureSection: {
+    id: 'control.wizard.summary.structureSection',
+    defaultMessage: 'Stages & rules',
+  },
+  wizardSummaryRegistrationSection: {
+    id: 'control.wizard.summary.registrationSection',
+    defaultMessage: 'Registration',
+  },
+  wizardSummaryEditDiscipline: {
+    id: 'control.wizard.summary.editDiscipline',
+    defaultMessage: 'Edit discipline',
+  },
+  wizardSummaryEditIdentity: {
+    id: 'control.wizard.summary.editIdentity',
+    defaultMessage: 'Edit identity',
+  },
+  wizardSummaryEditStructure: {
+    id: 'control.wizard.summary.editStructure',
+    defaultMessage: 'Edit stages & rules',
+  },
+  wizardSummaryEditRegistration: {
+    id: 'control.wizard.summary.editRegistration',
+    defaultMessage: 'Edit registration',
+  },
+  wizardSummaryTemplateSelected: {
+    id: 'control.wizard.summary.templateSelected',
+    defaultMessage: 'Template: {name}',
+  },
+  wizardSummaryTemplateCustom: {
+    id: 'control.wizard.summary.templateCustom',
+    defaultMessage: 'Structure: Custom from scratch',
+  },
+  wizardSummaryEmblemSelected: {
+    id: 'control.wizard.summary.emblemSelected',
+    defaultMessage: 'Emblem: Added',
+  },
+  wizardSummaryEmblemNone: {
+    id: 'control.wizard.summary.emblemNone',
+    defaultMessage: 'Emblem: None',
+  },
+  wizardSummaryCapacityOpen: {
+    id: 'control.wizard.summary.capacityOpen',
+    defaultMessage: 'Capacity: Open',
+  },
+  wizardSummaryRuleOverridesLine: {
+    id: 'control.wizard.summary.ruleOverridesLine',
+    defaultMessage: 'Discipline rule overrides: {count}',
+  },
+  wizardSummaryEventRulesLine: {
+    id: 'control.wizard.summary.eventRulesLine',
+    defaultMessage: 'Per-event rules: {count}',
+  },
 });

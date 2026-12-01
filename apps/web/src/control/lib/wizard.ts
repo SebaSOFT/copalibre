@@ -55,28 +55,23 @@ export {
 } from './wizard-preview.js';
 
 /**
- * The tournament setup wizard.
- *
- * Five steps, and a step may not be left until it is valid — a wizard that lets
- * you reach the end with an empty field is a wizard that fails on submit, after
- * the operator has forgotten which screen the field was on.
+ * The tournament setup wizard: four human-first steps where each step supplies
+ * the context the next step needs (`discipline` -> `identity` ->
+ * `structure-and-rules` -> `registration-and-review`), and a step may not be
+ * left while it has validation problems.
  */
 
 export type WizardStepId =
-  'name' | 'privacy' | 'discipline' | 'format' | 'ruleset' | 'rules' | 'window' | 'summary';
+  'discipline' | 'identity' | 'structure-and-rules' | 'registration-and-review';
 
 export const WIZARD_STEPS: readonly {
   readonly id: WizardStepId;
   readonly label: MessageDescriptor;
 }[] = [
-  { id: 'name', label: messages.wizardStepName },
-  { id: 'privacy', label: messages.wizardStepPrivacy },
-  { id: 'discipline', label: messages.wizardStepDiscipline },
-  { id: 'format', label: messages.wizardStepFormat },
-  { id: 'ruleset', label: messages.wizardStepRuleset },
-  { id: 'rules', label: messages.wizardStepRules },
-  { id: 'window', label: messages.wizardStepWindow },
-  { id: 'summary', label: messages.wizardStepSummary },
+  { id: 'discipline', label: messages.wizardStepDisciplineAndTemplate },
+  { id: 'identity', label: messages.wizardStepIdentityAndCapacity },
+  { id: 'structure-and-rules', label: messages.wizardStepStructureAndRules },
+  { id: 'registration-and-review', label: messages.wizardStepRegistrationAndReview },
 ];
 
 export interface DisciplineOption {
@@ -126,6 +121,8 @@ export type WizardRuleDraft = RuleCardDraft;
 export interface WizardState {
   readonly step: WizardStepId;
   readonly alias?: string;
+  /** Tracks whether the organizer manually edited `alias`, pausing auto-sync from `name`. */
+  readonly aliasTouched: boolean;
   readonly name?: string;
   readonly descriptorId?: string;
   readonly descriptorVersion?: string;
@@ -138,9 +135,9 @@ export interface WizardState {
   readonly publicRegistration: boolean;
   readonly requiresCheckIn: boolean;
   readonly checkInClosesAt?: string;
-  /** Explicit organizer choice; undefined until the privacy-step question is answered. */
+  /** Explicit organizer choice; undefined until the identity-step minors question is answered. */
   readonly includesMinors?: boolean;
-  /** Dot-path → value for a discipline-declared ruleset field beyond format/registration.*. */
+  /** Dot-path -> value for a discipline-declared ruleset field beyond format/registration.*. */
   readonly ruleOverrides: Readonly<Record<string, unknown>>;
   readonly customRuleEnabled: boolean;
   readonly customRuleConditionType?: string;
@@ -156,7 +153,8 @@ export interface WizardState {
 
 export function initialWizard(): WizardState {
   return {
-    step: 'name',
+    step: 'discipline',
+    aliasTouched: false,
     stages: initialStages(),
     publicRegistration: false,
     requiresCheckIn: false,
@@ -169,6 +167,197 @@ export function initialWizard(): WizardState {
     customRuleActionValues: {},
     customRuleActionOptions: {},
     customRules: [],
+  };
+}
+
+const TOURNAMENT_ALIAS_MAX_LENGTH = 64;
+const ALIAS_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/**
+ * Derives a valid kebab-case URL alias from a tournament's human display name,
+ * stripping diacritics (e.g. `á/é/í/ó/ú/ñ`) and clamping to the schema max length.
+ */
+export function aliasFromTournamentName(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, TOURNAMENT_ALIAS_MAX_LENGTH)
+    .replace(/-+$/g, '');
+}
+
+/**
+ * Fields the wizard's own dedicated steps already capture — excluded from the
+ * discipline-override disclosure.
+ */
+export const RESERVED_RULESET_FIELDS = new Set([
+  'format',
+  'registration.publicOpen',
+  'registration.requiresCheckIn',
+  'registration.checkInClosesAt',
+  'registration.region',
+  'registration.capacity',
+]);
+
+export type RulesetFieldCategoryId = 'scoring' | 'timing' | 'standings' | 'eligibility' | 'other';
+
+export interface RulesetFieldGroup {
+  readonly id: RulesetFieldCategoryId;
+  readonly label: MessageDescriptor;
+  readonly fields: readonly string[];
+}
+
+const RULESET_CATEGORY_ORDER: readonly {
+  readonly id: RulesetFieldCategoryId;
+  readonly label: MessageDescriptor;
+}[] = [
+  { id: 'scoring', label: messages.wizardRulesGroupScoring },
+  { id: 'timing', label: messages.wizardRulesGroupTiming },
+  { id: 'standings', label: messages.wizardRulesGroupStandings },
+  { id: 'eligibility', label: messages.wizardRulesGroupEligibility },
+  { id: 'other', label: messages.wizardRulesGroupOther },
+];
+
+const CATEGORY_PREFIXES: readonly {
+  readonly id: Exclude<RulesetFieldCategoryId, 'other'>;
+  readonly prefixes: readonly string[];
+}[] = [
+  { id: 'scoring', prefixes: ['scoring'] },
+  { id: 'timing', prefixes: ['timing', 'segments'] },
+  { id: 'standings', prefixes: ['tiebreaker', 'standings'] },
+  { id: 'eligibility', prefixes: ['roster', 'eligibility'] },
+];
+
+/** Maps a ruleset dot-path to a human-readable category for Step 3 grouping. */
+export function rulesetFieldCategoryOf(dotPath: string): RulesetFieldCategoryId {
+  for (const entry of CATEGORY_PREFIXES) {
+    if (
+      entry.prefixes.some(
+        (prefix) =>
+          dotPath === prefix ||
+          dotPath.startsWith(`${prefix}.`) ||
+          (prefix === 'tiebreaker' && dotPath.startsWith('tiebreaker')),
+      )
+    ) {
+      return entry.id;
+    }
+  }
+  return 'other';
+}
+
+/** Deterministically groups eligible ruleset dot-paths into non-empty human categories. */
+export function groupRulesetFieldsByCategory(
+  dotPaths: readonly string[],
+): readonly RulesetFieldGroup[] {
+  const buckets = new Map<RulesetFieldCategoryId, string[]>(
+    RULESET_CATEGORY_ORDER.map((category) => [category.id, []]),
+  );
+  for (const dotPath of dotPaths) {
+    buckets.get(rulesetFieldCategoryOf(dotPath))?.push(dotPath);
+  }
+  return RULESET_CATEGORY_ORDER.flatMap((category) => {
+    const fields = buckets.get(category.id) ?? [];
+    return fields.length > 0 ? [{ id: category.id, label: category.label, fields }] : [];
+  });
+}
+
+/** Returns editable discipline field paths outside the wizard's dedicated controls. */
+export function eligibleRulesetFields(discipline: DisciplineOption | undefined): readonly string[] {
+  const fieldPolicies = discipline?.fieldPolicies ?? {};
+  return Object.keys(fieldPolicies).filter(
+    (dotPath) =>
+      !RESERVED_RULESET_FIELDS.has(dotPath) &&
+      fieldPolicies[dotPath]?.permission.kind !== 'forbidden' &&
+      fieldPolicies[dotPath]?.permission.kind !== 'inherited',
+  );
+}
+
+/** Counts active overrides among eligible discipline fields. */
+export function activeOverrideCount(state: WizardState, eligibleFields: readonly string[]): number {
+  return eligibleFields.filter((dotPath) => state.ruleOverrides[dotPath] !== undefined).length;
+}
+
+function stagesCompatibleWithDiscipline(
+  stages: readonly WizardStageDraft[],
+  supportedFormats: readonly string[],
+): boolean {
+  if (stages.length === 0) return false;
+  return stages.every(
+    (stage) =>
+      supportedFormats.includes(stage.format) &&
+      (stage.zones ?? []).every(
+        (zone) => zone.format === undefined || supportedFormats.includes(zone.format),
+      ),
+  );
+}
+
+/**
+ * Selects a discipline and resets incompatible stages/profiles/overrides while
+ * preserving identity, capacity, minors declaration, and registration fields.
+ */
+export function selectDiscipline(state: WizardState, discipline: DisciplineOption): WizardState {
+  if (
+    state.descriptorId === discipline.descriptorId &&
+    state.descriptorVersion === discipline.version
+  ) {
+    return state;
+  }
+  const keepStages =
+    state.profileId === undefined &&
+    stagesCompatibleWithDiscipline(state.stages, discipline.supportedFormats);
+  return {
+    ...state,
+    descriptorId: discipline.descriptorId,
+    descriptorVersion: discipline.version,
+    profileId: undefined,
+    profileVersion: undefined,
+    ruleOverrides: {},
+    stages: keepStages ? state.stages : initialStages(discipline.supportedFormats[0]),
+  };
+}
+
+/** Applies a tournament profile's stages verbatim, or switches back to custom stages. */
+export function selectProfile(
+  state: WizardState,
+  profile: TournamentProfileOption | undefined,
+  fallbackFormat?: string,
+): WizardState {
+  if (profile === undefined) {
+    return {
+      ...state,
+      profileId: undefined,
+      profileVersion: undefined,
+      stages: state.profileId === undefined ? state.stages : initialStages(fallbackFormat),
+    };
+  }
+  return {
+    ...state,
+    profileId: profile.profileId,
+    profileVersion: profile.version,
+    stages: profile.stages.map((stage) => ({
+      number: stage.number,
+      name: stage.name,
+      format: stage.format,
+      ...(stage.allocation === undefined ? {} : { allocation: stage.allocation }),
+      ...(stage.groupConfiguration === undefined
+        ? {}
+        : { groupConfiguration: stage.groupConfiguration }),
+    })),
+  };
+}
+
+/** Forks the active profile's stages into editable custom stages (`profileId` cleared). */
+export function customizeProfileStages(state: WizardState): WizardState {
+  return {
+    ...state,
+    profileId: undefined,
+    profileVersion: undefined,
+    stages: state.stages.map((stage) => ({
+      ...stage,
+      ...(stage.zones === undefined ? {} : { zones: stage.zones.map((zone) => ({ ...zone })) }),
+    })),
   };
 }
 
@@ -226,23 +415,35 @@ export function reversibilityMessageKey(
   }
 }
 
+function hasLegacyRuleDraft(state: WizardState): boolean {
+  return (
+    state.customRuleActionType !== undefined ||
+    state.customRuleConditionType !== undefined ||
+    state.customRuleConditions.length > 0 ||
+    state.customRuleActions.length > 0
+  );
+}
+
+function validateCustomRulesList(
+  rules: readonly WizardRuleDraft[],
+  vocabulary?: HookScriptVocabulary,
+): readonly MessageDescriptor[] {
+  if (rules.some((rule) => rule.actions.length === 0)) {
+    return [messages.wizardProblemChooseAction];
+  }
+  return rules.some((rule) => invalidRuleDraft(rule, vocabulary))
+    ? [messages.wizardProblemCompleteRule]
+    : [];
+}
+
 function ruleStepProblems(
   state: WizardState,
   vocabulary?: HookScriptVocabulary,
 ): readonly MessageDescriptor[] {
-  if (!state.customRuleEnabled) return [];
-  const hasDraft =
-    state.customRuleActionType !== undefined ||
-    state.customRuleConditionType !== undefined ||
-    state.customRuleConditions.length > 0 ||
-    state.customRuleActions.length > 0;
+  if (!state.customRuleEnabled && state.customRules.length === 0) return [];
+  const hasDraft = hasLegacyRuleDraft(state);
   if (!hasDraft && state.customRules.length > 0) {
-    if (state.customRules.some((rule) => rule.actions.length === 0)) {
-      return [messages.wizardProblemChooseAction];
-    }
-    return state.customRules.some((rule) => invalidRuleDraft(rule, vocabulary))
-      ? [messages.wizardProblemCompleteRule]
-      : [];
+    return validateCustomRulesList(state.customRules, vocabulary);
   }
   if (state.customRuleActionType === undefined && state.customRuleActions.length === 0) {
     return [messages.wizardProblemChooseAction];
@@ -253,6 +454,42 @@ function ruleStepProblems(
     : [];
 }
 
+function identityStepProblems(state: WizardState): readonly MessageDescriptor[] {
+  const problems: MessageDescriptor[] = [];
+  if (state.name === undefined || state.name.trim() === '') {
+    problems.push(messages.wizardProblemMissingName);
+  }
+  if (state.alias === undefined || !ALIAS_PATTERN.test(state.alias)) {
+    problems.push(messages.wizardProblemAliasFormat);
+  }
+  if (state.capacity !== undefined && (!Number.isInteger(state.capacity) || state.capacity < 2)) {
+    problems.push(messages.wizardProblemMinParticipants);
+  }
+  if (state.includesMinors === undefined) {
+    problems.push(messages.wizardProblemChooseMinors);
+  }
+  return problems;
+}
+
+function structureAndRulesStepProblems(
+  state: WizardState,
+  disciplines: readonly DisciplineOption[],
+  vocabulary?: HookScriptVocabulary,
+): readonly MessageDescriptor[] {
+  const stageErrors: readonly MessageDescriptor[] =
+    state.stages.length === 0
+      ? [messages.wizardProblemChooseFormat]
+      : (() => {
+          const supported = formatsFor(disciplines, state.descriptorId);
+          return state.stages.flatMap((stage) =>
+            !supported.includes(stage.format)
+              ? [messages.wizardProblemFormatNotSupported]
+              : stageProblems(stage),
+          );
+        })();
+  return [...stageErrors, ...ruleStepProblems(state, vocabulary)];
+}
+
 /** What is missing on this step, as message descriptors the caller formats via `useIntl()`. */
 export function stepProblems(
   state: WizardState,
@@ -260,43 +497,13 @@ export function stepProblems(
   vocabulary?: HookScriptVocabulary,
 ): readonly MessageDescriptor[] {
   switch (state.step) {
-    case 'name':
-      return [
-        ...(state.name === undefined || state.name.trim() === ''
-          ? [messages.wizardProblemMissingName]
-          : []),
-        ...(state.alias === undefined || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(state.alias)
-          ? [messages.wizardProblemAliasFormat]
-          : []),
-      ];
-    case 'privacy':
-      return state.includesMinors === undefined ? [messages.wizardProblemChooseMinors] : [];
     case 'discipline':
       return state.descriptorId === undefined ? [messages.wizardProblemChooseDiscipline] : [];
-    case 'format': {
-      if (state.stages.length === 0) return [messages.wizardProblemChooseFormat];
-      const supported = formatsFor(disciplines, state.descriptorId);
-      // Guards against a stale selection: changing the discipline after
-      // choosing a format must not carry the old one through. Evaluated
-      // per stage, so one placement-format stage among several is refused
-      // independent of the other stages' validity.
-      return state.stages.flatMap((stage) =>
-        !supported.includes(stage.format)
-          ? [messages.wizardProblemFormatNotSupported]
-          : stageProblems(stage),
-      );
-    }
-    case 'ruleset':
-      // Optional per-field overrides; a rejected value fails at submission
-      // (the same validation the post-creation editor uses), not here.
-      return [];
-    case 'rules':
-      return ruleStepProblems(state, vocabulary);
-    case 'window':
-      return state.capacity !== undefined && state.capacity < 2
-        ? [messages.wizardProblemMinParticipants]
-        : [];
-    case 'summary':
+    case 'identity':
+      return identityStepProblems(state);
+    case 'structure-and-rules':
+      return structureAndRulesStepProblems(state, disciplines, vocabulary);
+    case 'registration-and-review':
       return [];
   }
 }
@@ -567,7 +774,7 @@ function customScriptsFrom(
   state: WizardState,
   vocabulary: HookScriptVocabulary | undefined,
 ): CreateTournamentRequest['customScripts'] {
-  if (!state.customRuleEnabled) return [];
+  if (!state.customRuleEnabled && state.customRules.length === 0) return [];
   const drafts = [
     ...state.customRules,
     ...(state.customRuleActionType === undefined && state.customRuleActions.length === 0
