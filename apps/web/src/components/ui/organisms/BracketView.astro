@@ -102,7 +102,9 @@ const Heading = `h${Math.min(headingLevel, 6)}` as HeadingTag;
 const OutlineHeading = `h${Math.min(headingLevel + 1, 6)}` as HeadingTag;
 const BranchHeading = `h${Math.min(headingLevel + 2, 6)}` as HeadingTag;
 const RoundHeading = `h${Math.min(headingLevel + 3, 6)}` as HeadingTag;
-const outlineBranches = [...new Set(rounds.map((round) => round.branch))].map((branch) => ({
+const outlineBranches = [
+  ...new Set(rounds.filter((round) => round.branch !== 'placement').map((round) => round.branch)),
+].map((branch) => ({
   branch,
   rounds: rounds.filter((round) => round.branch === branch),
 }));

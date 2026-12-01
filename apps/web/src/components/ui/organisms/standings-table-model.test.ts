@@ -13,7 +13,12 @@ import {
   referenceTableLayouts,
   referenceTableProjection,
 } from '../../../lib/reference-fixtures.ts';
-import { deriveStandingsView, type StandingsTableProps } from './standings-table-model.ts';
+import {
+  deriveStandingsView,
+  standingsCellClass,
+  standingsHeaderClass,
+  type StandingsTableProps,
+} from './standings-table-model.ts';
 
 const intl = createIntl({ locale: 'en', onError: () => undefined });
 
@@ -214,10 +219,56 @@ describe('deriveStandingsView', () => {
 
     const noName: TableProjectionResponse = {
       ...playerProjection(['Ana']),
+      rows: [{ actorId: 'actor-0', cells: { goals: { raw: 1, formatted: '1' } }, shirtNumber: 9 }],
       columns: [{ code: 'goals', header: 'G', format: 'number' }],
-    };
+    } as unknown as TableProjectionResponse;
     const lastNumber = derive({ projection: noName, layout: playerLayout });
     expect(lastNumber.displayColumns.map((c) => c.code)).toEqual(['goals', '__shirtNumber']);
+  });
+
+  it('synthesizes a leading name column when rows carry entrantName or actorName without a name column', () => {
+    const teamNoName: TableProjectionResponse = {
+      ...referenceTableProjection(),
+      columns: [
+        { code: 'played', header: 'PJ', format: 'number' },
+        { code: 'points', header: 'PTS', format: 'number' },
+      ],
+    };
+    const teamView = derive({ projection: teamNoName });
+    expect(teamView.displayColumns.map((c) => c.code)).toEqual(['name', 'played', 'points']);
+    expect(teamView.displayColumns[0]?.header).toBe('Team');
+    expect(teamView.hostColumnIndex).toBe(0);
+    expect(teamView.fillColumnIndex).toBe(0);
+
+    const playerNoName: TableProjectionResponse = {
+      ...playerProjection(['Ana']),
+      columns: [{ code: 'goals', header: 'G', format: 'number' }],
+    };
+    const playerView = derive({ projection: playerNoName, layout: playerLayout });
+    expect(playerView.displayColumns.map((c) => c.code)).toEqual([
+      '__shirtNumber',
+      'name',
+      'goals',
+    ]);
+    expect(playerView.displayColumns[1]?.header).toBe('Team');
+  });
+
+  it('includes rank and name columns on referenceTableProjection and derives header/cell alignment classes', () => {
+    const ref = referenceTableProjection();
+    expect(ref.columns.slice(0, 2)).toMatchObject([
+      { code: 'rank', header: '#', format: 'number' },
+      {
+        code: 'name',
+        header: expect.objectContaining({ en: 'Team', es: 'Equipo' }),
+        format: 'text',
+      },
+    ]);
+    expect(standingsHeaderClass(true, 'text')).toBe('cl-table__fill');
+    expect(standingsHeaderClass(false, 'number')).toBe('cl-table__num');
+    expect(standingsHeaderClass(false, 'text')).toBeUndefined();
+    expect(standingsCellClass(true, 'text')).toBe('cl-cell-name');
+    expect(standingsCellClass(false, 'number')).toBe('cl-table__num cl-tabular-nums');
+    expect(standingsCellClass(false, 'text')).toBeUndefined();
   });
 
   it('searches the rows of a player ranking, and not in the footer or without controls', () => {
@@ -267,9 +318,16 @@ describe('deriveStandingsView', () => {
   });
 
   it('sorts by the rank column when present, otherwise by the first sortable column', () => {
-    const byFirst = derive({ projection: referenceTableProjection() });
-    expect(byFirst.initialSortColumnCode).toBe('played');
-    expect(byFirst.isSortableColumn('__promotion')).toBe(false);
+    const byRank = derive({ projection: referenceTableProjection() });
+    expect(byRank.initialSortColumnCode).toBe('rank');
+    expect(byRank.isSortableColumn('__promotion')).toBe(false);
+
+    const noRank: TableProjectionResponse = {
+      ...referenceTableProjection(),
+      columns: referenceTableProjection().columns.filter((column) => column.code !== 'rank'),
+    };
+    const byFirst = derive({ projection: noRank });
+    expect(byFirst.initialSortColumnCode).toBe('name');
 
     const noControls = derive({ projection: referenceTableProjection(), showControls: false });
     expect(noControls.initialSortColumnCode).toBeUndefined();
@@ -283,11 +341,13 @@ describe('deriveStandingsView', () => {
     expect(view.priorityOf('wins')).toBe('low');
     expect(view.lowColumnIndexes).toEqual(
       view.displayColumns.flatMap((c, i) =>
-        c.code === 'played' || c.code === 'points' ? [] : [i],
+        c.code === 'rank' || c.code === 'name' || c.code === 'played' || c.code === 'points'
+          ? []
+          : [i],
       ),
     );
-    expect(view.hostColumnIndex).toBe(0);
-    expect(view.fillColumnIndex).toBe(-1);
+    expect(view.hostColumnIndex).toBe(1);
+    expect(view.fillColumnIndex).toBe(1);
   });
 
   it('hosts the disclosure and fills the name column of a preview table', () => {

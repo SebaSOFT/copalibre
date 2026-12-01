@@ -61,18 +61,18 @@ const groups = games.reduce<{ role: string; games: BracketMatch[] }[]>((acc, gam
     </Heading>
     {groups.map((group) => (
       <div class="cl-placement-games__group">
-        <RoleHeading class="cl-placement-games__role">
-          {group.role === ''
-            ? bracketBranchLabel(intl, 'placement')
-            : bracketRoleLabel(
-                intl,
-                placementGroupRole(
-                  group.role,
-                  games.filter((game) => game.role === group.role).length,
-                ),
-                overallPlaceOffset,
-              )}
-        </RoleHeading>
+        {group.role !== '' && (
+          <RoleHeading class="cl-placement-games__role">
+            {bracketRoleLabel(
+              intl,
+              placementGroupRole(
+                group.role,
+                games.filter((game) => game.role === group.role).length,
+              ),
+              overallPlaceOffset,
+            )}
+          </RoleHeading>
+        )}
         <ul class="cl-placement-games__list">
           {group.games.map((game) => {
             const [home, away] = game.slots;

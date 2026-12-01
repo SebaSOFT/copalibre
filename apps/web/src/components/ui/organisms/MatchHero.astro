@@ -5,9 +5,9 @@
  */
 import { rescheduledStatement } from '../../../lib/reschedule.ts';
 import { AdvancingBadge } from '../atoms/AdvancingBadge.tsx';
-import { Badge } from '../atoms/Badge.tsx';
 import EmblemImage from '../atoms/EmblemImage.astro';
 import Icon from '../atoms/Icon.astro';
+import StateBadge from '../atoms/StateBadge.astro';
 import { ResponsiveTimestamp } from '../atoms/ResponsiveTimestamp.tsx';
 import { formatTimeZoneParts } from '../../../lib/format-timestamp.ts';
 import { LiveMatchScoreboard } from '../molecules/LiveMatchScoreboard.tsx';
@@ -36,7 +36,7 @@ export interface Props {
   readonly tournamentAlias?: string;
   readonly localePrefix?: string;
   /** The match state in the page language. The stage/round/match position lives in the breadcrumb. */
-  readonly statusLabel: string;
+  readonly statusLabel?: string;
   readonly rescheduledLabel?: string;
   readonly liveMatchId?: string;
   /** The match's 1-based position in its stage, as the page's route addresses it. */
@@ -58,7 +58,6 @@ const {
   organizationAlias,
   tournamentAlias,
   localePrefix = '',
-  statusLabel,
   rescheduledLabel,
   liveMatchId,
   matchOrdinal,
@@ -119,16 +118,9 @@ const counterSides = [
 ];
 ---
 
-<header class="cl-match-hero">
+<header class="cl-match-hero cl-chamfer">
   <div class="cl-match-hero__meta">
-    {delayed ? (
-      <Badge className="cl-state--delayed">
-        <Icon name="clock" size={16} />
-        <span>{statusLabel}</span>
-      </Badge>
-    ) : (
-      <Badge className={`cl-badge--${model.status.toLowerCase()}`}>{statusLabel}</Badge>
-    )}
+    <StateBadge state={model.status} intl={intl} delayed={delayed} />
     {model.streamUrl && (
       <a
         class="cl-stream-link cl-focusable"
@@ -295,11 +287,9 @@ const counterSides = [
   .cl-match-hero {
     background: var(--cl-surface-panel);
     border: 1px solid var(--cl-border-muted);
-    border-radius: var(--cl-radius-lg);
     padding: var(--cl-space-6);
     text-align: center;
     margin-bottom: var(--cl-space-6);
-    box-shadow: 0 4px 20px color-mix(in srgb, var(--cl-color-ink-950) 30%, transparent);
   }
 
   .cl-match-hero__meta {

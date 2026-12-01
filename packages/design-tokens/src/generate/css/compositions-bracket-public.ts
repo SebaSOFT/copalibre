@@ -111,6 +111,7 @@ export function compositionsBracketPublic(): string[] {
     `@media (max-width: ${BREAKPOINTS.sm}) {`,
     '  .cl-bracket-stage__scroll { display: none; }',
     '  .cl-bracket-stage__outline { display: grid; }',
+    '  .cl-bracket-stage [data-journey-hint] { display: none; }',
     '}',
     // Two drawings of one bracket: cards where there is room, abbreviations and scores where there
     // is not. The breakpoint is the one the textual view already uses.

@@ -24,6 +24,21 @@ export function referenceTableProjection(): TableProjectionResponse {
     target: 'group-phase',
     label: 'Group Table',
     columns: [
+      { code: 'rank', header: '#', format: 'number' },
+      {
+        code: 'name',
+        header: {
+          en: 'Team',
+          es: 'Equipo',
+          pt: 'Equipe',
+          fr: 'Équipe',
+          it: 'Squadra',
+          de: 'Team',
+          ru: 'Команда',
+          zh: '球队',
+        },
+        format: 'text',
+      },
       { code: 'played', header: 'P', description: 'Played', format: 'number' },
       { code: 'wins', header: 'W', description: 'Wins', format: 'number' },
       { code: 'draws', header: 'D', description: 'Draws', format: 'number' },
@@ -42,11 +57,15 @@ export function referenceTableProjection(): TableProjectionResponse {
       entrantAbbreviation: row.abbreviation,
       rank: row.rank,
       sharedRank: row.sharedRank,
-      cells: Object.fromEntries(
-        Object.entries(row.statistics)
-          .filter(([code]) => code !== 'head-to-head')
-          .map(([code, value]) => [code, cell(value)]),
-      ),
+      cells: {
+        rank: cell(row.rank),
+        name: { raw: row.name, formatted: row.name },
+        ...Object.fromEntries(
+          Object.entries(row.statistics)
+            .filter(([code]) => code !== 'head-to-head')
+            .map(([code, value]) => [code, cell(value)]),
+        ),
+      },
     })),
     projectionVersion: 12,
   };
