@@ -610,6 +610,16 @@ test('overlay lower third and scorebug obey 5% safe area and timed vs untimed cl
     clockFixtureMode = 'timed';
     await gotoTv(page, `${TV_PATH}/stages/1/matches/1?mode=overlay-lower&lang=es`);
     const bug = page.getByTestId('tv-lower-third');
+    const liveBadge = bug.locator('.tv-scorebug__badge--live');
+    await expect(liveBadge).toBeVisible();
+    const badgeColors = await liveBadge.evaluate((element) => {
+      const computed = getComputedStyle(element);
+      return { borderColor: computed.borderColor, color: computed.color };
+    });
+    // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
+    expect.soft(badgeColors.borderColor).toBe('rgb(0, 212, 255)');
+    // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
+    expect.soft(badgeColors.color).toBe('rgb(0, 212, 255)');
     const band = await bug.boundingBox();
     if (band === null) throw new Error('the lower third did not render');
     expect.soft(1080 - (band.y + band.height)).toBeGreaterThanOrEqual(53);

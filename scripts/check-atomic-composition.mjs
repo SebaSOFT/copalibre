@@ -101,13 +101,10 @@ export const KNOWN_UPWARD_IMPORTS = new Map();
  * per file. Paid down as inline layout is replaced by the
  * `Stack`/`Inline`/`Grid`/`Box` primitives.
  *
- * The two remaining public/broadcast entries above
- * `MatchCard.tsx` were surveyed and neither occurrence is primitive-convertible, for
- * reasons specific to each: `TvFocalPanel.tsx`'s one (moved from `TvDashboard.tsx`) is `vmin`-scaled padding for
- * broadcast-continuous sizing, which the fixed token scale `Box`'s
- * `padding` resolves to cannot express without changing how the overlay
- * actually scales; `AstroPreview.tsx`'s one styles an `<iframe>`, an element
- * a `<div>` primitive cannot become.
+ * The remaining public/broadcast entry above
+ * `MatchCard.tsx` (`AstroPreview.tsx`) styles an `<iframe>`, an element
+ * a `<div>` primitive cannot become. (`TvFocalPanel.tsx`'s sole inline
+ * badge style moved onto `TvStatusBadge`.)
  *
  * `MatchCard.tsx`'s count fell from 22 to 1 the other way: not through a
  * primitive, but by giving its merged `ChampionshipMatchCard`/
@@ -129,7 +126,6 @@ export const KNOWN_UPWARD_IMPORTS = new Map();
  * own styling once, not once per render.
  */
 export const KNOWN_INLINE_LAYOUT = new Map([
-  ['components/tv/TvFocalPanel.tsx', 1],
   ['components/tv/TvPerformersView.tsx', 1],
   ['components/tv/ui/organisms/TvStandingsTable.tsx', 1],
   ['components/ui/AstroPreview.tsx', 1],
@@ -168,9 +164,8 @@ export const KNOWN_INLINE_LAYOUT = new Map([
 
 /**
  * Debt recorded 2026-09-11: inline style objects with a raw value outside
- * `var()`, per file. `TvFocalPanel.tsx`'s `vmin` value is deliberate
- * broadcast-continuous scaling, no token expresses it; `AstroPreview.tsx`
- * styles a raw `<iframe>` — neither is this rule's concern to convert.
+ * `var()`, per file. `AstroPreview.tsx`
+ * styles a raw `<iframe>` — not this rule's concern to convert.
  *
  * `MatchCard.tsx`'s entry is gone: its 13 raw values were bespoke
  * pixel choices — `1px 6px` padding, hairline border widths — that don't
@@ -188,7 +183,6 @@ export const KNOWN_INLINE_LAYOUT = new Map([
  * its `KNOWN_INLINE_LAYOUT` paydown above.
  */
 export const KNOWN_RAW_STYLE_VALUES = new Map([
-  ['components/tv/TvFocalPanel.tsx', 1],
   ['components/ui/AstroPreview.tsx', 1],
   ['control/components/ControlApp.tsx', 8],
   ['control/components/NativeAuthRoutes.tsx', 7],

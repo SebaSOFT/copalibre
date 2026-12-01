@@ -14,6 +14,7 @@ import type { TvClubItem, TvDashboardLabels } from '../../tv-types.js';
 import { TvStandingsTable } from './TvStandingsTable.js';
 import { TvEventTicker } from './TvEventTicker.js';
 import { TvMatchIndicators } from './TvMatchIndicators.js';
+import { TvStatusBadge } from '../atoms/TvStatusBadge.js';
 import { ValueFlash } from '../../../ui/atoms/ValueFlash.js';
 import { LiveMatchClock } from '../../../ui/atoms/LiveMatchClock.js';
 
@@ -84,9 +85,10 @@ export function TvMultiMatchDashboard(props: TvMultiMatchDashboardProps): React.
                     return ctx.matchLabel ? `${ctx.line} · ${ctx.matchLabel}` : ctx.line;
                   })()}
                 </span>
-                <span className={`tv-scorebug__badge tv-scorebug__badge--${match.state}`}>
-                  {presentState(match.state, dashboardLabels.resultState).label}
-                </span>
+                <TvStatusBadge
+                  label={presentState(match.state, dashboardLabels.resultState).label}
+                  tone={match.state}
+                />
               </header>
               <div className="tv-dashboard-match__scoreline">
                 <span title={match.sides[0]?.name}>
