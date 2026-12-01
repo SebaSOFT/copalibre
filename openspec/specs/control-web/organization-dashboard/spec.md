@@ -326,3 +326,10 @@ The organization screen SHALL NOT offer the theme control; the personal preferen
 
 - **WHEN** the organization screen opens
 - **THEN** its first section is Identity and no theme control is on the page
+
+### Requirement: Dark-mode control navigation preserves One Signal Rule restraint and prevents card CTA wrapping
+In dark theme, the active sidebar navigation item in `ControlShell` SHALL use the cyan-well surface (`--cl-surface-raised`) with a left Signal Cyan rail and cyan text rather than a full-saturation solid cyan rectangle, reserving solid `#00D4FF` fills for primary actions. Tournament card footer buttons (`ABRIR TORNEO`) SHALL stay single-line (`white-space: nowrap`) at desktop widths, and the tournament search input placeholder SHALL fit without truncation.
+
+#### Scenario: Dashboard dark mode keeps primary CTA hierarchy distinct and single-line
+- **WHEN** `DashboardPage` renders in dark mode at `1440×900` in `locale=es`
+- **THEN** the active `PANEL` nav item uses `--cl-surface-raised` (not solid `#00D4FF`), `ABRIR TORNEO` matches sibling button height on a single line, and the search input placeholder is not clipped

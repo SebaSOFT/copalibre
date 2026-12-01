@@ -277,3 +277,21 @@ The schedule builder SHALL let an organizer set, change or clear one stream link
 #### Scenario: Clearing a link
 - **WHEN** an organizer clears the stream link of a match
 - **THEN** the public match page no longer shows a watch link
+
+### Requirement: Scheduling and broadcaster screens keep clean list, copy, and CTA layout
+`ScheduleBuilderTemplate` SHALL suppress raw browser bullets in unassigned-match lists and keep consistent Rioplatense Spanish voseo (`Asigná`). `BroadcasterStudioTemplate` SHALL place its copy-URL button inline beside the readonly URL field rather than stretching full width.
+
+#### Scenario: Unassigned schedule list renders without raw bullets
+- **WHEN** `ScheduleBuilderPage` renders unassigned matches in `locale=es`
+- **THEN** match entries show no default browser disc bullets and the helper banner uses consistent voseo (`Asigná`)
+
+### Requirement: Wizard step 1 avoids text clipping and login renders an SSR shell
+`TournamentSetupWizard` Step 1 SHALL display the emblem helper note completely above the card footer and center all stepper labels. `GET /control/login` SHALL emit a visible SSR loading shell before client React hydration.
+
+#### Scenario: Wizard step 1 helper copy is fully visible above footer
+- **WHEN** `TournamentSetupWizard` renders Step 1 at `1440×900` in `locale=es`
+- **THEN** the bottom bounding edge of the emblem helper text lies strictly above the card footer border with zero clipping
+
+#### Scenario: Control login renders visible shell on initial SSR response
+- **WHEN** a browser fetches `GET /control/login` before client JS executes
+- **THEN** the SSR HTML contains a visible CopaLibre shell/loading indicator rather than an empty grey document
