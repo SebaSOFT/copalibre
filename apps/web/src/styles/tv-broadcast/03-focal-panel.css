@@ -263,7 +263,7 @@
 
 .tv-team-side__name {
   font-family: var(--cl-font-display);
-  font-size: max(var(--tv-min-team-name-size), 1.4rem);
+  font-size: max(var(--tv-min-team-name-size, 3.5vmin), 1.4rem);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -316,7 +316,7 @@
 
 .tv-score-center__digits {
   font-family: var(--cl-font-display);
-  font-size: max(var(--tv-min-score-size), 3.5rem);
+  font-size: max(var(--tv-min-score-size, 12vmin), 3.5rem);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.05em;

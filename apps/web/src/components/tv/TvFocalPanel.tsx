@@ -46,6 +46,8 @@ export interface TvFocalPanelProps {
   readonly isMatchDelayed: (match: LiveMatch) => boolean;
   readonly matchBadgeFor: (match: LiveMatch) => StatePresentation;
   readonly venueOf: (match: LiveMatch) => string | undefined;
+  /** Render the live match clock inside the focal panel (set false when TvScorebug already renders it). */
+  readonly showClock?: boolean;
 }
 
 /** The kiosk's focal panel. */
@@ -78,6 +80,7 @@ export function TvFocalPanel(props: TvFocalPanelProps): React.JSX.Element {
     isMatchDelayed,
     matchBadgeFor,
     venueOf,
+    showClock = true,
   } = props;
   return (
     <section aria-labelledby="tv-focal-panel-heading" className="tv-focal-panel cl-chamfer">
@@ -176,7 +179,7 @@ export function TvFocalPanel(props: TvFocalPanelProps): React.JSX.Element {
                 label={matchBadgeFor(spotlightMatch).label}
                 tone={isMatchDelayed(spotlightMatch) ? 'delayed' : spotlightMatch.state}
               />
-              {spotlightClock !== undefined && (
+              {showClock && spotlightClock !== undefined && (
                 <LiveMatchClock
                   className="tv-match-spotlight__clock"
                   clock={spotlightClock}

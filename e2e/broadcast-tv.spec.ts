@@ -688,6 +688,12 @@ test('kiosk header wall clock sizing and grouped standings rendering at 1920x108
     expect.soft(wallSize).toBeGreaterThan(0);
     expect.soft(wallSize).toBeLessThan(gameClockSize);
     expect.soft(wallSize).toBeLessThan(scoreSize);
+    expect.soft(scoreSize).toBeGreaterThanOrEqual(48);
+    await expect.soft(page.locator('.tv-match-spotlight__clock')).toHaveCount(0);
+    await expect.soft(page.locator('.tv-scorebug .tv-scorebug__badge--live')).toBeVisible();
+    await expect
+      .soft(page.locator('[data-testid="tv-match-spotlight"] .tv-scorebug__badge--live'))
+      .toBeVisible();
   });
 
   await test.step('view=standings renders one block per group headed by group name', async () => {
@@ -756,6 +762,15 @@ test('delayed schedule timestamps, spotlight exclusion, and presentation court n
     const nextMatches = page.getByTestId('tv-next-match');
     await expect(nextMatches.first()).toBeVisible();
     await expect.soft(nextMatches.first().locator('small').last()).toHaveText(/Cancha/);
+    const presentationScore = page
+      .locator('.tv-presentation-match .tv-score-center__digits')
+      .first();
+    if ((await presentationScore.count()) > 0) {
+      const fontSize = await presentationScore.evaluate((el) =>
+        Number.parseFloat(getComputedStyle(el).fontSize),
+      );
+      expect.soft(fontSize).toBeGreaterThanOrEqual(48);
+    }
   });
 });
 
