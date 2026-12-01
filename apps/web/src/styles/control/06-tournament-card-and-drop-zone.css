@@ -71,16 +71,19 @@
 
 .cl-tournament-card__facts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  align-items: start;
   gap: var(--cl-space-3);
   min-width: 0;
 }
 
 .cl-tournament-card__fact {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   gap: var(--cl-space-1);
   min-width: 0;
+  height: 100%;
 }
 
 .cl-tournament-card__fact-label,
@@ -94,11 +97,46 @@
 }
 
 .cl-tournament-card__fact-value {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cl-touch-target);
+  font-family: var(--cl-font-mono);
+  font-size: var(--cl-font-size-sm);
+  font-weight: var(--cl-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
+.cl-tournament-card__fact-value .cl-tournament-card__fact-link {
+  min-height: var(--cl-touch-target);
+  min-width: var(--cl-touch-target);
+  padding: var(--cl-space-1) var(--cl-space-3);
+  font-family: var(--cl-font-mono);
+  font-size: var(--cl-font-size-sm);
+  font-weight: var(--cl-weight-semibold);
+  letter-spacing: normal;
+}
+
 .cl-tournament-card__actions {
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.cl-tournament-card__actions > .cl-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.cl-tournament-card__actions > .cl-entity-card-actions {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+@media (width < 375px) {
+  .cl-tournament-card__actions > .cl-btn {
+    white-space: normal;
+  }
 }
 
 .cl-unsaved-changes-bar {

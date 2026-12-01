@@ -95,16 +95,18 @@ export function BroadcasterStudioTemplate({
                 />
               </Field>
 
-              <Field
-                id="broadcaster-studio-url"
-                label={intl.formatMessage(messages.broadcasterStudioUrlLabel)}
-              >
-                <Input id="broadcaster-studio-url" readOnly value={overlayUrl} />
-              </Field>
+              <div className="cl-broadcaster-studio__url-row">
+                <Field
+                  id="broadcaster-studio-url"
+                  label={intl.formatMessage(messages.broadcasterStudioUrlLabel)}
+                >
+                  <Input id="broadcaster-studio-url" readOnly value={overlayUrl} />
+                </Field>
 
-              <Button onClick={onCopy} type="button" variant="primary">
-                {intl.formatMessage(messages.broadcasterStudioCopyButton)}
-              </Button>
+                <Button onClick={onCopy} type="button" variant="primary">
+                  {intl.formatMessage(messages.broadcasterStudioCopyButton)}
+                </Button>
+              </div>
             </div>
           </Card>
 

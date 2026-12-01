@@ -180,7 +180,7 @@ export function WizardShell({
                       {index + 1}
                     </span>
                   )}
-                  <span>{step.label}</span>
+                  <span className="cl-wizard-step-label">{step.label}</span>
                 </li>
               ))}
             </ol>

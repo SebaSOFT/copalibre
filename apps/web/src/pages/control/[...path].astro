@@ -29,6 +29,18 @@ export const prerender = false;
     <script is:inline src="/scripts/buffer-shim.js"></script>
   </head>
   <body>
+    <main aria-busy="true" class="cl-auth-screen" id="control-ssr-shell">
+      <header class="cl-auth-screen__header">
+        <img alt="" class="cl-auth-screen__mark" height="44" src="/copalibre-logo.svg" width="44" />
+        <div class="cl-auth-screen__brand">
+          <strong class="cl-auth-screen__wordmark">CopaLibre</strong>
+          <span class="cl-auth-screen__tagline">COPALIBRE CMD</span>
+        </div>
+      </header>
+      <section class="cl-auth-screen__panel">
+        <progress aria-label="CopaLibre" class="cl-ratio-bar__track"></progress>
+      </section>
+    </main>
     <ControlApp client:only="react" />
     <noscript>The control panel requires JavaScript to function. Public pages do not.</noscript>
   </body>

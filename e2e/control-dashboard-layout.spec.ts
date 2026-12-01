@@ -243,6 +243,27 @@ test('dashboard layout, scroll, rail stacking, filter bar, and section cards in 
     ]);
     expect.soft(filterColors.background).not.toBe(actionColors.background);
     expect.soft(filterColors.color).not.toBe(actionColors.color);
+
+    const activeNav = page.locator('.cl-control__nav-link--active').first();
+    const navBackground = await activeNav.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
+    expect.soft(navBackground).not.toBe(actionColors.background);
+
+    const openTournamentBtn = page.getByRole('link', { name: 'Abrir torneo' }).first();
+    const stagesBtn = page.getByRole('link', { name: 'Fases' }).first();
+    const [openBox, stagesBox, whiteSpace] = await Promise.all([
+      openTournamentBtn.boundingBox(),
+      stagesBtn.boundingBox(),
+      openTournamentBtn.evaluate((el) => getComputedStyle(el).whiteSpace),
+    ]);
+    expect.soft(whiteSpace).toBe('nowrap');
+    if (openBox && stagesBox) {
+      expect.soft(Math.abs(openBox.height - stagesBox.height)).toBeLessThanOrEqual(2);
+    }
+
+    const searchInput = page.getByPlaceholder('Buscar torneo...');
+    await expect.soft(searchInput).toBeVisible();
   });
 
   await test.step('list and TV rail stack below the container width threshold', async () => {

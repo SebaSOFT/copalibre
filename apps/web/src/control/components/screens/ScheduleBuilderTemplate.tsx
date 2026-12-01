@@ -947,7 +947,7 @@ export function ScheduleBuilderTemplate({
                       {day.venues.map((venue) => (
                         <section key={venue.key} aria-label={venue.label}>
                           <h3 className="cl-card__title">{venue.label}</h3>
-                          <ul>
+                          <ul className="cl-schedule-builder__list">
                             {venue.rows.map((entry) => (
                               <li key={entry.row.matchId}>{scheduleEntryNode(entry)}</li>
                             ))}
@@ -966,7 +966,7 @@ export function ScheduleBuilderTemplate({
                   <h3 className="cl-card__title">
                     <FormattedMessage {...messages.scheduleBuilderPendingReleasesHeading} />
                   </h3>
-                  <ul>
+                  <ul className="cl-schedule-builder__list">
                     {releases.map((release) => (
                       <li key={release.matchId}>
                         <FormattedMessage
@@ -1010,7 +1010,7 @@ export function ScheduleBuilderTemplate({
                   <p className="cl-card__description">
                     <FormattedMessage {...messages.scheduleBuilderArisenDescription} />
                   </p>
-                  <ul>
+                  <ul className="cl-schedule-builder__list">
                     {currentConflicts.map((conflict) => (
                       <li
                         key={`${conflict.kind}:${conflict.matchId}:${conflict.conflictsWithMatchId}:${conflict.resourceId}`}
@@ -1027,7 +1027,7 @@ export function ScheduleBuilderTemplate({
                   <h3 className="cl-card__title">
                     <FormattedMessage {...messages.scheduleBuilderConflictsHeading} />
                   </h3>
-                  <ul>
+                  <ul className="cl-schedule-builder__list">
                     {conflicts.map((conflict, index) => (
                       <li key={index}>{describeConflict(conflict)}</li>
                     ))}
@@ -1046,7 +1046,7 @@ export function ScheduleBuilderTemplate({
                   <h3 className="cl-card__title">
                     <FormattedMessage {...messages.scheduleBuilderFreedSlotsHeading} />
                   </h3>
-                  <ul>
+                  <ul className="cl-schedule-builder__list">
                     {freedSlotIds.map((slotId) => (
                       <li key={slotId}>{describeSlot(slotId) ?? slotId}</li>
                     ))}

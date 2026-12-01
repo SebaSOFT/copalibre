@@ -273,15 +273,15 @@ function ControlShellChrome({
                     <li key={item.id}>
                       <a
                         aria-current={item.id === active ? 'page' : undefined}
-                        className="cl-focusable"
+                        className={
+                          item.id === active
+                            ? 'cl-control__nav-link cl-control__nav-link--active cl-focusable'
+                            : 'cl-control__nav-link cl-focusable'
+                        }
                         href={href}
                         onClick={(event) => {
                           onNavigate?.();
                           controlLinkClick(href)(event);
-                        }}
-                        style={{
-                          ...navLinkStyle,
-                          ...(item.id === active ? navLinkActiveStyle : {}),
                         }}
                       >
                         {intl.formatMessage(item.label)}
@@ -293,15 +293,15 @@ function ControlShellChrome({
                   <li>
                     <a
                       aria-current={active === 'platform' ? 'page' : undefined}
-                      className="cl-focusable"
+                      className={
+                        active === 'platform'
+                          ? 'cl-control__nav-link cl-control__nav-link--active cl-focusable'
+                          : 'cl-control__nav-link cl-focusable'
+                      }
                       href="/control/platform"
                       onClick={(event) => {
                         onNavigate?.();
                         controlLinkClick('/control/platform')(event);
-                      }}
-                      style={{
-                        ...navLinkStyle,
-                        ...(active === 'platform' ? navLinkActiveStyle : {}),
                       }}
                     >
                       {intl.formatMessage(messages.navPlatformAdministration)}
@@ -325,15 +325,15 @@ function ControlShellChrome({
                 <li>
                   <a
                     aria-current={active === 'platform' ? 'page' : undefined}
-                    className="cl-focusable"
+                    className={
+                      active === 'platform'
+                        ? 'cl-control__nav-link cl-control__nav-link--active cl-focusable'
+                        : 'cl-control__nav-link cl-focusable'
+                    }
                     href="/control/platform"
                     onClick={(event) => {
                       onNavigate?.();
                       controlLinkClick('/control/platform')(event);
-                    }}
-                    style={{
-                      ...navLinkStyle,
-                      ...(active === 'platform' ? navLinkActiveStyle : {}),
                     }}
                   >
                     {intl.formatMessage(messages.navPlatformAdministration)}
@@ -500,21 +500,6 @@ const metaStyle: React.CSSProperties = {
   color: 'var(--cl-text-muted)',
   fontFamily: 'var(--cl-font-mono)',
   fontSize: 'var(--cl-font-size-xs)',
-};
-
-const navLinkStyle: React.CSSProperties = {
-  display: 'block',
-  padding: 'var(--cl-space-3)',
-  color: 'var(--cl-text-secondary)',
-  textDecoration: 'none',
-  fontFamily: 'var(--cl-font-mono)',
-  textTransform: 'uppercase',
-  fontSize: 'var(--cl-font-size-xs)',
-};
-
-const navLinkActiveStyle: React.CSSProperties = {
-  background: 'var(--cl-state-live)',
-  color: 'var(--cl-surface-base)',
 };
 
 const logoutButtonStyle: React.CSSProperties = {

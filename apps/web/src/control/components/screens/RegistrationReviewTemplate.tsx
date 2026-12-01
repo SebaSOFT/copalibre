@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react';
 import { Alert, type AlertTone } from '../ui/atoms/alert.js';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { Badge } from '../ui/atoms/badge.js';
 import { Button } from '../ui/atoms/button.js';
 import { CopyIdButton } from '../ui/atoms/copy-id-button.js';
 import {
@@ -51,7 +52,12 @@ import {
 import { messages } from '../../i18n/messages.en.js';
 import { formatDateTime } from '../../lib/presentation-formatting.js';
 import { PageHeaderContext } from '../ui/organisms/page-header.js';
-import { type ReviewRegistrationRow, FILTERS, STATUS_LABELS } from './registration-review-model.js';
+import {
+  type ReviewRegistrationRow,
+  FILTERS,
+  STATUS_BADGE_CLASS,
+  STATUS_LABELS,
+} from './registration-review-model.js';
 export type { ReviewRegistrationRow } from './registration-review-model.js';
 import {
   AddParticipantDialog,
@@ -454,7 +460,10 @@ export function RegistrationReviewTemplate({
       header: <FormattedMessage {...messages.reviewColumnStatus} />,
       label: intl.formatMessage(messages.reviewColumnStatus),
       render: (row) => (
-        <span className="cl-badge">{intl.formatMessage(STATUS_LABELS[row.status])}</span>
+        <Badge
+          className={STATUS_BADGE_CLASS[row.status]}
+          label={intl.formatMessage(STATUS_LABELS[row.status])}
+        />
       ),
     },
     {
