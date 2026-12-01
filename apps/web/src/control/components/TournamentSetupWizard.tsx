@@ -102,12 +102,6 @@ export function TournamentSetupWizard({
   const activeStepIndex = WIZARD_STEPS.findIndex((step) => step.id === state.step);
   const activeStep = WIZARD_STEPS[activeStepIndex];
   const activeStepNumber = activeStepIndex + 1;
-  const conditions = vocabulary.entries.filter((entry) => entry.kind === 'condition');
-  const actions = vocabulary.entries.filter((entry) => entry.kind === 'action');
-  const selectedCondition = conditions.find(
-    (entry) => entry.type === state.customRuleConditionType,
-  );
-  const selectedAction = actions.find((entry) => entry.type === state.customRuleActionType);
   const formats = useMemo(
     () => formatsFor(disciplines, state.descriptorId),
     [disciplines, state.descriptorId],
@@ -258,13 +252,9 @@ export function TournamentSetupWizard({
 
         {state.step === 'rules' && (
           <RulesStep
-            actions={actions}
-            conditions={conditions}
             intl={intl}
             patch={patch}
-            selectedAction={selectedAction}
-            selectedCondition={selectedCondition}
-            setState={setState}
+            showValidation={showValidation}
             state={state}
             vocabulary={vocabulary}
           />

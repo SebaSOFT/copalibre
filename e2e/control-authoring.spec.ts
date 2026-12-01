@@ -113,6 +113,7 @@ async function mockControlApi(
     readonly updateRefusal?: string;
     readonly seedTournament?: boolean;
     readonly disciplines?: typeof disciplineFixture;
+    readonly hookVocabulary?: unknown;
     readonly profiles?: readonly unknown[];
   } = {},
 ): Promise<void> {
@@ -287,7 +288,7 @@ async function mockControlApi(
     },
     {
       disciplines: options.disciplines ?? disciplineFixture,
-      hookVocabulary: hookVocabularyFixture,
+      hookVocabulary: options.hookVocabulary ?? hookVocabularyFixture,
       registrations: registrationsFixture,
       tokenEndpoint: TOKEN_ENDPOINT,
       createRefusal: options.createRefusal,
@@ -351,14 +352,14 @@ test('creates a tournament from the control authoring wizard', async ({ page }) 
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel('Agregar regla para cada evento registrado').check();
-  await page.getByLabel('Acción').selectOption('notify');
-  await page.getByLabel('Notification title *').fill('Actualización del partido');
-  await page.getByLabel('Notification message *').fill('{{ event.definitionCode }}');
-  await page.getByRole('button', { name: 'Añadir otra regla' }).click();
+  await page.getByRole('button', { name: '+ Agregar acción' }).click();
+  await page.getByLabel('Acción', { exact: true }).selectOption('notify');
+  await page.getByLabel('Notification title').fill('Actualización del partido');
+  await page.getByLabel('Notification message').fill('{{ event.definitionCode }}');
 
   // Renders the phrase template against the operator's own
   // values, not the raw condition/action type identifiers.
-  await expect(page.getByText('Notify: Actualización del partido')).toBeVisible();
+  await expect(page.getByText('Siempre → Notify: Actualización del partido').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel('Región').fill('Mendoza');
@@ -847,9 +848,10 @@ test('shows a named backend rule refusal without replacing it with a generic err
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel('Agregar regla para cada evento registrado').check();
-  await page.getByLabel('Acción').selectOption('notify');
-  await page.getByLabel('Notification title *').fill('Actualización');
-  await page.getByLabel('Notification message *').fill('Evento');
+  await page.getByRole('button', { name: '+ Agregar acción' }).click();
+  await page.getByLabel('Acción', { exact: true }).selectOption('notify');
+  await page.getByLabel('Notification title').fill('Actualización');
+  await page.getByLabel('Notification message').fill('Evento');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Crear torneo' }).click();
@@ -1062,3 +1064,138 @@ test('declares a stage zone plan with a league zone overriding the stage format'
       }),
     );
 });
+
+for (const viewport of [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'mobile', width: 375, height: 812 },
+]) {
+  test(`grows multi-condition and ordered multi-action rules in wizard (${viewport.name})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const richVocabulary = {
+      hooks: ['event.recorded'],
+      entries: [
+        {
+          kind: 'condition',
+          type: 'event_is',
+          description: 'Tipo de evento',
+          phraseTemplate: 'evento es {{code}}',
+          authoring: {
+            parameters: [
+              {
+                name: 'code',
+                description: 'Código',
+                required: true,
+                parameterTypes: ['simple_select'],
+                allowExpression: false,
+                valueSchema: { enum: ['gol', 'roja'] },
+              },
+            ],
+          },
+        },
+        {
+          kind: 'condition',
+          type: 'minute_after',
+          description: 'Desde el minuto',
+          phraseTemplate: 'minuto >= {{minute}}',
+          authoring: {
+            parameters: [
+              {
+                name: 'minute',
+                description: 'Minuto',
+                required: true,
+                parameterTypes: ['simple_number'],
+                allowExpression: false,
+                valueSchema: { type: 'number', minimum: 0 },
+              },
+            ],
+          },
+        },
+        ...hookVocabularyFixture.entries,
+        {
+          kind: 'action',
+          type: 'audit',
+          description: 'Registrar auditoría',
+          phraseTemplate: 'Registrar auditoría',
+        },
+      ],
+    };
+    await mockControlApi(page, { hookVocabulary: richVocabulary });
+    const target = '/control/liga-mendocina/tournaments/new';
+    await seedLoginTransaction(page, target);
+    await page.goto(loginCallbackUrl());
+    await page.waitForURL(`**${target}`);
+
+    await page.getByLabel('Nombre').fill(`Copa Dinámica ${viewport.name}`);
+    await page.getByLabel('Alias').fill(`copa-dinamica-${viewport.name}`);
+    await continueWithNoMinors(page);
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+
+    await page.getByLabel('Agregar regla para cada evento registrado').check();
+    await page.getByRole('button', { name: '+ Agregar condición' }).click();
+    await page.getByRole('button', { name: '+ Agregar condición' }).click();
+    const conditionSelects = page.getByLabel('Condición', { exact: true });
+    await conditionSelects.nth(0).selectOption('event_is');
+    await page.getByLabel('Código').selectOption('roja');
+    await conditionSelects.nth(1).selectOption('minute_after');
+    await page.getByLabel('Minuto').fill('80');
+
+    await page.getByRole('button', { name: '+ Agregar acción' }).click();
+    await page.getByRole('button', { name: '+ Agregar acción' }).click();
+    const actionSelects = page.getByLabel('Acción', { exact: true });
+    await actionSelects.nth(0).selectOption('notify');
+    await page.getByLabel('Notification title').fill('Expulsión');
+    await page.getByLabel('Notification message').fill('Minuto 80');
+    await actionSelects.nth(1).selectOption('audit');
+    await page.getByRole('button', { name: 'Mover acción hacia arriba' }).nth(1).click();
+
+    await expect(
+      page
+        .getByText('evento es roja Y minuto >= 80 → Registrar auditoría; Notify: Expulsión')
+        .first(),
+    ).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(false);
+
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Crear torneo' }).click();
+
+    await expect(page.getByText(`Torneo creado: copa-dinamica-${viewport.name}`)).toBeVisible();
+    await expect
+      .poll(() => capturedRequests(page))
+      .toContainEqual(
+        expect.objectContaining({
+          url: '/api/organizations/liga-mendocina/tournaments',
+          method: 'POST',
+          body: expect.objectContaining({
+            customScripts: [
+              expect.objectContaining({
+                hook: 'event.recorded',
+                script: expect.objectContaining({
+                  rules: [
+                    expect.objectContaining({
+                      conditions: [
+                        expect.objectContaining({ type: 'event_is' }),
+                        expect.objectContaining({ type: 'minute_after' }),
+                      ],
+                      actions: [
+                        expect.objectContaining({ type: 'audit' }),
+                        expect.objectContaining({ type: 'notify' }),
+                      ],
+                    }),
+                  ],
+                }),
+              }),
+            ],
+          }),
+        }),
+      );
+  });
+}

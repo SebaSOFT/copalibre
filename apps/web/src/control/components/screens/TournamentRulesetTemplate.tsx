@@ -22,6 +22,15 @@ import {
   mergeOverrides,
   observedFieldValue,
 } from '../../lib/discipline-summary.js';
+import {
+  fromHookScriptAttachments,
+  toHookScriptAttachments,
+  validateRules,
+  type HookScriptAttachment,
+  type HookScriptVocabulary,
+  type RuleCardDraft,
+} from '../../lib/rule-canvas.js';
+import { RuleCanvasEditor, ruleValidationLabels } from '../ui/organisms/visual-rule-builder.js';
 import { isSupportedLanguage, resolveFieldPolicyLabel } from '@copalibre/domain';
 import type {
   MutationFieldPreview,
@@ -78,8 +87,11 @@ export function TournamentRulesetTemplate({
   disciplineDefaults,
   availableFormats = [],
   settings,
+  customScripts,
+  customScriptVocabulary,
   onPreview,
   onSave,
+  onSaveCustomScripts,
 }: {
   readonly organizationAlias: string;
   readonly tournamentAlias: string;
@@ -90,10 +102,13 @@ export function TournamentRulesetTemplate({
   readonly availableFormats?: readonly string[];
   /** Additive context for the plain-language summary below. */
   readonly settings?: TournamentSettingsResponse;
+  readonly customScripts?: readonly HookScriptAttachment[];
+  readonly customScriptVocabulary?: HookScriptVocabulary;
   readonly onPreview?: (
     request: RulesetOverridesRequest,
   ) => Promise<readonly MutationFieldPreview[]>;
   readonly onSave?: (request: RulesetOverridesRequest) => Promise<void>;
+  readonly onSaveCustomScripts?: (scripts: readonly HookScriptAttachment[]) => Promise<void>;
 }): React.JSX.Element {
   const intl = useIntl();
   const resolvedFieldPolicies = fieldPolicies ?? {};
@@ -107,6 +122,31 @@ export function TournamentRulesetTemplate({
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
   const [category, setCategory] = useState<'all' | RulesetCategory>('all');
+  const hasCustomRulesSection =
+    customScriptVocabulary !== undefined ||
+    onSaveCustomScripts !== undefined ||
+    (customScripts !== undefined && customScripts.length > 0);
+  const initialRules = fromHookScriptAttachments(customScripts ?? []);
+  const [rulesDraft, setRulesDraft] = useState<readonly RuleCardDraft[]>(initialRules);
+  const [customRulesAttempted, setCustomRulesAttempted] = useState(false);
+
+  const customScriptsDirty =
+    hasCustomRulesSection && JSON.stringify(rulesDraft) !== JSON.stringify(initialRules);
+  const allRuleErrors =
+    customScriptVocabulary !== undefined
+      ? validateRules(rulesDraft, customScriptVocabulary, ruleValidationLabels(intl))
+      : [];
+  const visibleRuleErrors = customRulesAttempted
+    ? allRuleErrors
+    : allRuleErrors.filter((entry) => {
+        const rule = rulesDraft[entry.ruleIndex];
+        if (entry.lane === 'action' && rule?.actions.length === 0) return false;
+        return entry.lane !== 'hook'
+          ? (entry.lane === 'condition'
+              ? rule?.conditions[entry.clauseIndex]?.type
+              : rule?.actions[entry.clauseIndex]?.type) !== ''
+          : true;
+      });
 
   function changedOverrides(): Record<string, unknown> {
     const changed: Record<string, unknown> = {};
@@ -168,11 +208,26 @@ export function TournamentRulesetTemplate({
   };
 
   function save(): void {
-    if (changedKeys.length === 0) return;
+    if (changedKeys.length === 0 && !customScriptsDirty) return;
+    if (customScriptsDirty && allRuleErrors.length > 0) {
+      setCustomRulesAttempted(true);
+      return;
+    }
     setBusy(true);
     setError(undefined);
     setSaved(false);
-    void onSave?.({ overrides: changed })
+    const pendingSaves: Promise<void>[] = [];
+    if (changedKeys.length > 0 && onSave) {
+      pendingSaves.push(onSave({ overrides: changed }));
+    }
+    if (customScriptsDirty && onSaveCustomScripts) {
+      pendingSaves.push(
+        onSaveCustomScripts(
+          toHookScriptAttachments(rulesDraft, customScriptVocabulary, tournamentAlias),
+        ),
+      );
+    }
+    void Promise.all(pendingSaves)
       .then(() => setSaved(true))
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
       .finally(() => setBusy(false));
@@ -406,6 +461,31 @@ export function TournamentRulesetTemplate({
           </Alert>
         )}
 
+        {hasCustomRulesSection && (
+          <section
+            aria-labelledby="ruleset-custom-rules-heading"
+            className="cl-ruleset__custom-rules"
+          >
+            <h2 className="cl-ruleset__custom-rules-heading" id="ruleset-custom-rules-heading">
+              <FormattedMessage {...messages.rulesetCustomRulesHeading} />
+            </h2>
+            <p className="cl-ruleset__custom-rules-description">
+              <FormattedMessage {...messages.rulesetCustomRulesDescription} />
+            </p>
+            <RuleCanvasEditor
+              errors={visibleRuleErrors}
+              idPrefix="ruleset-rule-canvas"
+              onChange={(nextRules) => {
+                setRulesDraft(nextRules);
+                setSaved(false);
+              }}
+              readOnly={onSaveCustomScripts === undefined}
+              rules={rulesDraft}
+              vocabulary={customScriptVocabulary ?? { hooks: ['event.recorded'], entries: [] }}
+            />
+          </section>
+        )}
+
         {fieldPolicies !== undefined && (
           <TournamentSummary
             collapseRules
@@ -426,18 +506,30 @@ export function TournamentRulesetTemplate({
         )}
 
         <UnsavedChangesBar
-          changedFields={changedKeys.map((field) => {
-            const policy = resolvedFieldPolicies[field];
-            return {
-              id: field,
-              label:
-                policy !== undefined ? resolveFieldPolicyLabel(field, policy, language) : field,
-            };
-          })}
-          dirty={changedKeys.length > 0}
+          changedFields={[
+            ...changedKeys.map((field) => {
+              const policy = resolvedFieldPolicies[field];
+              return {
+                id: field,
+                label:
+                  policy !== undefined ? resolveFieldPolicyLabel(field, policy, language) : field,
+              };
+            }),
+            ...(customScriptsDirty
+              ? [
+                  {
+                    id: 'customScripts',
+                    label: intl.formatMessage(messages.rulesetCustomRulesChangedLabel),
+                  },
+                ]
+              : []),
+          ]}
+          dirty={changedKeys.length > 0 || customScriptsDirty}
           fieldsLabel={intl.formatMessage(messages.unsavedChangesFields)}
           onReset={() => {
             setDrafts(toDrafts(overrides));
+            setRulesDraft(fromHookScriptAttachments(customScripts ?? []));
+            setCustomRulesAttempted(false);
             setPreview([]);
             setError(undefined);
             setSaved(false);
@@ -447,7 +539,7 @@ export function TournamentRulesetTemplate({
           saveDisabled={busy || blockedField !== undefined}
           saveLabel={intl.formatMessage(messages.unsavedChangesSave)}
           summary={intl.formatMessage(messages.unsavedChangesSummary, {
-            count: changedKeys.length,
+            count: changedKeys.length + (customScriptsDirty ? 1 : 0),
           })}
         />
       </div>

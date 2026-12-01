@@ -205,3 +205,17 @@ The public match page SHALL show one game of a fixture played as a series, selec
 #### Scenario: Reaching a game from the bracket
 - **WHEN** a visitor activates the second game segment of a series in the bracket
 - **THEN** the browser opens that fixture's match page with `?game=2`
+
+### Requirement: MatchHero adheres to flat chamfered DESIGN.md tokens and localizes state badges
+`MatchHero` SHALL render as a flat opaque surface using `DESIGN.md` border/chamfer tokens with zero soft drop-shadow and zero generic rounded corners, and SHALL localize its state badge (`LIVE` → `EN VIVO` in Spanish) using the public message catalogue.
+
+#### Scenario: MatchHero in Spanish renders flat surface and localized LIVE badge
+- **WHEN** `MatchHero` renders for a live match in `locale=es`
+- **THEN** computed `box-shadow` is `none` and the state badge displays `EN VIVO`
+
+### Requirement: BracketView renders connected desktop rounds and clean mobile fallback copy
+On desktop viewports, `BracketView` SHALL vertically center feeder rounds with visual connectors, SHALL NOT duplicate the round heading (`FINAL`) directly above the final card, and SHALL preserve advancing entrant monograms across later rounds. On narrow mobile viewports where the interactive graph collapses to a static list, `BracketView` SHALL omit the interactive click/Escape journey instructions and SHALL NOT duplicate the `Partidos de clasificación` heading.
+
+#### Scenario: Mobile bracket omits Escape instruction and duplicate placement heading
+- **WHEN** `BracketView` renders with placement games at `375×812`
+- **THEN** the keyboard Escape instruction is hidden and the placement games heading appears once

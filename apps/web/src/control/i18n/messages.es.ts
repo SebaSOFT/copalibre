@@ -1355,7 +1355,7 @@ export const messages: Record<string, string> = {
   'control.wizard.rule.enable': 'Agregar regla para cada evento registrado',
   'control.wizard.rule.hookHelp':
     'Se ejecuta sincrónicamente en event.recorded con vocabulario aceptado por el servidor.',
-  'control.wizard.rule.given': 'Dado',
+  'control.wizard.rule.given': 'Dado que',
   'control.wizard.rule.givenEvent':
     'El sistema aporta el evento definido por la disciplina que dispara esta regla al registrarse (event.recorded).',
   'control.wizard.rule.when': 'Cuando',
@@ -1993,4 +1993,29 @@ export const messages: Record<string, string> = {
   'control.storageUsage.deleteDescription':
     'Este archivo {contentType} ({size}, subido el {date}) no se usa en ningún lado. Al eliminarlo se libera el espacio y no se puede deshacer.',
   'control.preferences.appearanceHeading': 'Apariencia',
+  'control.ruleCanvas.newRule': 'Nueva regla',
+  'control.ruleCanvas.duplicateRule': 'Duplicar regla {number}',
+  'control.ruleCanvas.removeRule': 'Quitar regla {number}',
+  'control.ruleCanvas.expandRule': 'Expandir regla {number}',
+  'control.ruleCanvas.collapseRule': 'Contraer regla {number}',
+  'control.ruleCanvas.emptyTitle': 'Todavía no hay reglas por evento',
+  'control.ruleCanvas.emptyDescription':
+    'Agregá una regla para automatizar avisos, cronómetros o resultados cada vez que se registra un evento.',
+  'control.ruleCanvas.alwaysChip': 'Siempre',
+  'control.ruleCanvas.chooseCondition': 'Elegir condición',
+  'control.ruleCanvas.hookLabel': 'Evento disparador',
+  'control.ruleCanvas.sentenceLabel': 'Resumen de la regla',
+  'control.ruleCanvas.removeCondition': 'Quitar condición {number}',
+  'control.ruleCanvas.removeAction': 'Quitar acción {number}',
+  'control.ruleCanvas.missingAction': 'Agregá al menos una acción a esta regla.',
+  'control.ruleCanvas.invalidHook': 'El disparador «{hook}» no es compatible.',
+  'control.ruleCanvas.unregisteredCondition': 'La condición «{type}» no está registrada.',
+  'control.ruleCanvas.unregisteredAction': 'La acción «{type}» no está registrada.',
+  'control.ruleCanvas.missingParameter': 'El parámetro «{name}» es obligatorio.',
+  'control.ruleCanvas.invalidParameter': 'El parámetro «{name}» tiene un valor inválido.',
+  'control.ruleCanvas.invalidOptions': 'El JSON de opciones no coincide con el esquema esperado.',
+  'control.ruleset.customRulesHeading': 'Reglas automáticas por evento',
+  'control.ruleset.customRulesDescription':
+    'Configurá reglas que se evalúan automáticamente cuando se registran eventos de partido.',
+  'control.ruleset.customRulesChangedLabel': 'Reglas por evento',
 };

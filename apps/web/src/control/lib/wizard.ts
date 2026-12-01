@@ -4,14 +4,18 @@ import type {
   MutationClass,
   RulesetConfig,
 } from '@copalibre/domain';
-import { Validator, type Schema } from '@cfworker/json-schema';
-import { renderTemplate } from '@copalibre/rules';
+import {
+  invalidAuthoringInput,
+  invalidRuleDraft,
+  toHookScriptAttachments,
+  type RuleCardDraft,
+  type RuleClauseDraft,
+} from './rule-canvas.js';
 import type { MessageDescriptor } from 'react-intl';
 import { messages } from '../i18n/messages.en.js';
 import type {
   CreateTournamentRequest,
   HookScriptVocabulary,
-  HookVocabularyEntry,
   SeriesDeclaration,
 } from './api-client.js';
 import {
@@ -108,16 +112,16 @@ export interface TournamentProfileOption {
   readonly stages: readonly ProfileStageOption[];
 }
 
-export interface WizardRuleElementDraft {
-  readonly type: string;
-  readonly values: Readonly<Record<string, string>>;
-  readonly options: Readonly<Record<string, string>>;
-}
+export {
+  elementOptionsKey,
+  parameterValueKey,
+  renderRulePhrase,
+  type RuleCardDraft,
+  type RuleClauseDraft,
+} from './rule-canvas.js';
 
-export interface WizardRuleDraft {
-  readonly conditions: readonly WizardRuleElementDraft[];
-  readonly actions: readonly WizardRuleElementDraft[];
-}
+export type WizardRuleElementDraft = RuleClauseDraft;
+export type WizardRuleDraft = RuleCardDraft;
 
 export interface WizardState {
   readonly step: WizardStepId;
@@ -222,6 +226,33 @@ export function reversibilityMessageKey(
   }
 }
 
+function ruleStepProblems(
+  state: WizardState,
+  vocabulary?: HookScriptVocabulary,
+): readonly MessageDescriptor[] {
+  if (!state.customRuleEnabled) return [];
+  const hasDraft =
+    state.customRuleActionType !== undefined ||
+    state.customRuleConditionType !== undefined ||
+    state.customRuleConditions.length > 0 ||
+    state.customRuleActions.length > 0;
+  if (!hasDraft && state.customRules.length > 0) {
+    if (state.customRules.some((rule) => rule.actions.length === 0)) {
+      return [messages.wizardProblemChooseAction];
+    }
+    return state.customRules.some((rule) => invalidRuleDraft(rule, vocabulary))
+      ? [messages.wizardProblemCompleteRule]
+      : [];
+  }
+  if (state.customRuleActionType === undefined && state.customRuleActions.length === 0) {
+    return [messages.wizardProblemChooseAction];
+  }
+  return invalidRuleDraft(currentRuleDraft(state), vocabulary) ||
+    state.customRules.some((rule) => invalidRuleDraft(rule, vocabulary))
+    ? [messages.wizardProblemCompleteRule]
+    : [];
+}
+
 /** What is missing on this step, as message descriptors the caller formats via `useIntl()`. */
 export function stepProblems(
   state: WizardState,
@@ -259,22 +290,8 @@ export function stepProblems(
       // Optional per-field overrides; a rejected value fails at submission
       // (the same validation the post-creation editor uses), not here.
       return [];
-    case 'rules': {
-      if (!state.customRuleEnabled) return [];
-      const hasDraft =
-        state.customRuleActionType !== undefined ||
-        state.customRuleConditionType !== undefined ||
-        state.customRuleConditions.length > 0 ||
-        state.customRuleActions.length > 0;
-      if (!hasDraft && state.customRules.length > 0) return [];
-      if (state.customRuleActionType === undefined && state.customRuleActions.length === 0) {
-        return [messages.wizardProblemChooseAction];
-      }
-      return invalidRuleDraft(currentRuleDraft(state), vocabulary) ||
-        state.customRules.some((rule) => invalidRuleDraft(rule, vocabulary))
-        ? [messages.wizardProblemCompleteRule]
-        : [];
-    }
+    case 'rules':
+      return ruleStepProblems(state, vocabulary);
     case 'window':
       return state.capacity !== undefined && state.capacity < 2
         ? [messages.wizardProblemMinParticipants]
@@ -384,48 +401,6 @@ function seriesRequestFrom(
         : {}),
     },
   };
-}
-
-export function parameterValueKey(
-  kind: 'condition' | 'action',
-  type: string,
-  name: string,
-): string {
-  return `${kind}:${type}:${name}`;
-}
-
-export function elementOptionsKey(kind: 'condition' | 'action', type: string): string {
-  return `${kind}:${type}:options`;
-}
-
-/**
- * A configured rule's condition or action, rendered as a plain-language
- * sentence via the entry's own `phraseTemplate` — never a
- * second type-inference or merge implementation, just the shared
- * `renderTemplate` (`@copalibre/rules`) fed this side's own parameter values
- * and options, keyed the same way `scriptElement`/`invalidAuthoringInput`
- * already extract them.
- *
- * Falls back to the raw type identifier when no vocabulary entry resolves
- * (a stale reference), and to `type — description` when the entry resolves
- * but declares no `phraseTemplate` yet — a row never renders blank.
- */
-export function renderRulePhrase(
-  kind: 'condition' | 'action',
-  type: string,
-  entry: HookVocabularyEntry | undefined,
-  draft: WizardRuleElementDraft,
-): string {
-  if (entry === undefined) return type;
-  if (entry.phraseTemplate === undefined) return `${entry.type} — ${entry.description}`;
-  const values: Record<string, unknown> = {
-    ...optionsFrom(draft.options[elementOptionsKey(kind, entry.type)]),
-  };
-  for (const parameter of entry.authoring?.parameters ?? []) {
-    const raw = draft.values[parameterValueKey(kind, entry.type, parameter.name)];
-    if (raw !== undefined) values[parameter.name] = raw;
-  }
-  return renderTemplate(entry.phraseTemplate, values);
 }
 
 export function addCustomRule(state: WizardState, vocabulary?: HookScriptVocabulary): WizardState {
@@ -565,49 +540,6 @@ export function removeCustomRule(state: WizardState, index: number): WizardState
   return { ...state, customRules: state.customRules.filter((_, candidate) => candidate !== index) };
 }
 
-/**
- * Validates operator input against the JSON Schemas a module declares. An
- * interpreting validator, not a compiling one: Ajv generates code with
- * `new Function`, which the Content Security Policy forbids (no
- * `unsafe-eval`). Draft 7 matches the schemas the modules publish. One
- * validator per schema object, since the vocabulary is fixed per session.
- */
-const schemaValidators = new WeakMap<object, Validator>();
-
-function matchesSchema(schema: unknown, value: unknown): boolean {
-  if (typeof schema === 'boolean') return schema;
-  if (schema === null || typeof schema !== 'object') return true;
-  let validator = schemaValidators.get(schema);
-  if (!validator) {
-    validator = new Validator(schema as Schema, '7', false);
-    schemaValidators.set(schema, validator);
-  }
-  return validator.validate(value).valid;
-}
-
-function invalidAuthoringInput(
-  kind: 'condition' | 'action',
-  entry: HookVocabularyEntry | undefined,
-  draft: WizardRuleElementDraft,
-): boolean {
-  if (!entry) return false;
-  const invalidParameter = (entry.authoring?.parameters ?? []).some((parameter) => {
-    const raw = draft.values[parameterValueKey(kind, entry.type, parameter.name)] ?? '';
-    if (raw.trim() === '') return parameter.required;
-    if (parameter.allowExpression && /\{\{.+\}\}/.test(raw)) return false;
-    return !matchesSchema(parameter.valueSchema, valueFromSchema(raw, parameter.valueSchema));
-  });
-  if (invalidParameter) return true;
-  const optionsSchema = entry.authoring?.optionsSchema;
-  if (!optionsSchema) return false;
-  try {
-    const options = JSON.parse(draft.options[elementOptionsKey(kind, entry.type)] ?? '{}');
-    return !matchesSchema(optionsSchema, options);
-  } catch {
-    return true;
-  }
-}
-
 function currentRuleDraft(state: WizardState): WizardRuleDraft {
   const conditions = [...state.customRuleConditions];
   const actions = [...state.customRuleActions];
@@ -631,27 +563,6 @@ function currentRuleDraft(state: WizardState): WizardRuleDraft {
   };
 }
 
-function invalidRuleDraft(
-  draft: WizardRuleDraft,
-  vocabulary: HookScriptVocabulary | undefined,
-): boolean {
-  return (
-    draft.actions.length === 0 ||
-    draft.actions.some((element) => {
-      const entry = vocabulary?.entries.find(
-        (candidate) => candidate.kind === 'action' && candidate.type === element.type,
-      );
-      return entry === undefined || invalidAuthoringInput('action', entry, element);
-    }) ||
-    draft.conditions.some((element) => {
-      const entry = vocabulary?.entries.find(
-        (candidate) => candidate.kind === 'condition' && candidate.type === element.type,
-      );
-      return entry === undefined || invalidAuthoringInput('condition', entry, element);
-    })
-  );
-}
-
 function customScriptsFrom(
   state: WizardState,
   vocabulary: HookScriptVocabulary | undefined,
@@ -663,72 +574,5 @@ function customScriptsFrom(
       ? []
       : [currentRuleDraft(state)]),
   ];
-  if (drafts.length === 0) return [];
-
-  return [
-    {
-      hook: 'event.recorded',
-      script: {
-        id: `${state.alias ?? 'tournament'}-event-recorded`,
-        rules: drafts.map((draft, index) => {
-          return {
-            id: `event-recorded-rule-${index + 1}`,
-            type: 'simple_rule',
-            options: {},
-            conditions: draft.conditions.map((element, elementIndex) =>
-              scriptElement('condition', element, vocabulary, elementIndex),
-            ),
-            actions: draft.actions.map((element, elementIndex) =>
-              scriptElement('action', element, vocabulary, elementIndex),
-            ),
-          };
-        }),
-      },
-    },
-  ];
-}
-
-function scriptElement(
-  kind: 'condition' | 'action',
-  element: WizardRuleElementDraft,
-  vocabulary: HookScriptVocabulary | undefined,
-  index: number,
-): Readonly<Record<string, unknown>> {
-  const entry = vocabulary?.entries.find(
-    (candidate) => candidate.kind === kind && candidate.type === element.type,
-  );
-  const type = element.type;
-  return {
-    id: `${type}-${kind}-${index + 1}`,
-    type,
-    options: optionsFrom(element.options[elementOptionsKey(kind, type)]),
-    params: (entry?.authoring?.parameters ?? []).flatMap((parameter) => {
-      const raw = element.values[parameterValueKey(kind, type, parameter.name)] ?? '';
-      if (!parameter.required && raw.trim() === '') return [];
-      const expression = parameter.allowExpression && /\{\{.+\}\}/.test(raw);
-      return [
-        {
-          id: `${type}-${parameter.name}-${index + 1}`,
-          name: parameter.name,
-          type: parameter.parameterTypes[0],
-          value: expression ? raw : valueFromSchema(raw, parameter.valueSchema),
-          options: expression ? { expression: true } : {},
-        },
-      ];
-    }),
-  };
-}
-
-function optionsFrom(raw: string | undefined): Readonly<Record<string, unknown>> {
-  if (raw === undefined || raw.trim() === '') return {};
-  const parsed: unknown = JSON.parse(raw);
-  return typeof parsed === 'object' && parsed !== null
-    ? (parsed as Readonly<Record<string, unknown>>)
-    : {};
-}
-
-function valueFromSchema(raw: string, schema: Readonly<Record<string, unknown>>): unknown {
-  if (schema['type'] === 'number' || schema['type'] === 'integer') return Number(raw);
-  if (schema['type'] === 'boolean') return raw === 'true';
-  return raw;
+  return toHookScriptAttachments(drafts, vocabulary, state.alias ?? 'tournament');
 }

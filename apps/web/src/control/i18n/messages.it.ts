@@ -1998,4 +1998,30 @@ export const messages: Record<string, string> = {
   'control.storageUsage.deleteDescription':
     'Questo file {contentType} ({size}, caricato il {date}) non è usato da nessuna parte. Eliminarlo libera spazio e non si può annullare.',
   'control.preferences.appearanceHeading': 'Aspetto',
+  'control.ruleCanvas.newRule': 'Nuova regola',
+  'control.ruleCanvas.duplicateRule': 'Duplica regola {number}',
+  'control.ruleCanvas.removeRule': 'Rimuovi regola {number}',
+  'control.ruleCanvas.expandRule': 'Espandi regola {number}',
+  'control.ruleCanvas.collapseRule': 'Comprimi regola {number}',
+  'control.ruleCanvas.emptyTitle': 'Nessuna regola per evento',
+  'control.ruleCanvas.emptyDescription':
+    'Aggiungi una regola per automatizzare notifiche, cronometri o esiti ogni volta che viene registrato un evento.',
+  'control.ruleCanvas.alwaysChip': 'Sempre',
+  'control.ruleCanvas.chooseCondition': 'Scegli condizione',
+  'control.ruleCanvas.hookLabel': 'Evento scatenante',
+  'control.ruleCanvas.sentenceLabel': 'Riepilogo della regola',
+  'control.ruleCanvas.removeCondition': 'Rimuovi condizione {number}',
+  'control.ruleCanvas.removeAction': 'Rimuovi azione {number}',
+  'control.ruleCanvas.missingAction': "Aggiungi almeno un'azione a questa regola.",
+  'control.ruleCanvas.invalidHook': 'Il trigger «{hook}» non è supportato.',
+  'control.ruleCanvas.unregisteredCondition': 'La condizione «{type}» non è registrata.',
+  'control.ruleCanvas.unregisteredAction': "L'azione «{type}» non è registrata.",
+  'control.ruleCanvas.missingParameter': 'Il parametro «{name}» è obbligatorio.',
+  'control.ruleCanvas.invalidParameter': 'Il parametro «{name}» ha un valore non valido.',
+  'control.ruleCanvas.invalidOptions':
+    'Il JSON delle opzioni non corrisponde allo schema previsto.',
+  'control.ruleset.customRulesHeading': 'Regole automatiche per evento',
+  'control.ruleset.customRulesDescription':
+    'Configura regole valutate automaticamente quando vengono registrati eventi di partita.',
+  'control.ruleset.customRulesChangedLabel': 'Regole per evento',
 };

@@ -308,3 +308,10 @@ without such a pair SHALL show no list. A match card SHALL NOT state a standings
 #### Scenario: A won match card carries no standings criterion
 - **WHEN** a finalized group match card is shown for Lomas de Rivadavia 1 – 2 Club Hispano
 - **THEN** the card shows no "Decided by" line
+
+### Requirement: Standings tables always identify each row's entrant and align numeric columns consistently
+`StandingsTable` and its reference projection fixtures SHALL always include rank and entrant identity columns (synthesizing an identity column from `actorName`/`entrantName` defensively if an upstream projection omits one), SHALL right- or center-align numeric statistic columns, and SHALL render sorted column headers with consistent L3 Sunlight chrome contrast rather than unstyled white cells.
+
+#### Scenario: Mobile standings preview identifies every team row
+- **WHEN** `StandingsTable` renders `referenceTableProjection` or `referencePromotionTableProjection` at `375×812`
+- **THEN** each collapsed mobile row displays the entrant's name alongside points and attaches the expand disclosure inside the name cell rather than a numeric stat column
