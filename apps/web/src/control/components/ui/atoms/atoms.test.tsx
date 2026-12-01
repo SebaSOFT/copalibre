@@ -396,6 +396,60 @@ describe('form-control atoms', () => {
     fireEvent.change(select, { target: { value: 'viewer' } });
     expect(onValueChange).toHaveBeenCalledWith('viewer');
   });
+
+  it('keeps querySelectorAll depth constant across 50 re-renders, restores native descriptors on unmount, and escapes option HTML', () => {
+    const protoQsaSpy = jest.spyOn(Element.prototype, 'querySelectorAll');
+    const onValueChange = jest.fn();
+    const { container, rerender, unmount } = render(
+      <Select
+        aria-label="Escape test"
+        onValueChange={onValueChange}
+        options={[{ value: 'a', label: 'A' }]}
+        value="a"
+      />,
+    );
+
+    const trigger = container.querySelector('button.cl-select') as HTMLButtonElement;
+    const initialQuerySelectorAll = trigger.querySelectorAll;
+
+    for (let index = 1; index <= 50; index += 1) {
+      rerender(
+        <Select
+          aria-label="Escape test"
+          onValueChange={jest.fn()}
+          options={[
+            {
+              value: `v-${index}"&<>'`,
+              label: `<script>alert(${index})</script> & "label" 'ok'`,
+            },
+          ]}
+          value={`v-${index}"&<>'`}
+        />,
+      );
+    }
+
+    expect(trigger.querySelectorAll).toBe(initialQuerySelectorAll);
+    protoQsaSpy.mockClear();
+    trigger.querySelectorAll('.cl-select__icon');
+    expect(protoQsaSpy).toHaveBeenCalledTimes(1);
+    protoQsaSpy.mockRestore();
+
+    const synthesizedOptions = trigger.querySelectorAll('option');
+    expect(synthesizedOptions).toHaveLength(1);
+    expect((synthesizedOptions[0] as HTMLOptionElement).value).toBe('v-50"&<>\'');
+
+    const html = trigger.innerHTML;
+    expect(html).not.toContain('<script>');
+    expect(html).toContain(
+      '<option value="v-50&quot;&amp;&lt;&gt;&#39;">&lt;script&gt;alert(50)&lt;/script&gt; &amp; &quot;label&quot; &#39;ok&#39;</option>',
+    );
+
+    unmount();
+    expect(Object.getOwnPropertyDescriptor(trigger, 'querySelectorAll')).toBeUndefined();
+    expect(Object.getOwnPropertyDescriptor(trigger, 'innerHTML')).toBeUndefined();
+    expect(Object.getOwnPropertyDescriptor(trigger, 'value')).toBeUndefined();
+    expect(Object.getOwnPropertyDescriptor(trigger, 'options')).toBeUndefined();
+  });
 });
 
 describe('Form', () => {

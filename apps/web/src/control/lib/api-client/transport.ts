@@ -3,8 +3,20 @@ import { controlSession } from '../../session/session-store.js';
 import { renewSessionOnce } from '../../session/silent-renewal.js';
 import type { ScheduleConflictDto } from './schedule.js';
 
+async function fetchWithSilentRenewal(attempt: () => Promise<Response>): Promise<Response> {
+  let response = await attempt();
+  // Only a call made while a session is believed active is one silent
+  // renewal could save — a public, unauthenticated request's own 401 (e.g. a
+  // bad native login) is never this.
+  if (response.status === 401 && controlSession.method() !== undefined) {
+    const outcome = await renewSessionOnce();
+    if (outcome !== undefined && 'session' in outcome) response = await attempt();
+  }
+  return response;
+}
+
 export async function requestText(fetcher: typeof fetch, url: string): Promise<string> {
-  const response = await fetcher(url, { credentials: 'same-origin' });
+  const response = await fetchWithSilentRenewal(() => fetcher(url, { credentials: 'same-origin' }));
   if (!response.ok) {
     throw await controlApiErrorFromResponse(response);
   }
@@ -105,15 +117,7 @@ export async function requestJson<T>(
     });
   };
 
-  let response = await attempt();
-
-  // Only a call made while a session is believed active is one silent
-  // renewal could save — a public, unauthenticated request's own 401 (e.g. a
-  // bad native login) is never this.
-  if (response.status === 401 && controlSession.method() !== undefined) {
-    const outcome = await renewSessionOnce();
-    if (outcome !== undefined && 'session' in outcome) response = await attempt();
-  }
+  const response = await fetchWithSilentRenewal(attempt);
 
   if (!response.ok) {
     // The status is the least useful part. A 409 here carries "check-in has

@@ -1,4 +1,8 @@
+import { jest } from '@jest/globals';
 import { createControlApiClient, tournamentEmblemUrl } from './lib/api-client.js';
+import { ControlApiError, requestText } from './lib/api-client/transport.js';
+import { controlSession } from './session/session-store.js';
+import { cancelScheduledRenewal } from './session/silent-renewal.js';
 
 function response(body: unknown, status = 200): Response {
   return {
@@ -837,5 +841,53 @@ describe('the control API client', () => {
       },
     ]);
     document.cookie = 'copalibre_csrf=; max-age=0';
+  });
+
+  it('recovers requestText from 401 via silent session renewal and retries once', async () => {
+    const originalFetch = globalThis.fetch;
+    controlSession.write({
+      subject: 'p-1',
+      scopes: ['copalibre.control'],
+      expiresAtMs: Date.now() + 60_000,
+      method: 'native',
+    });
+    const refreshFetch = jest.fn(async () =>
+      response({
+        subject: 'p-1',
+        scopes: ['copalibre.control'],
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        method: 'native',
+      }),
+    );
+    Object.defineProperty(globalThis, 'fetch', { configurable: true, value: refreshFetch });
+
+    try {
+      const csvFetch = jest
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(textResponse('Unauthorized', 401))
+        .mockResolvedValueOnce(textResponse('name,points\nBoca,9\n', 200));
+
+      const body = await requestText(csvFetch, '/api/organizations/liga/tables/standings/csv');
+
+      expect(body).toBe('name,points\nBoca,9\n');
+      expect(refreshFetch).toHaveBeenCalledTimes(1);
+      expect(csvFetch).toHaveBeenCalledTimes(2);
+    } finally {
+      Object.defineProperty(globalThis, 'fetch', { configurable: true, value: originalFetch });
+      controlSession.clear();
+      cancelScheduledRenewal();
+    }
+  });
+
+  it('throws ControlApiError from requestText when 401 persists without an active session', async () => {
+    controlSession.clear();
+    const csvFetch = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(textResponse('Unauthorized', 401));
+
+    await expect(
+      requestText(csvFetch, '/api/organizations/liga/tables/standings/csv'),
+    ).rejects.toBeInstanceOf(ControlApiError);
+    expect(csvFetch).toHaveBeenCalledTimes(1);
   });
 });
