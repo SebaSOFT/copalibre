@@ -98,16 +98,19 @@ function wizard(overrides: Partial<WizardState> = {}): WizardState {
 }
 
 describe('the wizard gates each step', () => {
-  it('will not leave the name step without a name and a valid alias', () => {
-    expect(stepProblems(wizard(), DISCIPLINES).map((problem) => problem.id)).toContain(
-      'control.wizard.problem.missingName',
-    );
+  it('will not leave the identity step without a name, valid alias, and minors declaration', () => {
     expect(
-      stepProblems(wizard({ name: 'Copa', alias: 'Copa Verano' }), DISCIPLINES).map(
-        (problem) => problem.id,
-      ),
+      stepProblems(wizard({ step: 'identity' }), DISCIPLINES).map((problem) => problem.id),
+    ).toContain('control.wizard.problem.missingName');
+    expect(
+      stepProblems(
+        wizard({ step: 'identity', name: 'Copa', alias: 'Copa Verano' }),
+        DISCIPLINES,
+      ).map((problem) => problem.id),
     ).toContain('control.wizard.problem.aliasFormat');
-    expect(canContinue(wizard({ name: 'Copa', alias: 'copa-verano' }), DISCIPLINES)).toBe(true);
+    expect(
+      canContinue(wizard({ step: 'identity', name: 'Copa', alias: 'copa-verano' }), DISCIPLINES),
+    ).toBe(true);
   });
 
   it('will not leave the discipline step unchosen', () => {
@@ -127,7 +130,7 @@ describe('the wizard gates each step', () => {
 
   it('catches a format left over from a discipline the operator changed', () => {
     const stale = wizard({
-      step: 'format',
+      step: 'structure-and-rules',
       descriptorId: 'd-swimming',
       stages: [{ number: 1, name: '', format: 'round-robin' }],
     });
@@ -139,7 +142,7 @@ describe('the wizard gates each step', () => {
 
   it('refuses a placement-format stage independent of the other stages in a multi-stage draft', () => {
     const mixed = wizard({
-      step: 'format',
+      step: 'structure-and-rules',
       descriptorId: 'd-placement',
       stages: [
         { number: 1, name: '', format: 'free-for-all' },
@@ -154,22 +157,34 @@ describe('the wizard gates each step', () => {
   });
 
   it('refuses a tournament nobody could play', () => {
-    expect(stepProblems(wizard({ step: 'window', capacity: 1 }), DISCIPLINES)).toHaveLength(1);
-    expect(canContinue(wizard({ step: 'window', capacity: 8 }), DISCIPLINES)).toBe(true);
-    expect(canContinue(wizard({ step: 'window' }), DISCIPLINES)).toBe(true);
+    expect(
+      stepProblems(
+        wizard({ step: 'identity', name: 'Copa', alias: 'copa', capacity: 1 }),
+        DISCIPLINES,
+      ),
+    ).toHaveLength(1);
+    expect(
+      canContinue(
+        wizard({ step: 'identity', name: 'Copa', alias: 'copa', capacity: 8 }),
+        DISCIPLINES,
+      ),
+    ).toBe(true);
+    expect(
+      canContinue(wizard({ step: 'identity', name: 'Copa', alias: 'copa' }), DISCIPLINES),
+    ).toBe(true);
   });
 
   it('moves between steps and stops at the ends', () => {
-    expect(nextStep(wizard())).toBe('privacy');
-    expect(previousStep(wizard({ step: 'privacy' }))).toBe('name');
-    expect(nextStep(wizard({ step: 'privacy' }))).toBe('discipline');
-    expect(previousStep(wizard({ step: 'discipline' }))).toBe('privacy');
-    expect(previousStep(wizard())).toBe('name');
-    expect(nextStep(wizard({ step: 'window' }))).toBe('summary');
-    expect(nextStep(wizard({ step: 'summary' }))).toBe('summary');
+    expect(nextStep(wizard())).toBe('identity');
+    expect(previousStep(wizard({ step: 'identity' }))).toBe('discipline');
+    expect(nextStep(wizard({ step: 'identity' }))).toBe('structure-and-rules');
+    expect(previousStep(wizard({ step: 'structure-and-rules' }))).toBe('identity');
+    expect(previousStep(wizard())).toBe('discipline');
+    expect(nextStep(wizard({ step: 'structure-and-rules' }))).toBe('registration-and-review');
+    expect(nextStep(wizard({ step: 'registration-and-review' }))).toBe('registration-and-review');
     expect(progress(wizard(), false)).toBe(0);
-    const summary = wizard({ step: 'summary' });
-    expect(progress(summary, stepProblems(summary, DISCIPLINES).length === 0)).toBe(100);
+    const review = wizard({ step: 'registration-and-review' });
+    expect(progress(review, stepProblems(review, DISCIPLINES).length === 0)).toBe(100);
   });
 
   it('submits the descriptor version, which the ruleset freezes', () => {
@@ -248,16 +263,12 @@ describe('the wizard gates each step', () => {
   });
 
   describe('discipline rule overrides at creation', () => {
-    it('positions the ruleset step between format and window, alongside the hook-script rules step', () => {
+    it('organizes the wizard into the four human-first steps', () => {
       expect(WIZARD_STEPS.map((step) => step.id)).toEqual([
-        'name',
-        'privacy',
         'discipline',
-        'format',
-        'ruleset',
-        'rules',
-        'window',
-        'summary',
+        'identity',
+        'structure-and-rules',
+        'registration-and-review',
       ]);
     });
 
@@ -275,9 +286,18 @@ describe('the wizard gates each step', () => {
       expect(disciplines[0]?.defaults).toEqual({ scoring: { pointsPerWin: 3 } });
     });
 
-    it('defaults ruleOverrides to an empty object and raises no problem on the ruleset step', () => {
+    it('defaults ruleOverrides to an empty object and raises no problem on structure-and-rules', () => {
       expect(initialWizard().ruleOverrides).toEqual({});
-      expect(stepProblems(wizard({ step: 'ruleset' }), DISCIPLINES)).toEqual([]);
+      expect(
+        stepProblems(
+          wizard({
+            step: 'structure-and-rules',
+            descriptorId: 'd-football',
+            stages: [{ number: 1, name: '', format: 'round-robin' }],
+          }),
+          DISCIPLINES,
+        ),
+      ).toEqual([]);
     });
 
     it('omits ruleOverrides from the create request when empty', () => {
@@ -363,7 +383,9 @@ describe('the wizard gates each step', () => {
 
     it('refuses an empty or duplicate zone name', () => {
       const ids = (zones: Parameters<typeof withZones>[0]) =>
-        stepProblems({ ...withZones(zones), step: 'format' }, DISCIPLINES).map((p) => p.id);
+        stepProblems({ ...withZones(zones), step: 'structure-and-rules' }, DISCIPLINES).map(
+          (p) => p.id,
+        );
 
       expect(ids([{ name: '  ' }])).toContain('control.wizard.problem.zoneName');
       expect(ids([{ name: 'A' }, { name: 'A' }])).toContain('control.wizard.problem.zoneDuplicate');
@@ -384,7 +406,7 @@ describe('the wizard gates each step', () => {
         descriptorId: string,
       ) =>
         stepProblems(
-          { ...withZones(zones, format), descriptorId, step: 'format' },
+          { ...withZones(zones, format), descriptorId, step: 'structure-and-rules' },
           disciplines,
         ).map((p) => p.id);
 
@@ -484,7 +506,7 @@ describe('the wizard gates each step', () => {
       const problems = stepProblems(
         wizard({
           ...complete,
-          step: 'format',
+          step: 'structure-and-rules',
           descriptorId: 'd-placement',
           stages: [
             {
@@ -509,16 +531,16 @@ describe('the wizard gates each step', () => {
     it('refuses an even-span best-of but accepts the same span as an aggregate', () => {
       const evenBestOf = withSeries({ span: 4, resolutionClass: 'best-of' });
       expect(
-        stepProblems({ ...evenBestOf, step: 'format' }, DISCIPLINES).map((p) => p.id),
+        stepProblems({ ...evenBestOf, step: 'structure-and-rules' }, DISCIPLINES).map((p) => p.id),
       ).toContain('control.wizard.problem.seriesEvenBestOf');
-      expect(canContinue({ ...evenBestOf, step: 'format' }, DISCIPLINES)).toBe(false);
+      expect(canContinue({ ...evenBestOf, step: 'structure-and-rules' }, DISCIPLINES)).toBe(false);
 
       // The same even span is coherent for the classes the refusal points at.
       const [firstStage] = evenBestOf.stages;
       if (!firstStage?.series) throw new Error('Expected a stage with a declared series');
       const aggregate = {
         ...evenBestOf,
-        step: 'format' as const,
+        step: 'structure-and-rules' as const,
         stages: [
           {
             ...firstStage,
@@ -531,19 +553,19 @@ describe('the wizard gates each step', () => {
 
     it('refuses a span below two', () => {
       const problems = stepProblems(
-        { ...withSeries({ span: 1, resolutionClass: 'best-of' }), step: 'format' },
+        { ...withSeries({ span: 1, resolutionClass: 'best-of' }), step: 'structure-and-rules' },
         DISCIPLINES,
       ).map((problem) => problem.id);
 
       expect(problems).toContain('control.wizard.problem.seriesSpan');
     });
 
-    it('leaves the format step unblocked when no series is declared', () => {
+    it('leaves the structure step unblocked when no series is declared', () => {
       expect(
         canContinue(
           wizard({
             ...complete,
-            step: 'format',
+            step: 'structure-and-rules',
             stages: [{ number: 1, name: '', format: 'round-robin' }],
           }),
           DISCIPLINES,
@@ -556,7 +578,9 @@ describe('the wizard gates each step', () => {
     const titleKey = parameterValueKey('action', 'notify', 'title');
     const messageKey = parameterValueKey('action', 'notify', 'message');
     let state = wizard({
-      step: 'rules',
+      step: 'structure-and-rules',
+      descriptorId: 'd-football',
+      stages: [{ number: 1, name: '', format: 'round-robin' }],
       customRuleEnabled: true,
       customRuleActionType: 'notify',
       customRuleActionValues: { [titleKey]: 'Match update' },

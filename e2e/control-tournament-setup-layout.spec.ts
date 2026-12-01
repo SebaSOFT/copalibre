@@ -222,23 +222,26 @@ test('the ruleset shows the unsaved bar for two edits, Reset restores them and S
   expect(saved).toEqual([{ 'scoring.pointsPerWin': 5 }]);
 });
 
-test('the wizard lays out the responsive emblem split and advances when step 1 is complete', async ({
+test('the wizard lays out the responsive emblem split on Step 2 and advances across all 4 steps', async ({
   page,
 }) => {
   await mockApi(page);
   await page.setViewportSize(DESKTOP);
   await open(page, SCREENS[2][1], 'es');
 
+  await expect(page.getByText('Siguiente: Identidad y cupo')).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar al siguiente paso' }).click();
+
   await test.step('desktop 4/8 split and 768px restack', async () => {
     const split = page.locator('.cl-wizard-step-split');
     const emblem = split.locator(':scope > :nth-child(1)');
     const fields = split.locator(':scope > :nth-child(2)');
     await expect(emblem.getByLabel('Subir escudo', { exact: false })).toBeVisible();
-    await expect(fields.getByLabel('Nombre', { exact: true })).toBeVisible();
-    await expect(fields.getByLabel('Alias')).toBeVisible();
+    await expect(fields.getByLabel(/^Nombre/)).toBeVisible();
+    await expect(fields.getByTestId('wizard-url-preview')).toBeVisible();
 
     const [emblemBox, fieldsBox] = await Promise.all([emblem.boundingBox(), fields.boundingBox()]);
-    if (emblemBox === null || fieldsBox === null) throw new Error('step 1 panes are not laid out');
+    if (emblemBox === null || fieldsBox === null) throw new Error('step 2 panes are not laid out');
     // The 4/8 media-form split: the emblem column first and half as wide as the fields column.
     expect.soft(emblemBox.x + emblemBox.width).toBeLessThanOrEqual(fieldsBox.x);
     expect.soft(fieldsBox.width).toBeGreaterThan(emblemBox.width * 1.6);
@@ -249,14 +252,14 @@ test('the wizard lays out the responsive emblem split and advances when step 1 i
       emblem.boundingBox(),
       fields.boundingBox(),
     ]);
-    if (stackedEmblem === null || stackedFields === null) throw new Error('step 1 did not restack');
+    if (stackedEmblem === null || stackedFields === null) throw new Error('step 2 did not restack');
     expect.soft(stackedEmblem.y + stackedEmblem.height).toBeLessThanOrEqual(stackedFields.y);
     expect
       .soft(await page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(768);
   });
 
-  await test.step('step 1 emblem helper is unclipped above footer and stepper labels center', async () => {
+  await test.step('step 2 emblem helper is unclipped above footer and stepper labels center', async () => {
     const helper = page.getByText('Opcional. Se agrega cuando el torneo está creado.');
     const footer = page.locator('.cl-wizard-shell__actions');
     const stepLabel = page.locator('.cl-wizard-step-label').first();
@@ -266,19 +269,34 @@ test('the wizard lays out the responsive emblem split and advances when step 1 i
       stepLabel.evaluate((el) => getComputedStyle(el).textAlign),
     ]);
     if (helperBox === null || footerBox === null) {
-      throw new Error('wizard step 1 helper or footer missing bounding box');
+      throw new Error('wizard step 2 helper or footer missing bounding box');
     }
     expect.soft(helperBox.y + helperBox.height).toBeLessThan(footerBox.y);
     expect.soft(labelAlign).toBe('center');
   });
 
-  await test.step('next-step label updates after step 1 fields are filled', async () => {
+  await test.step('next-step label updates after step 2 fields are filled and Edit URL toggles alias', async () => {
     await page.setViewportSize(DESKTOP);
-    await expect(page.getByText('Siguiente: Privacidad')).toBeVisible();
-    await page.getByLabel('Nombre', { exact: true }).fill('Apertura 2026');
-    await page.getByLabel('Alias').fill('apertura-2026');
+    await expect(page.getByText('Siguiente: Fases y reglas')).toBeVisible();
+    await page.getByLabel(/^Nombre/).fill('Apertura 2026');
+    await expect(page.getByTestId('wizard-url-preview')).toContainText('apertura-2026');
+    await page.getByRole('button', { name: 'Editar URL' }).click();
+    await expect(page.getByLabel('Alias')).toHaveValue('apertura-2026');
+    await page
+      .getByRole('radio', { name: 'No, este torneo no tiene participantes menores de edad' })
+      .check();
     await page.getByRole('button', { name: 'Continuar al siguiente paso' }).click();
-    await expect(page.getByText('Siguiente: Disciplina')).toBeVisible();
+    await expect(page.getByText('Siguiente: Inscripción y confirmación')).toBeVisible();
+  });
+
+  await test.step('wizard Step 1 meets AA contrast in dark and light themes', async () => {
+    await open(page, SCREENS[2][1], 'es');
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.getByRole('radiogroup', { name: 'Elegí la disciplina' })).toBeVisible();
+      const { violations } = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+      expect.soft(violations.map(({ nodes }) => nodes.map(({ target }) => target))).toEqual([]);
+    }
   });
 });
 
