@@ -87,8 +87,13 @@ const collectCoverageFrom = [
   'src/lib/**/*.ts',
   'src/control/**/*.ts',
   'src/control/**/*.tsx',
+  'src/components/**/*.ts',
+  'src/components/**/*.tsx',
   '!src/**/*.test.ts',
   '!src/**/*.test.tsx',
+  '!src/components/**/*.test-support.tsx',
+  '!src/components/tv/tv-dashboard-story-fixtures.tsx',
+  '!src/components/tv/tv-organism-story-args.ts',
   // Stories are a development surface, not shipped code: they exist to be
   // looked at in the workbench, and the components they exercise are covered
   // by the unit tests beside them. Counting them measures how much of the

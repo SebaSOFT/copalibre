@@ -53,6 +53,30 @@ export const KNOWN_CRAP = new Map([
   // buildDoubleElimination resolved (extracted
   // buildDuelOrSeriesMatches, deduplicating the span>1/span<=1 match-building
   // shape repeated at all three call sites; score 15.10).
+  // Exposed by expanding @copalibre/web coverage to src/components/**:
+  ['@copalibre/web/src/components/tv/ui/organisms/TvRecentResults.tsx#TvRecentResults.1', 182.0],
+  [
+    '@copalibre/web/src/components/ui/organisms/standings-table-client.ts#initPlayerDialog.3',
+    132.0,
+  ],
+  ['@copalibre/web/src/components/ui/organisms/MatchCard.tsx#MatchCard', 124.88],
+  [
+    '@copalibre/web/src/components/ui/organisms/standings-table-client.ts#initTableSorting.2',
+    110.0,
+  ],
+  [
+    '@copalibre/web/src/components/ui/organisms/standings-table-client.ts#initStandingsControls.0',
+    90.0,
+  ],
+  ['@copalibre/web/src/components/ui/organisms/standings-table-client.ts#initTableSorting.1', 72.0],
+  ['@copalibre/web/src/components/tv/TvDashboard.tsx#TvDashboard', 62.76],
+  ['@copalibre/web/src/components/ui/organisms/standings-table-model.ts#deriveStandingsView', 49.0],
+  ['@copalibre/web/src/components/ui/organisms/standings-table-client.ts#initTableSorting.0', 42.0],
+  ['@copalibre/web/src/components/ui/organisms/standings-table-client.ts#applyClientSearch', 42.0],
+  ['@copalibre/web/src/components/ui/organisms/standings-table-client.ts#handleSearchUpdate', 42.0],
+  ['@copalibre/web/src/components/ui/organisms/standings-table-client.ts#swapStandings', 42.0],
+  ['@copalibre/web/src/components/tv/TvPresentationLayout.tsx#TvPresentationLayout', 37.33],
+  ['@copalibre/web/src/components/tv/ui/organisms/TvBracketView.tsx#tvBracketBranchLabel', 30.94],
 ]);
 
 const BRANCH_KINDS = new Set([
