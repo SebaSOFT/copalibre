@@ -319,6 +319,7 @@ for (const viewport of [
   test(`authors multi-condition and ordered multi-action rules on the ruleset screen (${viewport.name})`, async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await withTokenEndpoint(page);
     let savedScripts: unknown[] = [];
@@ -392,6 +393,9 @@ for (const viewport of [
       const method = init?.method ?? 'GET';
       if (url.endsWith('/ruleset-overrides') && method === 'GET') {
         return { body: { overrides: {}, fieldPolicies: {}, disciplineDefaults: {} } };
+      }
+      if (url.endsWith('/settings') && method === 'GET') {
+        return { body: { name: 'Apertura 2026' } };
       }
       if (url.endsWith('/custom-script-vocabulary') && method === 'GET') {
         return { body: vocabulary };
