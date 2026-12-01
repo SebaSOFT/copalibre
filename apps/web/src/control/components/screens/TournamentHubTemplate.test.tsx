@@ -126,7 +126,7 @@ describe('TournamentHubTemplate', () => {
       ),
     );
 
-    expect(screen.getByText('All clear — no pending operational actions.')).toBeTruthy();
+    expect(container.querySelector('.cl-tournament-hub__attention')).toBeNull();
     expect(container.querySelector('.cl-tournament-hub__attention-list')).toBeNull();
     expect(container.querySelector('.cl-tournament-hub__stage-grid--single')).not.toBeNull();
   });

@@ -152,15 +152,15 @@ export function TournamentHubTemplate({
         />
       </section>
 
-      <section
-        aria-label={intl.formatMessage(messages.tournamentHubAttentionHeading)}
-        className="cl-tournament-hub__attention"
-      >
-        <Stack gap="3">
-          <h2 className="cl-card__title">
-            <FormattedMessage {...messages.tournamentHubAttentionHeading} />
-          </h2>
-          {attentionItems.length > 0 ? (
+      {attentionItems.length > 0 && (
+        <section
+          aria-label={intl.formatMessage(messages.tournamentHubAttentionHeading)}
+          className="cl-tournament-hub__attention"
+        >
+          <Stack gap="3">
+            <h2 className="cl-card__title">
+              <FormattedMessage {...messages.tournamentHubAttentionHeading} />
+            </h2>
             <ul className="cl-tournament-hub__attention-list">
               {attentionItems.map((item) => (
                 <li key={item.id}>
@@ -198,23 +198,9 @@ export function TournamentHubTemplate({
                 </li>
               ))}
             </ul>
-          ) : (
-            stages.length > 0 && (
-              <Card className="cl-tournament-hub__all-clear">
-                <CardContent className="cl-tournament-hub__all-clear-content">
-                  <Badge
-                    className="cl-badge--verified"
-                    label={intl.formatMessage(messages.tournamentHubAllClearBadge)}
-                  />
-                  <p className="cl-card__description">
-                    <FormattedMessage {...messages.tournamentHubAllClearNote} />
-                  </p>
-                </CardContent>
-              </Card>
-            )
-          )}
-        </Stack>
-      </section>
+          </Stack>
+        </section>
+      )}
 
       <section
         aria-label={intl.formatMessage(messages.tournamentHubStagesHeading)}
