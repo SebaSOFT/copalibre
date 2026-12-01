@@ -19251,6 +19251,26 @@
             "type": "boolean",
             "description": "Whether this stage already holds a generated fixture. Present on the list read only — `create`/`update`/`remove` do not compute it."
           },
+          "resolvedMatches": {
+            "type": "number",
+            "description": "Resolved matches (finalized or forfeited) in this stage. Present on the list read only — `create`/`update`/`remove` do not compute it.",
+            "example": 12
+          },
+          "totalMatches": {
+            "type": "number",
+            "description": "Total active matches in this stage (excluding not-required). Present on the list read only — `create`/`update`/`remove` do not compute it.",
+            "example": 18
+          },
+          "unscheduledMatches": {
+            "type": "number",
+            "description": "Unsettled matches in this stage without a published schedule assignment. Present on the list read only — `create`/`update`/`remove` do not compute it.",
+            "example": 4
+          },
+          "qualificationPending": {
+            "type": "boolean",
+            "description": "True when prior stage(s) finished and this stage has an unconfirmed promotion plan awaiting qualification confirmation. Present on the list read only.",
+            "example": false
+          },
           "availableFormats": {
             "description": "The tournament's discipline-declared formats to choose from. Present on the list read only — `create`/`update`/`remove` do not compute it.",
             "example": [

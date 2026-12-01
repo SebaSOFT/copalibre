@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './csp-guard.js';
 import { loginCallbackUrl, seedLoginTransaction, TOKEN_ENDPOINT } from './support/control-login.js';
 
@@ -182,4 +183,138 @@ test('centres the Control main column and stage settings at 1920 pixels', async 
     Math.abs((mainBox?.x ?? 0) + (mainBox?.width ?? 0) / 2 - contentCenter),
   ).toBeLessThanOrEqual(1);
   expect(settingsBox?.width).toBeLessThanOrEqual(720);
+});
+
+test('renders Needs-Attention prompts, stage progress cards, direct seeding jump, dark/light contrast, and zero overflow', async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ({ organizationAlias, tournament, tokenEndpoint }) => {
+      window.fetch = async (input) => {
+        const url = String(input);
+        if (url === tokenEndpoint) {
+          return Response.json({ access_token: 'e2e-access-token', expires_in: 3600 });
+        }
+        if (url.includes('/api/organizations?mine=true')) {
+          return Response.json([
+            {
+              organizationId: 'org-1',
+              organizationAlias,
+              organizationName: 'Liga Mendocina',
+              role: 'admin',
+            },
+          ]);
+        }
+        if (url === `/api/organizations/${organizationAlias}/tournaments`) {
+          return Response.json([
+            {
+              tournamentId: 'tour-1',
+              organizationId: 'org-1',
+              alias: 'apertura-2026',
+              name: 'Apertura 2026',
+              status: 'started',
+            },
+          ]);
+        }
+        if (url === `${tournament}/settings`) {
+          return Response.json({ name: 'Apertura 2026', featured: false });
+        }
+        if (url === `${tournament}/completion`) {
+          return Response.json({
+            totalMatches: 18,
+            resolvedMatches: 12,
+            liveMatches: 1,
+            scheduledMatches: 5,
+            finalizedMatches: 12,
+            forfeitedMatches: 0,
+            stages: [],
+          });
+        }
+        if (url === `${tournament}/registrations?status=pending`) {
+          return Response.json([
+            { entrantId: 'e-1', tournamentId: 'tour-1', status: 'pending', displayName: 'Club A' },
+            { entrantId: 'e-2', tournamentId: 'tour-1', status: 'pending', displayName: 'Club B' },
+            { entrantId: 'e-3', tournamentId: 'tour-1', status: 'pending', displayName: 'Club C' },
+          ]);
+        }
+        if (url === `${tournament}/stages`) {
+          return Response.json([
+            {
+              stageId: 'stage-1',
+              seasonId: 'season-1',
+              number: 1,
+              name: 'Fase de grupos',
+              format: 'round-robin',
+              seeded: true,
+              resolvedMatches: 12,
+              totalMatches: 18,
+              unscheduledMatches: 2,
+              qualificationPending: false,
+            },
+            {
+              stageId: 'stage-2',
+              seasonId: 'season-1',
+              number: 2,
+              name: 'Playoffs',
+              format: 'single-elimination',
+              seeded: false,
+              resolvedMatches: 0,
+              totalMatches: 0,
+              unscheduledMatches: 0,
+              qualificationPending: false,
+            },
+          ]);
+        }
+        if (url.includes('/stages/2/seeding')) {
+          return Response.json({
+            stageId: 'stage-2',
+            format: 'single-elimination',
+            seeds: [],
+            zones: [],
+            hasRecordedResults: false,
+          });
+        }
+        return Response.json([]);
+      };
+    },
+    { organizationAlias: ORG, tournament: TOURNAMENT, tokenEndpoint: TOKEN_ENDPOINT },
+  );
+
+  const tournamentHubTarget = `/control/${ORG}/tournaments/${TOURNAMENT_ALIAS}`;
+  await seedLoginTransaction(page, tournamentHubTarget);
+  await page.goto(loginCallbackUrl());
+  await page.waitForURL(`**${tournamentHubTarget}`);
+  await page.evaluate(() => document.fonts.ready);
+
+  await expect(page.getByText('1 partido en vivo')).toBeVisible();
+  await expect(page.getByText('Fase 2: Playoffs sin semilleo')).toBeVisible();
+  await expect(page.getByText('3 inscripciones pendientes')).toBeVisible();
+  await expect(page.getByText('12 / 18 partidos').first()).toBeVisible();
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 375, height: 812 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth).toBeLessThanOrEqual(viewport.width);
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme });
+    const { violations } = await new AxeBuilder({ page })
+      .include('main')
+      .withRules(['color-contrast'])
+      .analyze();
+    expect.soft(violations.map(({ nodes }) => nodes.map(({ target }) => target))).toEqual([]);
+  }
+
+  // Clicking unseeded Stage 2 Needs-Attention CTA jumps straight to Seeding
+  const attentionSeedingCta = page
+    .locator('.cl-tournament-hub__attention-card')
+    .filter({ hasText: 'Fase 2: Playoffs sin semilleo' })
+    .getByRole('link', { name: 'Semillear fase' });
+  await attentionSeedingCta.click();
+  await page.waitForURL(`**/control/${ORG}/tournaments/${TOURNAMENT_ALIAS}/stages/2/seeding`);
 });

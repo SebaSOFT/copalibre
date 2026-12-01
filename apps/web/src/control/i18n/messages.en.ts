@@ -2940,6 +2940,163 @@ export const messages = defineMessages({
     id: 'control.tournamentHub.loadFailed',
     defaultMessage: 'Could not load this tournament’s stages.',
   },
+  tournamentHubOverviewLabel: {
+    id: 'control.tournamentHub.overviewLabel',
+    defaultMessage: 'Tournament summary',
+  },
+  tournamentHubKpiStripLabel: {
+    id: 'control.tournamentHub.kpiStripLabel',
+    defaultMessage: 'Tournament metrics',
+  },
+  tournamentHubKpiResolvedMatches: {
+    id: 'control.tournamentHub.kpiResolvedMatches',
+    defaultMessage: 'Resolved matches',
+  },
+  tournamentHubKpiStages: {
+    id: 'control.tournamentHub.kpiStages',
+    defaultMessage: 'Stages',
+  },
+  tournamentHubKpiPendingRegistrations: {
+    id: 'control.tournamentHub.kpiPendingRegistrations',
+    defaultMessage: 'Pending registrations',
+  },
+  tournamentHubKpiLiveMatches: {
+    id: 'control.tournamentHub.kpiLiveMatches',
+    defaultMessage: 'Live matches',
+  },
+  tournamentHubLinkRegistrations: {
+    id: 'control.tournamentHub.linkRegistrations',
+    defaultMessage: 'Registrations',
+  },
+  tournamentHubLinkSettings: {
+    id: 'control.tournamentHub.linkSettings',
+    defaultMessage: 'Settings',
+  },
+  tournamentHubLinkRuleset: {
+    id: 'control.tournamentHub.linkRuleset',
+    defaultMessage: 'Ruleset',
+  },
+  tournamentHubAttentionHeading: {
+    id: 'control.tournamentHub.attentionHeading',
+    defaultMessage: 'Needs attention',
+  },
+  tournamentHubAllClearBadge: {
+    id: 'control.tournamentHub.allClearBadge',
+    defaultMessage: 'All clear',
+  },
+  tournamentHubAllClearNote: {
+    id: 'control.tournamentHub.allClearNote',
+    defaultMessage: 'All clear — no pending operational actions.',
+  },
+  tournamentHubAttentionLiveBadge: {
+    id: 'control.tournamentHub.attentionLiveBadge',
+    defaultMessage: 'LIVE',
+  },
+  tournamentHubAttentionPendingBadge: {
+    id: 'control.tournamentHub.attentionPendingBadge',
+    defaultMessage: 'Pending',
+  },
+  tournamentHubAttentionLiveTitle: {
+    id: 'control.tournamentHub.attentionLiveTitle',
+    defaultMessage: '{count, plural, one {# match live now} other {# matches live now}}',
+  },
+  tournamentHubAttentionLiveDetail: {
+    id: 'control.tournamentHub.attentionLiveDetail',
+    defaultMessage: 'Active matches require live scoreboard and event operation.',
+  },
+  tournamentHubAttentionLiveCta: {
+    id: 'control.tournamentHub.attentionLiveCta',
+    defaultMessage: 'Open live console',
+  },
+  tournamentHubAttentionUnseededTitle: {
+    id: 'control.tournamentHub.attentionUnseededTitle',
+    defaultMessage: 'Stage {number}: {name} needs seeding',
+  },
+  tournamentHubAttentionUnseededDetail: {
+    id: 'control.tournamentHub.attentionUnseededDetail',
+    defaultMessage: 'Configure seeding and generate fixtures for this stage.',
+  },
+  tournamentHubAttentionUnseededCta: {
+    id: 'control.tournamentHub.attentionUnseededCta',
+    defaultMessage: 'Seed stage',
+  },
+  tournamentHubAttentionQualificationTitle: {
+    id: 'control.tournamentHub.attentionQualificationTitle',
+    defaultMessage: 'Stage {number}: {name} awaits qualification',
+  },
+  tournamentHubAttentionQualificationDetail: {
+    id: 'control.tournamentHub.attentionQualificationDetail',
+    defaultMessage: 'Prior stage matches settled; confirm promoted entrants.',
+  },
+  tournamentHubAttentionQualificationCta: {
+    id: 'control.tournamentHub.attentionQualificationCta',
+    defaultMessage: 'Confirm qualification',
+  },
+  tournamentHubAttentionRegistrationsTitle: {
+    id: 'control.tournamentHub.attentionRegistrationsTitle',
+    defaultMessage: '{count, plural, one {# pending registration} other {# pending registrations}}',
+  },
+  tournamentHubAttentionRegistrationsDetail: {
+    id: 'control.tournamentHub.attentionRegistrationsDetail',
+    defaultMessage: 'Review submitted entrants before seeding.',
+  },
+  tournamentHubAttentionRegistrationsCta: {
+    id: 'control.tournamentHub.attentionRegistrationsCta',
+    defaultMessage: 'Review registrations',
+  },
+  tournamentHubAttentionUnscheduledTitle: {
+    id: 'control.tournamentHub.attentionUnscheduledTitle',
+    defaultMessage:
+      'Stage {number}: {name} — {count, plural, one {# unscheduled match} other {# unscheduled matches}}',
+  },
+  tournamentHubAttentionUnscheduledDetail: {
+    id: 'control.tournamentHub.attentionUnscheduledDetail',
+    defaultMessage: 'Assign venue slots and publish the match schedule.',
+  },
+  tournamentHubAttentionUnscheduledCta: {
+    id: 'control.tournamentHub.attentionUnscheduledCta',
+    defaultMessage: 'Open schedule',
+  },
+  tournamentHubStageTag: {
+    id: 'control.tournamentHub.stageTag',
+    defaultMessage: 'Stage {number}',
+  },
+  tournamentHubStageProgressLabel: {
+    id: 'control.tournamentHub.stageProgressLabel',
+    defaultMessage: 'Match progress for {name}',
+  },
+  tournamentHubNoMatchesYet: {
+    id: 'control.tournamentHub.noMatchesYet',
+    defaultMessage: 'No fixtures generated yet.',
+  },
+  tournamentHubStageUnscheduledNote: {
+    id: 'control.tournamentHub.stageUnscheduledNote',
+    defaultMessage: '{count, plural, one {# match unscheduled} other {# matches unscheduled}}',
+  },
+  tournamentHubSeedStageAction: {
+    id: 'control.tournamentHub.seedStageAction',
+    defaultMessage: 'Seed stage',
+  },
+  tournamentHubConfirmQualificationAction: {
+    id: 'control.tournamentHub.confirmQualificationAction',
+    defaultMessage: 'Confirm qualification',
+  },
+  tournamentHubOpenStageAction: {
+    id: 'control.tournamentHub.openStageAction',
+    defaultMessage: 'Open stage',
+  },
+  tournamentHubToolStage: {
+    id: 'control.tournamentHub.toolStage',
+    defaultMessage: 'Stage',
+  },
+  tournamentHubToolZones: {
+    id: 'control.tournamentHub.toolZones',
+    defaultMessage: 'Zones',
+  },
+  tournamentHubToolMatches: {
+    id: 'control.tournamentHub.toolMatches',
+    defaultMessage: 'Matches',
+  },
   stageHubTitle: { id: 'control.stageHub.title', defaultMessage: 'Stage {number}' },
   stageHubToolsHeading: { id: 'control.stageHub.toolsHeading', defaultMessage: 'Stage tools' },
   stageHubSeedingLink: { id: 'control.stageHub.seedingLink', defaultMessage: 'Seeding' },

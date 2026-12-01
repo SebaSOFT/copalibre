@@ -982,6 +982,55 @@ export const messages: Record<string, string> = {
   'control.tournamentHub.openStage': 'Abrir fase {number}: {name}',
   'control.tournamentHub.loading': 'Carregando fases…',
   'control.tournamentHub.loadFailed': 'Não foi possível carregar as fases deste torneio.',
+  'control.tournamentHub.overviewLabel': 'Resumo do torneio',
+  'control.tournamentHub.kpiStripLabel': 'Métricas do torneio',
+  'control.tournamentHub.kpiResolvedMatches': 'Partidas resolvidas',
+  'control.tournamentHub.kpiStages': 'Fases',
+  'control.tournamentHub.kpiPendingRegistrations': 'Inscrições pendentes',
+  'control.tournamentHub.kpiLiveMatches': 'Ao vivo',
+  'control.tournamentHub.linkRegistrations': 'Inscrições',
+  'control.tournamentHub.linkSettings': 'Configurações',
+  'control.tournamentHub.linkRuleset': 'Regulamento',
+  'control.tournamentHub.attentionHeading': 'Ações que exigem atenção',
+  'control.tournamentHub.allClearBadge': 'Em dia',
+  'control.tournamentHub.allClearNote': 'Tudo em dia — nenhuma ação operacional pendente.',
+  'control.tournamentHub.attentionLiveBadge': 'Ao vivo',
+  'control.tournamentHub.attentionPendingBadge': 'Pendente',
+  'control.tournamentHub.attentionLiveTitle':
+    '{count, plural, one {# partida ao vivo} other {# partidas ao vivo}}',
+  'control.tournamentHub.attentionLiveDetail':
+    'Partidas em andamento exigem operação no console ao vivo.',
+  'control.tournamentHub.attentionLiveCta': 'Abrir console ao vivo',
+  'control.tournamentHub.attentionUnseededTitle': 'Fase {number}: {name} sem sorteio',
+  'control.tournamentHub.attentionUnseededDetail':
+    'Configure o cabeamento e gere os confrontos desta fase.',
+  'control.tournamentHub.attentionUnseededCta': 'Sortear fase',
+  'control.tournamentHub.attentionQualificationTitle':
+    'Fase {number}: {name} aguarda classificação',
+  'control.tournamentHub.attentionQualificationDetail':
+    'A fase anterior terminou; confirme os classificados.',
+  'control.tournamentHub.attentionQualificationCta': 'Confirmar classificação',
+  'control.tournamentHub.attentionRegistrationsTitle':
+    '{count, plural, one {# inscrição pendente} other {# inscrições pendentes}}',
+  'control.tournamentHub.attentionRegistrationsDetail':
+    'Revise os participantes enviados antes do sorteio.',
+  'control.tournamentHub.attentionRegistrationsCta': 'Revisar inscrições',
+  'control.tournamentHub.attentionUnscheduledTitle':
+    'Fase {number}: {name} — {count, plural, one {# partida sem horário} other {# partidas sem horário}}',
+  'control.tournamentHub.attentionUnscheduledDetail':
+    'Atribua locais e horários e publique o calendário.',
+  'control.tournamentHub.attentionUnscheduledCta': 'Abrir calendário',
+  'control.tournamentHub.stageTag': 'Fase {number}',
+  'control.tournamentHub.stageProgressLabel': 'Progresso das partidas de {name}',
+  'control.tournamentHub.noMatchesYet': 'Nenhum confronto gerado ainda.',
+  'control.tournamentHub.stageUnscheduledNote':
+    '{count, plural, one {# partida sem horário} other {# partidas sem horário}}',
+  'control.tournamentHub.seedStageAction': 'Sortear fase',
+  'control.tournamentHub.confirmQualificationAction': 'Confirmar classificação',
+  'control.tournamentHub.openStageAction': 'Abrir fase',
+  'control.tournamentHub.toolStage': 'Fase',
+  'control.tournamentHub.toolZones': 'Zonas',
+  'control.tournamentHub.toolMatches': 'Partidas',
   'control.stageHub.title': 'Fase {number}',
   'control.stageHub.toolsHeading': 'Ferramentas da fase',
   'control.stageHub.seedingLink': 'Sorteio',
