@@ -545,7 +545,7 @@ test('dashboard keyboard skip link, export menu, and scope navigation flows', as
     await page.getByRole('link', { name: 'Crear torneo' }).click();
     await page.waitForURL(`**/control/${ORG_ALIAS}/tournaments/new`);
     expect(new URL(page.url()).pathname).toBe(`/control/${ORG_ALIAS}/tournaments/new`);
-    await expect(page.getByLabel('Nombre')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Disciplina y plantilla' })).toBeVisible();
   });
 });
 
