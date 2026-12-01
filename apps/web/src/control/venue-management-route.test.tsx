@@ -309,7 +309,7 @@ describe('VenueManagementPage', () => {
     await screen.findByText('Retry');
   });
 
-  it('does nothing when the alias guard trips on venue create', async () => {
+  it('does nothing when the venue alias guard or missing official role guard trips', async () => {
     const createVenue = jest.fn<NonNullable<ControlApiClient['createVenue']>>(async () => ({
       venueId: 'venue-2',
       organizationId: 'org-1',
@@ -317,32 +317,29 @@ describe('VenueManagementPage', () => {
       name: 'X',
       concurrentCapacity: 1,
     }));
-    const client = stubClient({ listVenues: () => Promise.resolve([]), createVenue });
-    render(withIntl(<VenueManagementPage client={client} organizationAlias="liga-mendocina" />));
-
-    await screen.findByText('This organization has no venues yet.');
-    fireEvent.change(screen.getByLabelText('New venue name'), { target: { value: 'Cancha X' } });
-    await act(async () => {
-      fireEvent.click(screen.getByText('Add venue'));
-    });
-    expect(createVenue).not.toHaveBeenCalled();
-  });
-
-  it('does nothing when no role is selected on official create', async () => {
     const createOfficial = jest.fn<NonNullable<ControlApiClient['createOfficial']>>(async () => ({
       officialId: 'official-2',
       organizationId: 'org-1',
       displayName: 'X',
       roles: [],
     }));
-    const client = stubClient({ listOfficials: () => Promise.resolve([]), createOfficial });
+    const client = stubClient({
+      listVenues: () => Promise.resolve([]),
+      listOfficials: () => Promise.resolve([]),
+      createVenue,
+      createOfficial,
+    });
     render(withIntl(<VenueManagementPage client={client} organizationAlias="liga-mendocina" />));
 
+    await screen.findByText('This organization has no venues yet.');
     await screen.findByText('This organization has no officials yet.');
+    fireEvent.change(screen.getByLabelText('New venue name'), { target: { value: 'Cancha X' } });
     fireEvent.change(screen.getByLabelText('New official name'), { target: { value: 'X' } });
     await act(async () => {
+      fireEvent.click(screen.getByText('Add venue'));
       fireEvent.click(screen.getByText('Add official'));
     });
+    expect(createVenue).not.toHaveBeenCalled();
     expect(createOfficial).not.toHaveBeenCalled();
   });
 

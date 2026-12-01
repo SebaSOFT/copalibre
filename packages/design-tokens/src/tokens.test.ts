@@ -46,6 +46,8 @@ import { generateStyleGuide } from './generate/style-guide.js';
 import { designTokenDifferences, readDesignTokens } from './design-document.js';
 
 const require = createRequire(import.meta.url);
+const GENERATED_CSS = generateCss();
+const GENERATED_STYLE_GUIDE = generateStyleGuide();
 
 describe('committed design documentation', () => {
   it('matches the token source in both directions from any working directory', () => {
@@ -129,7 +131,7 @@ describe('the token source', () => {
       },
     });
 
-    const css = generateCss();
+    const css = GENERATED_CSS;
     for (const [name, value] of Object.entries(LAYOUT_TOKENS.container)) {
       expect(css).toContain(`--cl-layout-container-${name}: ${value};`);
       expect(css).toContain(
@@ -193,7 +195,7 @@ describe('the token source', () => {
       figure: '1.2',
     });
 
-    const css = generateCss();
+    const css = GENERATED_CSS;
     for (const [role, value] of Object.entries(LINE_HEIGHT)) {
       expect(css).toContain(`--cl-line-height-${role}: ${value};`);
     }
@@ -259,7 +261,7 @@ describe('script-aware typography', () => {
     );
     expect([...declaredFamilies].sort()).toEqual([...FONT_FAMILIES].sort());
 
-    const css = generateCss();
+    const css = GENERATED_CSS;
     for (const [role, stack] of Object.entries(TYPOGRAPHY)) {
       expect(css).toContain(`--cl-font-${role}: ${stack};`);
     }
@@ -295,7 +297,7 @@ describe('script-aware typography', () => {
   });
 
   it('follows every brand face with a fallback face matched to its metrics', () => {
-    const css = generateCss();
+    const css = GENERATED_CSS;
     const brandFaces = ['Barlow Condensed', 'Barlow', 'JetBrains Mono Variable'];
     for (const stack of Object.values(TYPOGRAPHY)) {
       const families = [...stack.matchAll(/'([^']+)'/g)].map(([, family]) => family);
@@ -344,7 +346,7 @@ describe('script-aware typography', () => {
   });
 
   it('imports every face from a bundled package, first and never from another origin', () => {
-    const css = generateCss();
+    const css = GENERATED_CSS;
     const leadingImports = css.split('\n').slice(0, FONT_STYLESHEETS.length);
     expect(leadingImports).toEqual(
       FONT_STYLESHEETS.map((stylesheet) => `@import '${stylesheet}';`),
@@ -383,15 +385,15 @@ describe('script-aware typography', () => {
     );
     // The same tokens and stacks: only the faces a page asks for change.
     expect(publicCss.replace(/^@import .*\n/gm, '')).toBe(
-      generateCss().replace(/^@import .*\n/gm, ''),
+      GENERATED_CSS.replace(/^@import .*\n/gm, ''),
     );
     expect(publicCss).toContain(`--cl-font-body: ${TYPOGRAPHY.body};`);
     // Every other surface keeps loading them with its stylesheet.
-    expect(generateCss()).toContain("@import '@fontsource-variable/noto-sans-sc/wght.css';");
+    expect(GENERATED_CSS).toContain("@import '@fontsource-variable/noto-sans-sc/wght.css';");
   });
 
   it('removes uppercase tracking for Chinese-language content', () => {
-    expect(generateCss()).toContain(
+    expect(GENERATED_CSS).toContain(
       ':lang(zh) {\n  --cl-tracking-wide: normal;\n  --cl-tracking-wider: normal;\n  --cl-tracking-widest: normal;\n}',
     );
   });
@@ -487,7 +489,7 @@ describe('the badge contract', () => {
 });
 
 describe('the CSS output', () => {
-  const css = generateCss();
+  const css = GENERATED_CSS;
 
   it('emits dark defaults and both guarded and explicit L3 theme blocks', () => {
     expect(css).toContain(':root {\n  color-scheme: dark;');
@@ -1225,9 +1227,9 @@ describe('the Tailwind output', () => {
 
 describe('the forbidden scan', () => {
   it('passes the generated output', () => {
-    expect(scanForForbidden(generateCss())).toEqual([]);
+    expect(scanForForbidden(GENERATED_CSS)).toEqual([]);
     expect(scanForForbidden(generateTailwindModule())).toEqual([]);
-    expect(scanForForbidden(generateStyleGuide())).toEqual([]);
+    expect(scanForForbidden(GENERATED_STYLE_GUIDE)).toEqual([]);
   });
 
   it.each([
@@ -1254,7 +1256,7 @@ describe('the forbidden scan', () => {
 });
 
 describe('the style guide', () => {
-  const html = generateStyleGuide();
+  const html = GENERATED_STYLE_GUIDE;
 
   it('renders every button variant from the tokens', () => {
     for (const variant of Object.keys(BUTTON_VARIANTS)) {
@@ -1294,7 +1296,7 @@ describe('the style guide', () => {
 });
 
 describe('button CTA treatments', () => {
-  const css = generateCss();
+  const css = GENERATED_CSS;
 
   it('renders hover, active and disabled states distinctly from the default', () => {
     expect(css).toContain('.cl-btn:hover:not(:disabled)');
@@ -1331,7 +1333,7 @@ describe('button CTA treatments', () => {
 });
 
 describe('public table and pill treatments', () => {
-  const css = generateCss();
+  const css = GENERATED_CSS;
 
   it('keeps public actions visible while mobile navigation expands in page flow', () => {
     expect(css).toContain(
@@ -1495,7 +1497,7 @@ describe('public table and pill treatments', () => {
 });
 
 describe('compact match card', () => {
-  const css = generateCss();
+  const css = GENERATED_CSS;
 
   it('keeps the report link on the title and extends its target across the card', () => {
     expect(css).toContain('.cl-match-card--linked { position: relative; }');
@@ -1571,7 +1573,7 @@ describe('the generated stylesheet', () => {
     expect(readFileSync(generatedPath, 'utf8')).toBe(
       // If this fails: run `yarn workspace @copalibre/design-tokens build:tokens`.
       // Something is serving CSS that no longer matches `generate/css.ts`.
-      generateCss(),
+      GENERATED_CSS,
     );
   });
 });

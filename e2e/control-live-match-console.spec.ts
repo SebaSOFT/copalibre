@@ -407,7 +407,53 @@ async function capturedRequests(page: Page): Promise<readonly CapturedRequest[]>
   );
 }
 
-test('records events and reconciles scoreboard, timer, and ledger from the projection', async ({
+test('default in-progress console renders teams, connection status, running segment, and omits telemetry', async ({
+  page,
+}) => {
+  await mockMatchConsole(page);
+  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
+  await seedLoginTransaction(page, target);
+  await page.goto(loginCallbackUrl());
+  await page.waitForURL(`**${target}`);
+  await expect(page.getByRole('button', { name: 'Gol', exact: true })).toBeVisible();
+
+  await test.step('carries no broadcast-stream telemetry panel', async () => {
+    for (const label of ['Señal operativa', 'Latencia', 'Packet loss', 'Espectadores', 'Uptime']) {
+      await expect.soft(page.getByText(label, { exact: true })).toHaveCount(0);
+    }
+    await expect.soft(page.getByText('Unavailable')).toHaveCount(0);
+  });
+
+  await test.step('names both sides in score header before any roster exists', async () => {
+    const scoreboard = page.getByLabel('Marcador actual');
+    await expect.soft(scoreboard.getByText('Club Atlético Norte')).toBeVisible();
+    await expect.soft(scoreboard.getByText('Deportivo Cuyo')).toBeVisible();
+    await expect.soft(scoreboard).not.toContainText('entrant-a');
+    await expect.soft(scoreboard).not.toContainText('entrant-b');
+  });
+
+  await test.step('keeps connection and sync state visible in console header', async () => {
+    const indicator = page.locator('.cl-connection-status');
+    await expect.soft(indicator).toBeVisible();
+    await expect.soft(indicator).toContainText('En línea');
+    await expect.soft(indicator).toContainText('Última sincronización');
+    await expect.soft(page.getByText('Sin acciones en cola')).toHaveCount(0);
+  });
+
+  await test.step('shows running segment, single primary action, and empty ledger state', async () => {
+    await expect.soft(page.locator('#console-segment')).toContainText('en juego');
+    await expect.soft(page.getByRole('button', { name: 'Iniciar segmento' })).toHaveCount(0);
+
+    const primary = page.locator('main button.cl-btn--primary:visible');
+    await expect.soft(primary).toHaveCount(1);
+    await expect.soft(primary).toHaveText('Pausar');
+
+    await expect.soft(page.getByText('No hay eventos para mostrar.')).toBeVisible();
+    await expect.soft(page.locator('ol.cl-platform-update-list')).toHaveCount(0);
+  });
+});
+
+test('records events, branches workflows, adds extra time, corrects clock, and resolves timer', async ({
   page,
 }) => {
   await mockMatchConsole(page);
@@ -416,78 +462,95 @@ test('records events and reconciles scoreboard, timer, and ledger from the proje
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await expect(page.getByLabel('Marcador actual')).toContainText('1');
-  await page.getByRole('button', { name: 'Gol', exact: true }).click();
-  await expect(page.getByLabel('Marcador actual')).toContainText('2');
-  await expect(page.getByLabel('Ledger y estado')).toContainText('goal');
-  await expect(page.getByLabel('Ledger y estado').getByText('02:00')).toBeVisible();
-});
+  await test.step('running time shows 02:00 with Corregir disabled until edited', async () => {
+    const time = page.locator('input#console-clock-time');
+    const correct = page.getByRole('button', { name: 'Corregir', exact: true });
+    await expect(time).toHaveValue('02:00');
+    await expect(correct).toBeDisabled();
+    await expect
+      .poll(async () =>
+        (await capturedRequests(page)).filter((request) => request.url.endsWith('/clock')),
+      )
+      .toEqual([]);
 
-test('branches a penalty into its descriptor-declared final outcome', async ({ page }) => {
-  await mockMatchConsole(page);
-  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
-  await seedLoginTransaction(page, target);
-  await page.goto(loginCallbackUrl());
-  await page.waitForURL(`**${target}`);
+    await time.fill('20:50');
+    await expect(correct).toBeEnabled();
+    await correct.click();
+    await expect
+      .poll(async () =>
+        (await capturedRequests(page))
+          .filter((request) => request.url.endsWith('/clock'))
+          .map((request) => request.body),
+      )
+      .toEqual([{ segmentId: 'segment-1', elapsedSeconds: 1250 }]);
+    await expect.soft(time).toHaveValue('20:50');
+    await expect.soft(correct).toBeDisabled();
+    await expect.soft(page.getByRole('button', { name: 'Pausar' })).toBeVisible();
+  });
 
-  await page.getByRole('button', { name: 'Penal', exact: true }).click();
-  await expect(page.getByLabel('Resultado del evento')).toBeVisible();
-  await page.getByRole('button', { name: 'Gol de penal' }).last().click();
-  await expect
-    .poll(() => capturedRequests(page))
-    .toContainEqual(
-      expect.objectContaining({
-        url: `${matchPath}/events`,
-        body: expect.objectContaining({ definitionCode: 'penalty-goal' }),
-      }),
-    );
-});
+  await test.step('records goal and updates scoreboard and ledger', async () => {
+    await expect(page.getByLabel('Marcador actual')).toContainText('1');
+    await page.getByRole('button', { name: 'Gol', exact: true }).click();
+    await expect.soft(page.getByLabel('Marcador actual')).toContainText('2');
+    await expect.soft(page.getByLabel('Ledger y estado')).toContainText('goal');
+    await expect.soft(page.getByLabel('Ledger y estado').getByText('02:00')).toBeVisible();
+  });
 
-test('records a foul, chooses a card outcome, and shows it in the ledger', async ({ page }) => {
-  await mockMatchConsole(page);
-  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
-  await seedLoginTransaction(page, target);
-  await page.goto(loginCallbackUrl());
-  await page.waitForURL(`**${target}`);
+  await test.step('branches penalty and foul into descriptor-declared outcomes', async () => {
+    await page.getByRole('button', { name: 'Penal', exact: true }).click();
+    await expect(page.getByLabel('Resultado del evento')).toBeVisible();
+    await page.getByRole('button', { name: 'Gol de penal' }).last().click();
+    await expect
+      .poll(() => capturedRequests(page))
+      .toContainEqual(
+        expect.objectContaining({
+          url: `${matchPath}/events`,
+          body: expect.objectContaining({ definitionCode: 'penalty-goal' }),
+        }),
+      );
 
-  await page.getByRole('button', { name: 'Falta', exact: true }).click();
-  await expect(page.getByLabel('Resultado del evento')).toBeVisible();
-  await page.getByRole('button', { name: 'Tarjeta amarilla' }).last().click();
+    await page.getByRole('button', { name: 'Falta', exact: true }).click();
+    await expect(page.getByLabel('Resultado del evento')).toBeVisible();
+    await page.getByRole('button', { name: 'Tarjeta amarilla' }).last().click();
+    await expect
+      .poll(() => capturedRequests(page))
+      .toContainEqual(
+        expect.objectContaining({
+          url: `${matchPath}/events`,
+          body: expect.objectContaining({ definitionCode: 'yellow-card' }),
+        }),
+      );
+    await expect.soft(page.getByLabel('Ledger y estado')).toContainText('yellow-card');
+  });
 
-  await expect
-    .poll(() => capturedRequests(page))
-    .toContainEqual(
-      expect.objectContaining({
-        url: `${matchPath}/events`,
-        body: expect.objectContaining({ definitionCode: 'yellow-card' }),
-      }),
-    );
-  // The chosen outcome is what lands in the timeline — the preliminary
-  // "foul" trigger is never itself submitted.
-  await expect(page.getByLabel('Ledger y estado')).toContainText('yellow-card');
-});
+  await test.step('adds extra time from Add segment', async () => {
+    await page.getByRole('combobox', { name: 'Segmento a agregar' }).selectOption('extra-time');
+    await page.getByRole('button', { name: 'Agregar segmento', exact: true }).click();
+    await expect
+      .poll(() => capturedRequests(page))
+      .toContainEqual(
+        expect.objectContaining({
+          url: `${matchPath}/segments`,
+          method: 'POST',
+          body: { type: 'extra-time' },
+        }),
+      );
+  });
 
-test('renders clock and declared timer resolution from refreshed authoritative state', async ({
-  page,
-}) => {
-  await mockMatchConsole(page);
-  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
-  await seedLoginTransaction(page, target);
-  await page.goto(loginCallbackUrl());
-  await page.waitForURL(`**${target}`);
-
-  await page.getByLabel('Tiempo (mm:ss)').fill('04:05');
-  await page.getByRole('button', { name: 'Corregir', exact: true }).click();
-  await expect(page.getByLabel('Reloj 04:05')).toBeVisible();
-  await page.getByRole('button', { name: 'Resolver' }).click();
-  await expect(page.getByText('Sin timers activos.')).toBeVisible();
-  await page.reload();
-  if (page.url().includes('/control/login')) {
-    await seedLoginTransaction(page, target);
-    await page.goto(loginCallbackUrl());
-    await page.waitForURL(`**${target}`);
-  }
-  await expect(page.getByLabel('Reloj 04:05')).toBeVisible();
+  await test.step('corrects clock to 04:05, resolves timer, and persists across reload', async () => {
+    await page.getByLabel('Tiempo (mm:ss)').fill('04:05');
+    await page.getByRole('button', { name: 'Corregir', exact: true }).click();
+    await expect(page.getByLabel('Reloj 04:05')).toBeVisible();
+    await page.getByRole('button', { name: 'Resolver' }).click();
+    await expect(page.getByText('Sin timers activos.')).toBeVisible();
+    await page.reload();
+    if (page.url().includes('/control/login')) {
+      await seedLoginTransaction(page, target);
+      await page.goto(loginCallbackUrl());
+      await page.waitForURL(`**${target}`);
+    }
+    await expect(page.getByLabel('Reloj 04:05')).toBeVisible();
+  });
 });
 
 test('guards duplicate finalization and retries a lost response with the same key', async ({
@@ -530,7 +593,9 @@ test('recovers the server projection after an optimistic event differs', async (
   await expect(page.getByLabel('Ledger y estado')).toContainText('goal');
 });
 
-test('does not expose finalization to a referee without its match capability', async ({ page }) => {
+test('without finalization or clock capability, disables finalize and clock commands', async ({
+  page,
+}) => {
   await mockMatchConsole(page, { capabilities: ['match.record-event'] });
   const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
   await seedLoginTransaction(page, target);
@@ -539,6 +604,10 @@ test('does not expose finalization to a referee without its match capability', a
 
   await expect(page.getByRole('button', { name: 'Finalizar partido' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Gol', exact: true })).toBeEnabled();
+  for (const name of ['Pausar', 'Terminar segmento']) {
+    await expect(page.getByRole('button', { name })).toBeDisabled();
+  }
+  await expect(page.getByRole('button', { name: 'Iniciar segmento' })).toHaveCount(0);
 });
 
 test('does not grant event recording from the roster-selection capability alone', async ({
@@ -554,51 +623,7 @@ test('does not grant event recording from the roster-selection capability alone'
   await expect(page.getByRole('button', { name: 'Finalizar partido' })).toBeDisabled();
 });
 
-test('carries no broadcast-stream telemetry panel', async ({ page }) => {
-  await mockMatchConsole(page);
-  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
-  await seedLoginTransaction(page, target);
-  await page.goto(loginCallbackUrl());
-  await page.waitForURL(`**${target}`);
-  await expect(page.getByRole('button', { name: 'Gol', exact: true })).toBeVisible();
-
-  for (const label of ['Señal operativa', 'Latencia', 'Packet loss', 'Espectadores', 'Uptime']) {
-    await expect(page.getByText(label, { exact: true })).toHaveCount(0);
-  }
-  await expect(page.getByText('Unavailable')).toHaveCount(0);
-});
-
-test('names both sides in the score header before any roster exists', async ({ page }) => {
-  // This projection carries no rosters at all — the entrants name themselves,
-  // so the header never falls back to an identifier while waiting for one.
-  await mockMatchConsole(page);
-  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
-  await seedLoginTransaction(page, target);
-  await page.goto(loginCallbackUrl());
-  await page.waitForURL(`**${target}`);
-
-  const scoreboard = page.getByLabel('Marcador actual');
-  await expect(scoreboard.getByText('Club Atlético Norte')).toBeVisible();
-  await expect(scoreboard.getByText('Deportivo Cuyo')).toBeVisible();
-  await expect(scoreboard).not.toContainText('entrant-a');
-  await expect(scoreboard).not.toContainText('entrant-b');
-});
-
-test('keeps connection and sync state visible in the console header', async ({ page }) => {
-  await mockMatchConsole(page);
-  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
-  await seedLoginTransaction(page, target);
-  await page.goto(loginCallbackUrl());
-  await page.waitForURL(`**${target}`);
-
-  const indicator = page.locator('.cl-connection-status');
-  await expect(indicator).toBeVisible();
-  await expect(indicator).toContainText('En línea');
-  await expect(indicator).toContainText('Última sincronización');
-  await expect(page.getByText('Sin acciones en cola')).toHaveCount(0);
-});
-
-test('starts a match, pauses its half, corrects the time, ends it and reopens it with a reason', async ({
+test('starts a scheduled match (explaining segment creation), pauses, corrects, ends and reopens with reason', async ({
   page,
 }) => {
   await mockMatchConsole(page, {
@@ -614,7 +639,8 @@ test('starts a match, pauses its half, corrects the time, ends it and reopens it
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await page.getByRole('button', { name: 'Iniciar partido' }).click();
+  await expect(page.getByText('Iniciar crea 2 segmentos de tipo Tiempo')).toBeVisible();
+  await page.getByRole('button', { name: 'Iniciar partido', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible();
 
   // A stopped half with time on it is paused, and offers Resume.
@@ -662,90 +688,6 @@ test('starts a match, pauses its half, corrects the time, ends it and reopens it
     ]);
 });
 
-test('shows the running time in the time field, and corrects only a value typed into it', async ({
-  page,
-}) => {
-  await mockMatchConsole(page);
-  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
-  await seedLoginTransaction(page, target);
-  await page.goto(loginCallbackUrl());
-  await page.waitForURL(`**${target}`);
-
-  // The running segment reads 02:00. Correct is unavailable until the operator types a time, and
-  // nothing reaches the server in the meantime.
-  const time = page.locator('input#console-clock-time');
-  const correct = page.getByRole('button', { name: 'Corregir', exact: true });
-  await expect(time).toHaveValue('02:00');
-  await expect(correct).toBeDisabled();
-  await expect
-    .poll(async () =>
-      (await capturedRequests(page)).filter((request) => request.url.endsWith('/clock')),
-    )
-    .toEqual([]);
-
-  await time.fill('20:50');
-  await expect(correct).toBeEnabled();
-  await correct.click();
-
-  await expect
-    .poll(async () =>
-      (await capturedRequests(page))
-        .filter((request) => request.url.endsWith('/clock'))
-        .map((request) => request.body),
-    )
-    .toEqual([{ segmentId: 'segment-1', elapsedSeconds: 1250 }]);
-  await expect(time).toHaveValue('20:50');
-  await expect(correct).toBeDisabled();
-  // The running half keeps running.
-  await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible();
-});
-
-test('a scheduled match with no segments says what Start creates, and sends Start', async ({
-  page,
-}) => {
-  await mockMatchConsole(page, {
-    withoutSegments: true,
-    status: 'scheduled',
-    segmentPlan: {
-      regulation: { type: 'half', typeLabel: 'Tiempo', count: 2, maximum: 2 },
-      addable: [{ type: 'half', typeLabel: 'Tiempo', withinPlan: true }],
-    },
-  });
-  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
-  await seedLoginTransaction(page, target);
-  await page.goto(loginCallbackUrl());
-  await page.waitForURL(`**${target}`);
-
-  await expect(page.getByText('Iniciar crea 2 segmentos de tipo Tiempo')).toBeVisible();
-  await page.getByRole('button', { name: 'Iniciar partido', exact: true }).click();
-  await expect
-    .poll(() => capturedRequests(page))
-    .toContainEqual(
-      expect.objectContaining({ url: `${matchPath}/commands/start`, method: 'POST' }),
-    );
-});
-
-test('an in-progress match adds extra time from Add segment', async ({ page }) => {
-  await mockMatchConsole(page);
-  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
-  await seedLoginTransaction(page, target);
-  await page.goto(loginCallbackUrl());
-  await page.waitForURL(`**${target}`);
-
-  await page.getByRole('combobox', { name: 'Segmento a agregar' }).selectOption('extra-time');
-  await page.getByRole('button', { name: 'Agregar segmento', exact: true }).click();
-
-  await expect
-    .poll(() => capturedRequests(page))
-    .toContainEqual(
-      expect.objectContaining({
-        url: `${matchPath}/segments`,
-        method: 'POST',
-        body: { type: 'extra-time' },
-      }),
-    );
-});
-
 test('an addition beyond the plan is labelled as outside it', async ({ page }) => {
   await mockMatchConsole(page, {
     segmentPlan: {
@@ -763,7 +705,7 @@ test('an addition beyond the plan is labelled as outside it', async ({ page }) =
   );
 });
 
-test('a match in progress with no segments offers Add segment beside Finalize', async ({
+test('in-progress match with no segments offers Add segment beside Finalize and explains omitted clock', async ({
   page,
 }) => {
   await mockMatchConsole(page, { withoutSegments: true });
@@ -772,59 +714,14 @@ test('a match in progress with no segments offers Add segment beside Finalize', 
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await expect(page.getByRole('button', { name: 'Agregar segmento', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Finalizar partido' })).toBeVisible();
-});
-
-test('a match with no segments offers no clock, and says why', async ({ page }) => {
-  await mockMatchConsole(page, { withoutSegments: true });
-  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
-  await seedLoginTransaction(page, target);
-  await page.goto(loginCallbackUrl());
-  await page.waitForURL(`**${target}`);
-
-  await expect(page.getByText('Este partido todavía no tiene segmentos.')).toBeVisible();
+  await expect
+    .soft(page.getByRole('button', { name: 'Agregar segmento', exact: true }))
+    .toBeVisible();
+  await expect.soft(page.getByRole('button', { name: 'Finalizar partido' })).toBeVisible();
+  await expect.soft(page.getByText('Este partido todavía no tiene segmentos.')).toBeVisible();
   for (const name of ['Iniciar partido', 'Iniciar segmento', 'Pausar', 'Reanudar', 'Corregir']) {
-    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+    await expect.soft(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
-  await expect(page.getByRole('button', { name: 'Finalizar partido' })).toBeVisible();
-});
-
-test('does not offer clock commands without the clock-control capability', async ({ page }) => {
-  await mockMatchConsole(page, { capabilities: ['match.record-event'] });
-  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
-  await seedLoginTransaction(page, target);
-  await page.goto(loginCallbackUrl());
-  await page.waitForURL(`**${target}`);
-
-  // The running segment offers Pause and End; without the capability they are disabled.
-  for (const name of ['Pausar', 'Terminar segmento']) {
-    await expect(page.getByRole('button', { name })).toBeDisabled();
-  }
-  await expect(page.getByRole('button', { name: 'Iniciar segmento' })).toHaveCount(0);
-});
-
-test('shows the running segment and one primary action while the match is in progress', async ({
-  page,
-}) => {
-  await mockMatchConsole(page);
-  const target = `/control/liga-mendocina/tournaments/apertura-2026/matches/${matchId}`;
-  await seedLoginTransaction(page, target);
-  await page.goto(loginCallbackUrl());
-  await page.waitForURL(`**${target}`);
-
-  // The segment select names the half in play, not an empty box.
-  await expect(page.locator('#console-segment')).toContainText('en juego');
-  await expect(page.getByRole('button', { name: 'Iniciar segmento' })).toHaveCount(0);
-
-  // One primary action for the state: the clock is running, so it is Pausar.
-  const primary = page.locator('main button.cl-btn--primary:visible');
-  await expect(primary).toHaveCount(1);
-  await expect(primary).toHaveText('Pausar');
-
-  // Nothing recorded yet: the ledger says so instead of drawing an empty bordered list.
-  await expect(page.getByText('No hay eventos para mostrar.')).toBeVisible();
-  await expect(page.locator('ol.cl-platform-update-list')).toHaveCount(0);
 });
 
 test('collapses the ledger to a peek strip that still shows what was just recorded', async ({

@@ -54,13 +54,14 @@ describe('TournamentSettingsPage', () => {
     }
   });
 
-  it('supports arrow and boundary key navigation between settings tabs', () => {
+  it('supports arrow and boundary key navigation and hides optional emblem controls when handlers are omitted', () => {
     render(
       withIntl(
         <TournamentSettingsTemplate
           organizationAlias="liga-mendocina"
           settings={{
             name: 'Copa Verano',
+            emblemObjectId: 'emblem-1',
             featured: false,
             includesMinors: false,
             showYouthProfiles: false,
@@ -69,6 +70,9 @@ describe('TournamentSettingsPage', () => {
         />,
       ),
     );
+
+    expect(screen.queryByLabelText('Upload emblem')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove emblem' })).toBeNull();
 
     const tabList = screen.getByRole('tablist');
     const [settingsTab, privacyTab] = screen.getAllByRole('tab');
@@ -92,7 +96,7 @@ describe('TournamentSettingsPage', () => {
     expect(settingsTab?.getAttribute('aria-selected')).toBe('true');
   });
 
-  it('loads and shows the current settings', async () => {
+  it('loads and shows current settings, folded full rules, and empty-ruleset fallback summary', async () => {
     render(
       withIntl(
         <TournamentSettingsPage
@@ -111,6 +115,10 @@ describe('TournamentSettingsPage', () => {
       nameInput.compareDocumentPosition(summaryHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Rules' })).toBeDefined();
+    const disclosure = screen.getByText('Full rules').closest('details');
+    expect(disclosure).not.toBeNull();
+    expect(disclosure?.hasAttribute('open')).toBe(false);
+    expect(screen.getByText('This discipline declares no configurable rules.')).toBeDefined();
   });
 
   it('saves privacy settings from their own tab without changing other settings', async () => {
@@ -853,27 +861,6 @@ describe('TournamentSettingsPage', () => {
     expect(await screen.findByText('non-error string upload')).toBeDefined();
   });
 
-  it('renders correctly without optional upload and delete emblem handlers', () => {
-    render(
-      withIntl(
-        <TournamentSettingsTemplate
-          organizationAlias="liga-mendocina"
-          settings={{
-            name: 'Copa Verano',
-            emblemObjectId: 'emblem-1',
-            featured: false,
-            includesMinors: false,
-            showYouthProfiles: false,
-          }}
-          tournamentAlias="apertura-2026"
-        />,
-      ),
-    );
-
-    expect(screen.queryByLabelText('Upload emblem')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Remove emblem' })).toBeNull();
-  });
-
   it('instantiates default client when client prop is omitted', () => {
     render(
       withIntl(
@@ -907,23 +894,6 @@ describe('TournamentSettingsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(updateTournamentSettings).toHaveBeenCalled());
-  });
-
-  it('keeps the full rules folded behind a disclosure so the form stays in view', async () => {
-    render(
-      withIntl(
-        <TournamentSettingsPage
-          client={stubClient()}
-          organizationAlias="liga-mendocina"
-          tournamentAlias="apertura-2026"
-        />,
-      ),
-    );
-
-    await screen.findByDisplayValue('Copa Verano');
-    const disclosure = screen.getByText('Full rules').closest('details');
-    expect(disclosure).not.toBeNull();
-    expect(disclosure?.hasAttribute('open')).toBe(false);
   });
 
   it('shows the unsaved-changes bar only while the form is dirty, naming each changed field', async () => {
@@ -1056,21 +1026,6 @@ describe('TournamentSettingsPage', () => {
     );
 
     expect(await screen.findByText('Points per win')).toBeDefined();
-  });
-
-  it('renders the summary from settings alone when the client offers no ruleset fetch', async () => {
-    render(
-      withIntl(
-        <TournamentSettingsPage
-          client={stubClient()}
-          organizationAlias="liga-mendocina"
-          tournamentAlias="apertura-2026"
-        />,
-      ),
-    );
-
-    expect(await screen.findByDisplayValue('Copa Verano')).toBeDefined();
-    expect(screen.getByText('This discipline declares no configurable rules.')).toBeDefined();
   });
 
   it('handles empty response from fresh settings after upload emblem', async () => {

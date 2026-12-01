@@ -12,59 +12,61 @@ const GUARD_PROVIDERS = [{ provide: APP_GUARD, useClass: OrganizationAccessGuard
  * `error-contract.test.ts` already covers.
  */
 describe('refusal audit recording (integration)', () => {
-  it('records an authorization refusal naming the actor and reason', async () => {
-    const { scratch, organizationId, request, app } = await buildTestApp(
+  let app: Awaited<ReturnType<typeof buildTestApp>>['app'];
+  let scratch: Awaited<ReturnType<typeof buildTestApp>>['scratch'];
+  let organizationId: string;
+  let request: Awaited<ReturnType<typeof buildTestApp>>['request'];
+
+  beforeAll(async () => {
+    ({ scratch, organizationId, request, app } = await buildTestApp(
       [ClubsController],
       GUARD_PROVIDERS,
-    );
-    try {
-      const response = await request({
-        method: 'POST',
-        url: `/api/organizations/liga-orbital/clubs`,
-        token: 'organizer-org1',
-        payload: { name: 'A New Club' },
-      });
-      expect(response.statusCode).toBe(403);
+    ));
+  });
 
-      const refusal = await scratch.db
-        .selectFrom('audit_log')
-        .selectAll()
-        .where('entity_type', '=', 'organization')
-        .where('entity_id', '=', organizationId)
-        .where('action', '=', 'authorization.refused')
-        .executeTakeFirst();
+  afterAll(async () => {
+    await app?.close();
+    await scratch?.drop();
+  });
 
-      expect(refusal).toBeDefined();
-      expect(refusal?.actor).toBe('user:organizer-1');
-      expect(refusal?.reason).toContain('installation principal');
-      expect(refusal?.resulting_state).toBeNull();
-    } finally {
-      await app.close();
-      await scratch.drop();
-    }
+  it('records an authorization refusal naming the actor and reason', async () => {
+    const response = await request({
+      method: 'POST',
+      url: `/api/organizations/liga-orbital/clubs`,
+      token: 'organizer-org1',
+      payload: { name: 'A New Club' },
+    });
+    expect(response.statusCode).toBe(403);
+
+    const refusal = await scratch.db
+      .selectFrom('audit_log')
+      .selectAll()
+      .where('entity_type', '=', 'organization')
+      .where('entity_id', '=', organizationId)
+      .where('action', '=', 'authorization.refused')
+      .executeTakeFirst();
+
+    expect(refusal).toBeDefined();
+    expect(refusal?.actor).toBe('user:organizer-1');
+    expect(refusal?.reason).toContain('installation principal');
+    expect(refusal?.resulting_state).toBeNull();
   });
 
   it('names the absence rather than an invented actor for an unauthenticated refusal', async () => {
-    const { scratch, request, app } = await buildTestApp([ClubsController], GUARD_PROVIDERS);
-    try {
-      const response = await request({
-        method: 'POST',
-        url: `/api/organizations/liga-orbital/clubs`,
-        payload: { name: 'A New Club' },
-      });
-      expect(response.statusCode).toBe(401);
+    const response = await request({
+      method: 'POST',
+      url: `/api/organizations/liga-orbital/clubs`,
+      payload: { name: 'A New Club' },
+    });
+    expect(response.statusCode).toBe(401);
 
-      const refusal = await scratch.db
-        .selectFrom('audit_log')
-        .selectAll()
-        .where('action', '=', 'authorization.refused')
-        .where('actor', '=', 'unauthenticated')
-        .executeTakeFirst();
+    const refusal = await scratch.db
+      .selectFrom('audit_log')
+      .selectAll()
+      .where('action', '=', 'authorization.refused')
+      .where('actor', '=', 'unauthenticated')
+      .executeTakeFirst();
 
-      expect(refusal).toBeDefined();
-    } finally {
-      await app.close();
-      await scratch.drop();
-    }
+    expect(refusal).toBeDefined();
   });
 });

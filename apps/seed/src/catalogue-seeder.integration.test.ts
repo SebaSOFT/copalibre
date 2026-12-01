@@ -23,14 +23,26 @@ describe('module catalogue seeding (integration)', () => {
   let catalogue: ModuleCatalogue;
   let storage: MemoryObjectStorage;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     scratch = await createMigratedDatabase('module-catalogue-seed');
     catalogue = await loadDefaultModuleCatalogue();
-    storage = new MemoryObjectStorage();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await scratch?.drop();
+  });
+
+  beforeEach(async () => {
+    storage = new MemoryObjectStorage();
+    await scratch.db.deleteFrom('tournament_rulesets').execute();
+    await scratch.db.deleteFrom('tournaments').execute();
+    await scratch.db.deleteFrom('organizations').execute();
+    await scratch.db.deleteFrom('module_assets').execute();
+    await scratch.db.deleteFrom('installed_modules').execute();
+    await scratch.db.deleteFrom('discipline_descriptors').execute();
+    await scratch.db.deleteFrom('tournament_profiles').execute();
+    await scratch.db.deleteFrom('audit_log').execute();
+    await scratch.db.deleteFrom('outbox_events').execute();
   });
 
   it('keeps catalogue tables empty when migrations run without the seed role', async () => {

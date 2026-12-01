@@ -350,7 +350,7 @@ describe('DashboardPage', () => {
     expect(screen.queryByText('apertura-2026')).toBeNull();
   });
 
-  it('shows an explicit empty state for an organization with no tournaments, not sample data', async () => {
+  it('shows an explicit empty state with actionable first-tournament CTA and no sample data', async () => {
     await act(async () => {
       render(
         <DashboardPage
@@ -363,6 +363,9 @@ describe('DashboardPage', () => {
     await waitFor(() => expect(screen.getByText(/no tiene torneos/)).toBeDefined());
     expect(screen.queryByText('Torneo Apertura 2026')).toBeNull();
     expect(screen.queryByText('Torneo Clausura 2026')).toBeNull();
+    const cta = screen.getByRole('link', { name: 'Creá tu primer torneo' });
+    expect(cta.getAttribute('href')).toBe('/control/liga-mendocina/tournaments/new');
+    expect(screen.queryByRole('link', { name: 'Crear torneo' })).toBeNull();
   });
 
   it('shows a retry state instead of claiming there are no tournaments when the read is unavailable', async () => {
@@ -379,22 +382,43 @@ describe('DashboardPage', () => {
     expect(screen.queryByText(/no tiene torneos/)).toBeNull();
   });
 
-  it.each([
-    // The provider wrapper supplies Spanish catalogue messages as in production.
-    ['published', 'Próximo'],
-    ['finished', 'Finalizado'],
-    ['archived', 'Finalizado'],
-  ] as const)('maps a %s tournament to %s', async (status, label) => {
+  it('maps published, finished, and archived tournaments to their lifecycle labels', async () => {
     await act(async () => {
       render(
         <DashboardPage
-          client={client({ listActiveTournaments: async () => [tournament({ status })] })}
+          client={client({
+            listActiveTournaments: async () => [
+              tournament({
+                tournamentId: 't-pub',
+                alias: 't-pub',
+                name: 'Publicado',
+                status: 'published',
+              }),
+              tournament({
+                tournamentId: 't-fin',
+                alias: 't-fin',
+                name: 'Finalizado',
+                status: 'finished',
+              }),
+              tournament({
+                tournamentId: 't-arc',
+                alias: 't-arc',
+                name: 'Archivado',
+                status: 'archived',
+              }),
+            ],
+          })}
           organizationAlias="liga-mendocina"
         />,
       );
     });
 
-    await waitFor(() => expect(screen.getByTestId('lifecycle').textContent).toBe(label));
+    await waitFor(() => expect(screen.getAllByTestId('lifecycle')).toHaveLength(3));
+    expect(screen.getAllByTestId('lifecycle').map((el) => el.textContent)).toEqual([
+      'Próximo',
+      'Finalizado',
+      'Finalizado',
+    ]);
   });
 
   it('keeps the skeleton and retry toast when the tournament read fails', async () => {
@@ -437,85 +461,7 @@ describe('DashboardPage', () => {
     });
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Roles' })).toBeNull());
   });
-  it('keeps the Roles navigation entry for admin', async () => {
-    const memberships = [
-      {
-        organizationId: 'org-1',
-        organizationAlias: 'liga-mendocina',
-        organizationName: 'Liga Mendocina',
-        timezone: 'America/Argentina/Buenos_Aires',
-        role: 'admin' as const,
-      },
-    ];
-    await act(async () => {
-      render(
-        <DashboardPage
-          client={client({ listMyOrganizations: async () => memberships })}
-          organizationAlias="liga-mendocina"
-        />,
-      );
-    });
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Roles' })).toBeDefined());
-  });
-  it('renders the "Create tournament" action with the wizard href in a populated dashboard', async () => {
-    await act(async () => {
-      render(
-        <DashboardPage
-          client={client({
-            listMyOrganizations: async () => [
-              {
-                organizationId: 'org-1',
-                organizationAlias: 'liga-mendocina',
-                organizationName: 'Liga Mendocina',
-                timezone: 'America/Argentina/Buenos_Aires',
-                role: 'admin' as const,
-              },
-            ],
-            listActiveTournaments: async () => [tournament()],
-          })}
-          organizationAlias="liga-mendocina"
-        />,
-      );
-    });
-
-    await waitFor(() => expect(screen.getByText('Torneo Apertura 2026')).toBeDefined());
-    const link = await screen.findByRole('link', { name: 'Crear torneo' });
-    expect(link.getAttribute('href')).toBe('/control/liga-mendocina/tournaments/new');
-  });
-
-  it('offers public overview and TV shortcuts on tournament cards', async () => {
-    await act(async () => {
-      render(
-        <DashboardPage
-          client={client({ listActiveTournaments: async () => [tournament()] })}
-          organizationAlias="liga-mendocina"
-        />,
-      );
-    });
-
-    const publicLink = await screen.findByRole('link', { name: /Público/ });
-    const tvLink = screen.getByRole('link', { name: 'Pantalla TV' });
-    expect(publicLink.getAttribute('href')).toBe('/liga-mendocina/tournaments/apertura-2026');
-    expect(tvLink.getAttribute('href')).toBe('/tv/liga-mendocina/tournaments/apertura-2026');
-  });
-
-  it('renders an actionable empty-state "Create tournament" CTA with the wizard href', async () => {
-    await act(async () => {
-      render(
-        <DashboardPage
-          client={client({ listActiveTournaments: async () => [] })}
-          organizationAlias="liga-mendocina"
-        />,
-      );
-    });
-
-    await waitFor(() => expect(screen.getByText(/no tiene torneos/)).toBeDefined());
-    const cta = screen.getByRole('link', { name: 'Creá tu primer torneo' });
-    expect(cta.getAttribute('href')).toBe('/control/liga-mendocina/tournaments/new');
-    expect(screen.queryByRole('link', { name: 'Crear torneo' })).toBeNull();
-  });
-
-  it('activating "Create tournament" navigates client-side via controlLinkClick, not a full page load', async () => {
+  it('keeps Roles navigation and Create tournament wizard action for admin, navigating client-side', async () => {
     window.history.pushState({}, '', '/control/liga-mendocina');
     await act(async () => {
       render(
@@ -538,9 +484,15 @@ describe('DashboardPage', () => {
     });
 
     await waitFor(() => expect(screen.getByText('Torneo Apertura 2026')).toBeDefined());
-    const link = await screen.findByRole('link', { name: 'Crear torneo' });
-    fireEvent.click(link, { button: 0 });
+    expect(screen.getByRole('link', { name: 'Roles' })).toBeDefined();
+    const publicLink = await screen.findByRole('link', { name: /Público/ });
+    const tvLink = screen.getByRole('link', { name: 'Pantalla TV' });
+    expect(publicLink.getAttribute('href')).toBe('/liga-mendocina/tournaments/apertura-2026');
+    expect(tvLink.getAttribute('href')).toBe('/tv/liga-mendocina/tournaments/apertura-2026');
 
+    const link = await screen.findByRole('link', { name: 'Crear torneo' });
+    expect(link.getAttribute('href')).toBe('/control/liga-mendocina/tournaments/new');
+    fireEvent.click(link, { button: 0 });
     expect(window.location.pathname).toBe('/control/liga-mendocina/tournaments/new');
   });
 
@@ -568,32 +520,6 @@ describe('DashboardPage', () => {
 
     await waitFor(() => expect(screen.getByText('Torneo Apertura 2026')).toBeDefined());
     expect(screen.queryByRole('link', { name: 'Crear torneo' })).toBeNull();
-  });
-
-  it('keeps the "Create tournament" action for a role holding org.create-tournaments', async () => {
-    const memberships = [
-      {
-        organizationId: 'org-1',
-        organizationAlias: 'liga-mendocina',
-        organizationName: 'Liga Mendocina',
-        timezone: 'America/Argentina/Buenos_Aires',
-        role: 'admin' as const,
-      },
-    ];
-    await act(async () => {
-      render(
-        <DashboardPage
-          client={client({
-            listMyOrganizations: async () => memberships,
-            listActiveTournaments: async () => [tournament()],
-          })}
-          organizationAlias="liga-mendocina"
-        />,
-      );
-    });
-
-    await waitFor(() => expect(screen.getByText('Torneo Apertura 2026')).toBeDefined());
-    expect(screen.getByRole('link', { name: 'Crear torneo' })).toBeDefined();
   });
 
   it('renders real audit events in the recent activity feed', async () => {
