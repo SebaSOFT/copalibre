@@ -31,6 +31,7 @@ import { columnHint } from '../../../../../../lib/column-hints.ts';
 import { buildOverview, displayName } from '../../../../../../lib/overview.ts';
 import type { MatchCardData } from '../../../../../../lib/matches-view.ts';
 import {
+  PublicApiUnavailableError,
   clubEmblemUrl,
   fetchLive,
   fetchMatchesView,
@@ -71,7 +72,8 @@ if (!isValidClubAlias(club)) {
 let overviewData: Awaited<ReturnType<typeof fetchOverview>>;
 try {
   overviewData = await fetchOverview(organization!, tournament!);
-} catch {
+} catch (error) {
+  if (error instanceof PublicApiUnavailableError) throw error;
   overviewData = undefined;
 }
 if (!overviewData) {

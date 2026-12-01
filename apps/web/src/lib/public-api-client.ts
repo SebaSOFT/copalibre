@@ -11,13 +11,11 @@ import type {
   PublicOrganizationTournamentListResponse,
   PublicOrganizationClubHistoryResponse,
   PublicTournamentWinnerZoneResponse,
-} from '@copalibre/api/src/dto/public-tournament.dto.js';
-import type { OrganizationResponse } from '@copalibre/api/src/dto/organization.dto.js';
-import type { TournamentCompletionResponse } from '@copalibre/contracts';
-import type {
+  OrganizationResponse,
+  TournamentCompletionResponse,
   TableLayoutListResponse,
   TableProjectionResponse,
-} from '@copalibre/api/src/dto/table-projections.dto.js';
+} from '@copalibre/contracts';
 import { humanizeFieldPath, resolveLabel, type SupportedLanguage } from '@copalibre/domain';
 import type { OverviewInput, MatchState } from './overview.js';
 import type { LiveDashboard } from './live-state.js';
@@ -45,26 +43,45 @@ export function getApiBaseUrl(): string {
   return `${process.env.COPALIBRE_API_INTERNAL_URL || 'http://127.0.0.1:3001'}${API_PATH_PREFIX}`;
 }
 
+export class PublicApiUnavailableError extends Error {
+  constructor(
+    readonly url: string,
+    readonly status?: number,
+    statusText?: string,
+    cause?: unknown,
+  ) {
+    super(
+      status !== undefined
+        ? `Public API unavailable (${status}${statusText ? ` ${statusText}` : ''}) for ${url}`
+        : `Public API unreachable for ${url}`,
+      cause !== undefined ? { cause } : undefined,
+    );
+    this.name = 'PublicApiUnavailableError';
+  }
+}
+
 /**
- * Helper to fetch a public API endpoint, returning undefined on 404
- * and throwing on any other non-2xx status.
+ * Helper to fetch a public API endpoint, returning undefined on 404,
+ * throwing PublicApiUnavailableError on connectivity or 5xx outages,
+ * and throwing Error on any other non-2xx status.
  */
 async function fetchOr404<T>(url: string): Promise<T | undefined> {
+  let response: Response;
   try {
-    const response = await fetch(url);
-    if (response.status === 404) {
-      return undefined;
-    }
-    if (!response.ok) {
-      throw new Error(`Failed to fetch ${url}: ${response.status} ${response.statusText}`);
-    }
-    return response.json() as Promise<T>;
+    response = await fetch(url);
   } catch (error) {
-    if (error instanceof TypeError || (error instanceof Error && error.name === 'FetchError')) {
-      return undefined;
-    }
-    throw error;
+    throw new PublicApiUnavailableError(url, undefined, undefined, error);
   }
+  if (response.status === 404) {
+    return undefined;
+  }
+  if (response.status >= 500) {
+    throw new PublicApiUnavailableError(url, response.status, response.statusText);
+  }
+  if (!response.ok) {
+    throw new Error(`Failed to fetch ${url}: ${response.status} ${response.statusText}`);
+  }
+  return response.json() as Promise<T>;
 }
 
 export async function fetchOrganizations(): Promise<readonly OrganizationResponse[] | undefined> {

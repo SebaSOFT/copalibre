@@ -6,6 +6,7 @@ import { TvMultiCourtGrid } from '../../../../components/tv/TvMultiCourtGrid.tsx
 import { tvStreamPath } from '@copalibre/routing';
 import { sampleDashboard } from '../../../../lib/live-sample.ts';
 import {
+  PublicApiUnavailableError,
   fetchLive,
   fetchOverview,
   fetchBracket,
@@ -44,7 +45,7 @@ import {
   fetchPublicTableLayouts,
   fetchPublicTableProjection,
 } from '../../../../lib/public-api-client.ts';
-import type { TableProjectionResponse } from '@copalibre/api/src/dto/table-projections.dto.js';
+import type { TableProjectionResponse } from '@copalibre/contracts';
 import { bracketZonesOf } from '../../../../lib/bracket.ts';
 import type { PublicSeriesState } from '../../../../lib/series.ts';
 import {
@@ -137,7 +138,10 @@ try {
   } else if (organizationAlias === 'liga-mendocina') {
     dashboard = sampleDashboard();
   }
-} catch {
+} catch (error) {
+  if (error instanceof PublicApiUnavailableError && organizationAlias !== 'liga-mendocina') {
+    throw error;
+  }
   dashboard = sampleDashboard();
 }
 

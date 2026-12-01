@@ -1,5 +1,6 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import {
+  PublicApiUnavailableError,
   fetchOverview,
   fetchCompletion,
   fetchLive,
@@ -1252,6 +1253,43 @@ describe('public-api-client', () => {
       expect(result.matches[0]?.awayEntrantId).toBe('e-away');
       expect(result.matches[1]).not.toHaveProperty('homeEntrantId');
       expect(result.matches[1]).not.toHaveProperty('awayEntrantId');
+    });
+  });
+
+  describe('outage handling', () => {
+    it('throws PublicApiUnavailableError on network error, 502, and 503 while returning undefined on 404', async () => {
+      (global.fetch as jest.MockedFunction<typeof fetch>).mockRejectedValueOnce(
+        new TypeError('fetch failed'),
+      );
+      await expect(fetchOverview('org1', 'tourney1')).rejects.toBeInstanceOf(
+        PublicApiUnavailableError,
+      );
+
+      (global.fetch as jest.MockedFunction<typeof fetch>).mockResolvedValueOnce({
+        ok: false,
+        status: 502,
+        statusText: 'Bad Gateway',
+      } as unknown as Response);
+      await expect(fetchOverview('org1', 'tourney1')).rejects.toMatchObject({
+        name: 'PublicApiUnavailableError',
+        status: 502,
+      });
+
+      (global.fetch as jest.MockedFunction<typeof fetch>).mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        statusText: 'Service Unavailable',
+      } as unknown as Response);
+      await expect(fetchOverview('org1', 'tourney1')).rejects.toMatchObject({
+        name: 'PublicApiUnavailableError',
+        status: 503,
+      });
+
+      (global.fetch as jest.MockedFunction<typeof fetch>).mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+      } as unknown as Response);
+      await expect(fetchOverview('org1', 'tourney1')).resolves.toBeUndefined();
     });
   });
 });

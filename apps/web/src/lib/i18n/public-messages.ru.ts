@@ -536,4 +536,8 @@ export const messages: Record<string, string> = {
   'publicWeb.matchesView.filterClub': 'Клуб',
   'publicWeb.matchesView.filterClubAll': 'Все клубы',
   'publicWeb.matchesView.filterClubApply': 'Применить',
+  'publicWeb.serviceUnavailable.pageTitle': 'Сервис временно недоступен — CopaLibre',
+  'publicWeb.serviceUnavailable.heading': 'Сервис временно недоступен',
+  'publicWeb.serviceUnavailable.body':
+    'Сервис турниров сейчас не отвечает. Обновите страницу через минуту.',
 };

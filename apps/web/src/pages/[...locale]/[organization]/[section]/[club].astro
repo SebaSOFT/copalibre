@@ -1,6 +1,6 @@
 ---
 import { isSupportedLanguage, resolveLabel, type SupportedLanguage } from '@copalibre/domain';
-import type { PublicOrganizationClubTournamentResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicOrganizationClubTournamentResponse } from '@copalibre/contracts';
 import PublicLayout from '../../../../layouts/PublicLayout.astro';
 import Container from '../../../../components/ui/atoms/layout/Container.astro';
 import Stack from '../../../../components/ui/atoms/layout/Stack.astro';
@@ -22,7 +22,11 @@ import {
   formatClubTournamentStatus,
   type ClubHonour,
 } from '../../../../lib/organization-club.ts';
-import { clubEmblemUrl, fetchOrganizationClub } from '../../../../lib/public-api-client.ts';
+import {
+  PublicApiUnavailableError,
+  clubEmblemUrl,
+  fetchOrganizationClub,
+} from '../../../../lib/public-api-client.ts';
 import { publicIntl } from '../../../../lib/i18n/public-intl.ts';
 import { messages } from '../../../../lib/i18n/public-messages.en.ts';
 import { getLocalizedNotFoundPath, resolvePathLocale } from '../../../../lib/locale.ts';
@@ -61,7 +65,8 @@ if (!organization || isReservedOrganizationAlias(organization) || !isValidClubAl
 let history: Awaited<ReturnType<typeof fetchOrganizationClub>>;
 try {
   history = await fetchOrganizationClub(organization, club);
-} catch {
+} catch (error) {
+  if (error instanceof PublicApiUnavailableError) throw error;
   history = undefined;
 }
 if (!history) {

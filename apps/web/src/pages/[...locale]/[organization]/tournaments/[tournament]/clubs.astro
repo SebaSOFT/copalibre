@@ -17,6 +17,7 @@ import { deriveClubStatus, groupClubIndexByBand } from '../../../../../lib/club-
 import { buildOverview, displayName } from '../../../../../lib/overview.ts';
 import type { MatchCardData } from '../../../../../lib/matches-view.ts';
 import {
+  PublicApiUnavailableError,
   clubEmblemUrl,
   fetchMatchesView,
   fetchOverview,
@@ -45,7 +46,8 @@ const localePrefix = locale ? `/${locale}` : '';
 let overviewData: Awaited<ReturnType<typeof fetchOverview>>;
 try {
   overviewData = await fetchOverview(organization!, tournament!);
-} catch {
+} catch (error) {
+  if (error instanceof PublicApiUnavailableError) throw error;
   overviewData = undefined;
 }
 if (!overviewData) {
