@@ -9,7 +9,9 @@ export {
   toEnvelope,
   sanitiseForPublic,
   isPublicEventType,
+  isControlEventType,
   PUBLIC_EVENT_FIELDS,
+  CONTROL_STREAM_EVENT_TYPES,
   type EventEnvelope,
   type OutboxLike,
 } from './envelope.js';

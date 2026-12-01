@@ -2062,6 +2062,7 @@ __metadata:
     "@copalibre/auth": "workspace:^"
     "@copalibre/persistence": "workspace:^"
     "@copalibre/realtime": "workspace:^"
+    "@fastify/helmet": "npm:^13.2.0"
     "@nestjs/common": "npm:^12.6.3"
     "@nestjs/core": "npm:^12.6.3"
     "@nestjs/platform-fastify": "npm:^12.6.3"

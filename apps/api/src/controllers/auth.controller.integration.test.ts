@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { vi } from 'vitest';
 import { Module, type INestApplication } from '@nestjs/common';
 import { ApiExceptionFilter } from '../http/error-contract.js';
@@ -10,6 +11,8 @@ import { Test } from '@nestjs/testing';
 import * as argon2 from 'argon2';
 import {
   AuthVerificationTokenRepository,
+  OrganizationAccessRepository,
+  OrganizationRepository,
   PersonalAccessTokenRepository,
   withTransaction,
   newId,
@@ -279,7 +282,7 @@ describe('Auth Controllers', () => {
       expect(response.statusCode).toBe(200);
     });
 
-    it('POST /auth/forgot-password enqueues a password-reset-requested outbox event carrying the reset token', async () => {
+    it('POST /auth/forgot-password enqueues a password-reset-requested outbox event with a dispatchId and no raw token', async () => {
       const response = await request({
         method: 'POST',
         url: '/api/auth/forgot-password',
@@ -296,13 +299,26 @@ describe('Auth Controllers', () => {
 
       expect(events.length).toBeGreaterThan(0);
       const payload = events[0]?.payload as {
+        verificationId?: string;
         recipientEmail?: string;
+        dispatchId?: string;
         token?: string;
         expiresAt?: string;
       };
       expect(payload.recipientEmail).toBe(email);
-      expect(typeof payload.token).toBe('string');
+      expect(payload.token).toBeUndefined();
+      expect(typeof payload.verificationId).toBe('string');
+      expect(typeof payload.dispatchId).toBe('string');
       expect(typeof payload.expiresAt).toBe('string');
+
+      const secret = await (scratch.db as Kysely<Database>)
+        .selectFrom('email_dispatch_secrets')
+        .select(['kind', 'secret_token', 'consumed_at'])
+        .where('dispatch_id', '=', payload.dispatchId as string)
+        .executeTakeFirstOrThrow();
+      expect(secret.kind).toBe('password-reset');
+      expect(secret.secret_token.length).toBeGreaterThan(10);
+      expect(secret.consumed_at).toBeNull();
     });
 
     it('POST /auth/forgot-password for an unknown email enqueues nothing, to avoid enumeration', async () => {
@@ -996,6 +1012,102 @@ describe('Auth Controllers', () => {
       const body = JSON.parse(response.payload);
       expect(body.errorCode).toBe('bad-request');
       expect(body.message).toContain('property injectedScope should not exist');
+    });
+
+    it('POST /auth/accept-invitation refuses silent password overwrite for an existing principal and accepts verified existing credentials', async () => {
+      const db = scratch.db as Kysely<Database>;
+      const inviteEmail = `existing-invite-${newId()}@example.com`;
+      const originalPassword = 'original-secret-password';
+      const originalHash = await argon2.hash(originalPassword);
+      const existingPrincipalId = newId();
+
+      const org = await withTransaction(db, async (uow) => {
+        await uow.tx
+          .insertInto('identity_principals')
+          .values({
+            principal_id: existingPrincipalId,
+            oidc_subject_id: existingPrincipalId,
+            email: inviteEmail,
+            password_hash: originalHash,
+            name: 'Existing User',
+            created_at: new Date(),
+            updated_at: new Date(),
+          })
+          .execute();
+        return new OrganizationRepository(db).create(uow, {
+          alias: `invite-org-${newId().slice(0, 8)}`,
+          name: 'Invite Org',
+          actor: 'user:test',
+          authorizationContext: 'scope:test',
+        });
+      });
+
+      const rawToken = `invite-tok-${newId()}`;
+      const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+      const invitation = await withTransaction(db, (uow) =>
+        new OrganizationAccessRepository(db).createInvitation(uow, {
+          organizationId: org.organizationId,
+          recipientEmail: inviteEmail,
+          role: 'admin',
+          status: 'active',
+          token: rawToken,
+          tokenHash,
+          expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+          actor: 'user:test',
+          authorizationContext: 'scope:test',
+        }),
+      );
+
+      // Outbox event must not contain the plaintext token
+      const inviteEvent = await db
+        .selectFrom('outbox_events')
+        .select('payload')
+        .where('entity_id', '=', invitation.invitationId)
+        .where('event_type', '=', 'organization.invite.requested')
+        .executeTakeFirstOrThrow();
+      expect((inviteEvent.payload as Record<string, unknown>).token).toBeUndefined();
+      expect(typeof (inviteEvent.payload as Record<string, unknown>).dispatchId).toBe('string');
+
+      // Attempting to accept with a different password returns 409 and leaves password_hash intact
+      const hijack = await (app as NestFastifyApplication).inject({
+        method: 'POST',
+        url: '/api/auth/accept-invitation',
+        headers: { 'x-forwarded-for': '10.9.0.91' },
+        payload: {
+          token: rawToken,
+          password: 'attacker-replacement-password',
+        },
+      });
+      expect(hijack.statusCode).toBe(409);
+      expect(JSON.parse(hijack.payload).errorCode).toBe(
+        'invitation-existing-account-signin-required',
+      );
+
+      const afterAttempt = await db
+        .selectFrom('identity_principals')
+        .select('password_hash')
+        .where('principal_id', '=', existingPrincipalId)
+        .executeTakeFirstOrThrow();
+      expect(afterAttempt.password_hash).toBe(originalHash);
+
+      // Accepting with the existing password succeeds without changing password_hash
+      const accepted = await (app as NestFastifyApplication).inject({
+        method: 'POST',
+        url: '/api/auth/accept-invitation',
+        headers: { 'x-forwarded-for': '10.9.0.92' },
+        payload: {
+          token: rawToken,
+          password: originalPassword,
+        },
+      });
+      expect(accepted.statusCode).toBe(200);
+
+      const afterAccept = await db
+        .selectFrom('identity_principals')
+        .select('password_hash')
+        .where('principal_id', '=', existingPrincipalId)
+        .executeTakeFirstOrThrow();
+      expect(afterAccept.password_hash).toBe(originalHash);
     });
   });
 });

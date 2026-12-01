@@ -23,10 +23,24 @@ export interface InvitationPayload {
   readonly expiresAt: string;
 }
 
+export interface InvitationOutboxPayload {
+  readonly invitationId: string;
+  readonly recipientEmail: string;
+  readonly dispatchId: string;
+  readonly expiresAt: string;
+}
+
 export interface PasswordResetPayload {
   readonly verificationId: string;
   readonly recipientEmail: string;
   readonly token: string;
+  readonly expiresAt: string;
+}
+
+export interface PasswordResetOutboxPayload {
+  readonly verificationId: string;
+  readonly recipientEmail: string;
+  readonly dispatchId: string;
   readonly expiresAt: string;
 }
 

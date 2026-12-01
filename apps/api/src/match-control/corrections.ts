@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '../http/error-contract.js';
+import { BadRequestException } from '../http/error-contract.js';
 import { planCorrection } from '@copalibre/domain';
 import {
   AuditReader,
@@ -26,8 +26,7 @@ import {
   matchSideChanges,
 } from '../after-outcome-change.js';
 import { staleConfirmationsAfter } from '../controllers/qualification.js';
-import { anullSurplusOf, resolveTournament } from './context.js';
-import { stageOf } from './console-projection.js';
+import { anullSurplusOf, resolveMatchInTournament, resolveTournament } from './context.js';
 
 export async function handlePreviewCorrection(
   db: Kysely<Database>,
@@ -37,7 +36,7 @@ export async function handlePreviewCorrection(
   body: CorrectionRequestDto,
   request: RequestWithSubject,
 ): Promise<CorrectionPreviewResponse> {
-  const { plan, propagation } = await planCorrectionFor(
+  const { plan, propagation, tournament, stageId } = await planCorrectionFor(
     db,
     organizationAlias,
     tournamentAlias,
@@ -46,10 +45,9 @@ export async function handlePreviewCorrection(
     request,
   );
   const series = await seriesOutlookFor(db, organizationAlias, tournamentAlias, matchId, body);
-  const tournament = await resolveTournament(db, organizationAlias, tournamentAlias);
   const staleQualifications = await staleConfirmationsAfter(db, tournament, {
     matchId,
-    stageId: await stageOf(db, matchId),
+    stageId,
     replacement: plan.replacement,
   });
 
@@ -86,10 +84,9 @@ export async function seriesOutlookFor(
 ): Promise<SeriesCorrectionOutlook | undefined> {
   const tournament = await resolveTournament(db, organizationAlias, tournamentAlias);
   const competition = new CompetitionRepository(db);
-  const match = await competition.findMatch(matchId);
-  if (!match) return undefined;
-
-  const stageId = await stageOf(db, matchId);
+  const found = await competition.findMatchInTournament(tournament.tournamentId, matchId);
+  if (!found) return undefined;
+  const { match, stageId } = found;
   const declaration = await readStageSeries(db, {
     tournamentId: tournament.tournamentId,
     stageId,
@@ -133,7 +130,7 @@ export async function handleCorrect(
   body: CorrectionRequestDto,
   request: RequestWithSubject,
 ): Promise<CorrectionPreviewResponse> {
-  const { plan, organizationId, tournamentId, granted } = await planCorrectionFor(
+  const { plan, organizationId, tournamentId, granted, match, stageId } = await planCorrectionFor(
     db,
     organizationAlias,
     tournamentAlias,
@@ -146,9 +143,6 @@ export async function handleCorrect(
   // same outlook the preview showed, so what the operator agreed to is what gets applied.
   const series = await seriesOutlookFor(db, organizationAlias, tournamentAlias, matchId, body);
   const competition = new CompetitionRepository(db);
-  const match = await competition.findMatch(matchId);
-
-  const stageId = await stageOf(db, matchId);
   const audit = {
     organizationId,
     actor: request.subject?.subjectId ?? 'unknown',
@@ -232,6 +226,7 @@ export async function handleHistory(
       ownerTournamentId: tournament.tournamentId,
     },
   });
+  await resolveMatchInTournament(db, tournament.tournamentId, matchId);
   const entries = await new AuditReader(db).historyFor('match', matchId);
 
   return {
@@ -257,13 +252,7 @@ export async function planCorrectionFor(
 ) {
   const tournament = await resolveTournament(db, organizationAlias, tournamentAlias);
   const competition = new CompetitionRepository(db);
-  const match = await competition.findMatch(matchId);
-  if (!match)
-    throw new NotFoundException(`No match "${matchId}"`, {
-      errorCode: 'match-control-not-found',
-    });
-
-  const stageId = await stageOf(db, matchId);
+  const { match, stageId } = await resolveMatchInTournament(db, tournament.tournamentId, matchId);
   const granted = enforceMatchCommand({
     plane: 'admin-control',
     subject: request.subject,
@@ -330,6 +319,9 @@ export async function planCorrectionFor(
   const plan = { ...planned.value, ...(blockedPropagation ? { blockedPropagation } : {}) };
   return {
     plan,
+    match,
+    stageId,
+    tournament,
     organizationId: tournament.organizationId,
     tournamentId: tournament.tournamentId,
     granted,

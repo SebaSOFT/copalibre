@@ -5,6 +5,7 @@ import type { Kysely } from 'kysely';
 import { DATABASE } from './database.token.js';
 import { EventsController, LongPollController } from './events.controller.js';
 import { HealthController } from './health.controller.js';
+import { ConnectionLimiter } from './stream/connection-limits.js';
 import { DisplayTokenAuthGuard } from './stream/display-token-auth.guard.js';
 import { StreamAuthGuard } from './stream/stream-auth.guard.js';
 import { RealtimeTelemetry } from './stream/realtime-telemetry.js';
@@ -23,6 +24,10 @@ const providers: Provider[] = [
   {
     provide: TokenVerifier,
     useFactory: (): TokenVerifier => new TokenVerifier(authConfigFromEnv()),
+  },
+  {
+    provide: ConnectionLimiter,
+    useFactory: (): ConnectionLimiter => new ConnectionLimiter(),
   },
   StreamAuthGuard,
   DisplayTokenAuthGuard,

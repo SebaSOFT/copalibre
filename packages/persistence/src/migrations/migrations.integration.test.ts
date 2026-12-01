@@ -290,6 +290,15 @@ describe('migrations (integration)', () => {
       );
     }
 
+    expect(afterUp).toContain('email_dispatch_secrets');
+
+    const emailDispatchSecretsDown = await migrateDownOneStep(scratch.db);
+    expect(emailDispatchSecretsDown.error).toBeUndefined();
+    await expect(readAppliedSchemaVersion(scratch.db)).resolves.toBe('0049-match-stream-url');
+    expect((await scratch.db.introspection.getTables()).map((t) => t.name)).not.toContain(
+      'email_dispatch_secrets',
+    );
+
     const matchStreamUrlDown = await migrateDownOneStep(scratch.db);
     expect(matchStreamUrlDown.error).toBeUndefined();
     await expect(readAppliedSchemaVersion(scratch.db)).resolves.toBe('0048-required-club-alias');

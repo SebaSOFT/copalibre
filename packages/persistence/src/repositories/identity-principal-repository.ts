@@ -7,6 +7,7 @@ import type { Kysely } from 'kysely';
 import { InvariantViolationError, NotFoundError } from '../errors.js';
 import { newId } from '../ids.js';
 import { toIdentityPrincipal } from '../mapping.js';
+import { lockRowsForMutation } from '../row-lock.js';
 import type { Database } from '../schema.js';
 import type { UnitOfWork } from '../transaction.js';
 import { SYSTEM_ORGANIZATION } from '../relay/scheduled-jobs.js';
@@ -24,12 +25,14 @@ interface OidcIdentity {
 export class IdentityPrincipalRepository {
   constructor(private readonly db: Kysely<Database>) {}
 
-  async findByEmail(email: string): Promise<IdentityPrincipal | undefined> {
-    const row = await this.db
+  async findByEmail(email: string, uow?: UnitOfWork): Promise<IdentityPrincipal | undefined> {
+    const query = (uow?.tx ?? this.db)
       .selectFrom('identity_principals')
       .selectAll()
-      .where('email', '=', normaliseEmail(email))
-      .executeTakeFirst();
+      .where('email', '=', normaliseEmail(email));
+    const row = uow
+      ? await lockRowsForMutation(this.db, query).executeTakeFirst()
+      : await query.executeTakeFirst();
     return row ? toIdentityPrincipal(row) : undefined;
   }
 

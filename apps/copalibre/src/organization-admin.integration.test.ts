@@ -71,7 +71,14 @@ describe('organization add-admin', () => {
       actor: 'operator:cli',
       authorization_context: 'direct-database',
     });
-    expect(inviteEvent.payload.token).toBe(token);
+    expect(inviteEvent.payload.token).toBeUndefined();
+    expect(typeof inviteEvent.payload.dispatchId).toBe('string');
+    const secretRow = await scratch.db
+      .selectFrom('email_dispatch_secrets')
+      .select(['kind', 'secret_token'])
+      .where('dispatch_id', '=', inviteEvent.payload.dispatchId as string)
+      .executeTakeFirstOrThrow();
+    expect(secretRow).toEqual({ kind: 'invitation', secret_token: token });
     expect(principals).toEqual([]);
     expect(JSON.stringify(audit.resulting_state)).not.toContain('password');
   });

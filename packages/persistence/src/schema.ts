@@ -1023,4 +1023,12 @@ export interface Database {
   installed_modules: InstalledModulesTable;
   module_assets: ModuleAssetsTable;
   object_metadata: ObjectMetadataTable;
+  email_dispatch_secrets: {
+    dispatch_id: string;
+    kind: string;
+    secret_token: string;
+    expires_at: Timestamp;
+    consumed_at: Timestamp | null;
+    created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  };
 }

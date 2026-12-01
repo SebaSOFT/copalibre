@@ -69,6 +69,7 @@ export class EventStreamReader {
         .selectFrom('outbox_events')
         .select(['event_id', 'created_at'])
         .where('event_id', '=', query.afterEventId)
+        .where('organization_id', '=', query.organizationId)
         .executeTakeFirst();
 
       if (!cursor) {
@@ -116,7 +117,9 @@ export class EventStreamReader {
       // ordering uses so a tie on `created_at` cannot resend an event.
       statement = statement.where(
         sql<boolean>`(created_at, event_id) > (
-          select created_at, event_id from outbox_events where event_id = ${query.afterEventId}
+          select created_at, event_id from outbox_events
+          where event_id = ${query.afterEventId}
+            and organization_id = ${query.organizationId}
         )`,
       );
     }

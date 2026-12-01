@@ -9895,6 +9895,14 @@
         "operationId": "ClubMediaController_serveEmblem",
         "parameters": [
           {
+            "name": "organizationAlias",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "clubId",
             "required": true,
             "in": "path",

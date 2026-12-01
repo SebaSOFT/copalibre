@@ -26,7 +26,6 @@ import {
   CompetitionRepository,
   DeclaredEffectRepository,
   InvariantViolationError,
-  MatchAssignmentRepository,
   ProjectionStore,
   OrganizationRepository,
   StatisticRepository,
@@ -40,19 +39,18 @@ import { foldLiveEvent, resolveMatchFold } from '@copalibre/statistics-refold';
 import { type Kysely } from 'kysely';
 import { type RequestWithSubject } from '../auth/request-context.js';
 import { RecordEventRequest, RecordedEventResponse } from '../dto/match-control.dto.js';
-import { enforceMatchCommand } from '../policy/resource-policy.js';
 import { refuseIfAnulledBySeries } from '../controllers/stage-series.js';
 import { elapsedSecondsOf } from '../controllers/segment-clock.js';
 import { assertSidesDecided } from '../assert-sides-decided.js';
 import {
-  resolveTournament,
+  authorizeMatchInTournament,
   descriptorFor,
   eligibleStaffIdsFor,
   withIdempotency,
+  type AuthorizedMatchCommand,
   type IdempotencyClaim,
   rosterRoleSnapshotPayload,
 } from './context.js';
-import { stageOf } from './console-projection.js';
 
 export async function handleRecordEvent(
   db: Kysely<Database>,
@@ -66,13 +64,21 @@ export async function handleRecordEvent(
   // The recorded event exists only inside the command's transaction, which also stores it on
   // the key. A record-event key is therefore never pending, and `respond` only returns it.
   let recorded: RecordedEventResponse | undefined;
-  return withIdempotency<RecordedEventResponse>(
+  return withIdempotency<RecordedEventResponse, AuthorizedMatchCommand>(
     db,
     idempotencyKey,
     matchId,
     'record-event',
     body,
-    async (claim) => {
+    () =>
+      authorizeMatchInTournament(db, {
+        organizationAlias,
+        tournamentAlias,
+        matchId,
+        request,
+        capability: 'match.record-event',
+      }),
+    async (claim, auth) => {
       recorded = await recordEventOnce(
         db,
         organizationAlias,
@@ -81,6 +87,7 @@ export async function handleRecordEvent(
         body,
         request,
         claim,
+        auth,
       );
     },
     () => {
@@ -98,14 +105,10 @@ export async function recordEventOnce(
   body: RecordEventRequest,
   request: RequestWithSubject,
   claim: IdempotencyClaim,
+  auth: AuthorizedMatchCommand,
 ): Promise<RecordedEventResponse> {
-  const tournament = await resolveTournament(db, organizationAlias, tournamentAlias);
+  const { tournament, match, stageId, granted } = auth;
   const competition = new CompetitionRepository(db);
-  const match = await competition.findMatch(matchId);
-  if (!match)
-    throw new NotFoundException(`No match "${matchId}"`, {
-      errorCode: 'match-control-not-found',
-    });
 
   // Before the generic status guard, so an operator whose match a series anulled during an
   // outage is told which series settled it rather than only that the match is not-required.
@@ -113,7 +116,7 @@ export async function recordEventOnce(
     await refuseIfAnulledBySeries(db, {
       match,
       tournamentId: tournament.tournamentId,
-      stageId: await stageOf(db, matchId),
+      stageId,
     });
   }
   if (match.status !== 'in-progress') {
@@ -129,23 +132,6 @@ export async function recordEventOnce(
       );
     }
   }
-  const stageId = await stageOf(db, matchId);
-  const granted = enforceMatchCommand({
-    plane: 'admin-control',
-    subject: request.subject,
-    resource: {
-      organizationId: tournament.organizationId,
-      ownerTournamentId: tournament.tournamentId,
-    },
-    assignments: await new MatchAssignmentRepository(db).forSubject({
-      organizationId: tournament.organizationId,
-      subjectId: request.subject?.subjectId ?? '',
-      matchId,
-      stageId,
-    }),
-    capability: 'match.record-event',
-    match: { organizationId: tournament.organizationId, matchId, stageId },
-  });
 
   await withTransaction(db, (uow) => assertSidesDecided(db, uow, matchId));
   if (match.status !== 'in-progress') {

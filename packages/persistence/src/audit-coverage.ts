@@ -92,6 +92,8 @@ export const AUDIT_COVERAGE_EXCEPTIONS: Readonly<Record<string, string>> = Objec
     'ephemeral verification-token bookkeeping; the account change it authorizes is audited where it is applied (identity.password-reset)',
   'auth-verification-token-repository.ts:revokeSessionRefreshTokens':
     'a consequence of a password reset, written in the same transaction that records identity.password-reset',
+  'email-dispatch-secret-repository.ts:store':
+    'ephemeral email-delivery secret bookkeeping; the invitation or password-reset event that dispatches it records its own audit entry',
   'identity-principal-repository.ts:findOrCreateByEmail':
     'a principal auto-provisioned as a step of linkParticipant, which already records participant.identity-linked for the operator action that caused it',
   'competition-record-repository.ts:materialiseStandings':

@@ -8,6 +8,7 @@ import {
   encodeEvent,
   encodeHeartbeat,
   encodeReplayExpired,
+  isControlEventType,
   sanitiseForPublic,
   toEnvelope,
   type EventEnvelope,
@@ -77,7 +78,12 @@ export class SubscriptionService {
     const events: EventEnvelope[] = [];
     for (const record of resolution.events) {
       const envelope = toEnvelope(record);
-      const visible = query.visibility === 'public' ? sanitiseForPublic(envelope) : envelope;
+      const visible =
+        query.visibility === 'public'
+          ? sanitiseForPublic(envelope)
+          : isControlEventType(envelope.eventType)
+            ? envelope
+            : undefined;
       if (visible) events.push(visible);
     }
 

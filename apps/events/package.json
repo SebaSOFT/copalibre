@@ -15,6 +15,7 @@
     "@copalibre/auth": "workspace:^",
     "@copalibre/persistence": "workspace:^",
     "@copalibre/realtime": "workspace:^",
+    "@fastify/helmet": "^13.2.0",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-fastify": "^12.6.3",

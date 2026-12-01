@@ -3,7 +3,6 @@ import { type MatchRosterMember } from '@copalibre/domain';
 import {
   CompetitionRepository,
   EnrollmentRepository,
-  MatchAssignmentRepository,
   PersonRepository,
   ProjectionStore,
   withTransaction,
@@ -17,16 +16,19 @@ import {
   RosterCandidateResponse,
   SetMatchRosterRequest,
 } from '../dto/match-control.dto.js';
-import { enforceMatchCommand, enforcePolicy } from '../policy/resource-policy.js';
+import { enforcePolicy } from '../policy/resource-policy.js';
 import { refuseIfAnulledBySeries } from '../controllers/stage-series.js';
 import {
+  authorizeMatchInTournament,
+  resolveMatchInTournament,
   resolveTournament,
   identityByEntrant,
   buildRosterResponses,
   withIdempotency,
+  type AuthorizedMatchCommand,
   type IdempotencyClaim,
 } from './context.js';
-import { consoleProjection, stageOf } from './console-projection.js';
+import { consoleProjection } from './console-projection.js';
 
 export async function handleRosters(
   db: Kysely<Database>,
@@ -44,6 +46,7 @@ export async function handleRosters(
       ownerTournamentId: tournament.tournamentId,
     },
   });
+  await resolveMatchInTournament(db, tournament.tournamentId, matchId);
   const competition = new CompetitionRepository(db);
   const [rosters, events] = await Promise.all([
     db
@@ -77,6 +80,7 @@ export async function handleRosterCandidates(
       ownerTournamentId: tournament.tournamentId,
     },
   });
+  await resolveMatchInTournament(db, tournament.tournamentId, matchId);
   const entrant = await resolveRosterEntrant(db, matchId, entrantId);
   const eligiblePersonIds = await eligiblePersonIdsFor(db, entrant);
   const persons = await new PersonRepository(db).findPersons([...eligiblePersonIds]);
@@ -105,17 +109,15 @@ export async function handleSetRoster(
     matchId,
     'roster-select',
     { entrantId, body },
-    (claim) =>
-      setRosterOnce(
-        db,
+    () =>
+      authorizeMatchInTournament(db, {
         organizationAlias,
         tournamentAlias,
         matchId,
-        entrantId,
-        body,
         request,
-        claim,
-      ),
+        capability: 'match.select-roster',
+      }),
+    (claim, auth) => setRosterOnce(db, matchId, entrantId, body, request, claim, auth),
     () =>
       consoleProjection(
         db,
@@ -131,21 +133,15 @@ export async function handleSetRoster(
 
 export async function setRosterOnce(
   db: Kysely<Database>,
-  organizationAlias: string,
-  tournamentAlias: string,
   matchId: string,
   entrantId: string,
   body: SetMatchRosterRequest,
   request: RequestWithSubject,
   claim: IdempotencyClaim,
+  auth: AuthorizedMatchCommand,
 ): Promise<void> {
-  const tournament = await resolveTournament(db, organizationAlias, tournamentAlias);
+  const { tournament, match, stageId, granted } = auth;
   const competition = new CompetitionRepository(db);
-  const match = await competition.findMatch(matchId);
-  if (!match)
-    throw new NotFoundException(`No match "${matchId}"`, {
-      errorCode: 'match-control-not-found',
-    });
 
   // Before the generic status guard, so an operator whose match a series anulled during an
   // outage is told which series settled it rather than only that the match is not-required.
@@ -153,7 +149,7 @@ export async function setRosterOnce(
     await refuseIfAnulledBySeries(db, {
       match,
       tournamentId: tournament.tournamentId,
-      stageId: await stageOf(db, matchId),
+      stageId,
     });
   }
   // Mirrors `recordEvent`'s own status guard: a queued roster
@@ -165,24 +161,6 @@ export async function setRosterOnce(
       { errorCode: 'match-control-bad-request' },
     );
   }
-
-  const stageId = await stageOf(db, matchId);
-  const granted = enforceMatchCommand({
-    plane: 'admin-control',
-    subject: request.subject,
-    resource: {
-      organizationId: tournament.organizationId,
-      ownerTournamentId: tournament.tournamentId,
-    },
-    assignments: await new MatchAssignmentRepository(db).forSubject({
-      organizationId: tournament.organizationId,
-      subjectId: request.subject?.subjectId ?? '',
-      matchId,
-      stageId,
-    }),
-    capability: 'match.select-roster',
-    match: { organizationId: tournament.organizationId, matchId, stageId },
-  });
 
   const entrant = await resolveRosterEntrant(db, matchId, entrantId);
   const eligiblePersonIds = await eligiblePersonIdsFor(db, entrant);

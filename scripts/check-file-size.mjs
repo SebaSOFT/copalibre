@@ -43,8 +43,9 @@ export const KNOWN_OVERSIZED_FILES = new Map([
   [
     'packages/persistence/src/schema.ts',
     {
-      ceiling: 1026,
-      reason: 'The single Kysely `Database` map; every table shape in one place is its purpose',
+      ceiling: 1034,
+      reason:
+        'The single Kysely `Database` map; every table shape in one place is its purpose, including email dispatch secrets',
     },
   ],
   [
@@ -84,13 +85,6 @@ export const KNOWN_OVERSIZED_FILES = new Map([
     { ceiling: 941, reason: 'One editor; split candidate: row editor' },
   ],
   ['apps/api/src/dto/match-control.dto.ts', { ceiling: 881, reason: 'DTOs of one controller' }],
-  [
-    'apps/api/src/controllers/identity-media.controller.ts',
-    {
-      ceiling: 871,
-      reason: "One resource's routes; split candidate: upload handling",
-    },
-  ],
   [
     'apps/api/src/controllers/seeding.controller.ts',
     {
