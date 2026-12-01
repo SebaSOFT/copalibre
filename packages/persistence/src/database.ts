@@ -12,6 +12,22 @@ export function databasePoolMetrics(db: Kysely<Database>) {
     : undefined;
 }
 
+export function isDatabasePoolEnded(db: Kysely<Database>): boolean | undefined {
+  const pool = pools.get(db);
+  return pool ? pool.ended : undefined;
+}
+
+export async function destroyDatabase(db: Kysely<Database>): Promise<void> {
+  const pool = pools.get(db);
+  if (pool && (pool.ended || pool.ending)) return;
+  await db.destroy();
+  // Kysely initializes its driver lazily on the first query; if no query ran yet,
+  // db.destroy() leaves the underlying pg.Pool open unless we end it here.
+  if (pool && !pool.ended && !pool.ending) {
+    await pool.end();
+  }
+}
+
 export interface DatabaseConfig {
   /** postgres://user:pass@host:port/db — always via env, never hardcoded. */
   readonly connectionString: string;

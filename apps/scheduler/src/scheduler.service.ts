@@ -76,11 +76,17 @@ export class SchedulerService implements OnModuleInit, OnApplicationShutdown {
     this.timer.unref?.();
   }
 
-  onApplicationShutdown(): void {
+  async onApplicationShutdown(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     // Hand the lease back rather than making the next holder wait out the TTL:
     // a planned restart should not cost a scheduling window.
-    void this.leases.release(SCHEDULER_LEASE, this.replicaId);
+    try {
+      await this.leases.release(SCHEDULER_LEASE, this.replicaId);
+    } catch (error) {
+      this.logger.error(
+        `Failed to release scheduler lease on shutdown: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /** Registers a recurring job. Idempotent, so every replica may register it. */

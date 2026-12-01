@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import DatabaseConstructor from 'better-sqlite3';
 import { Kysely, ParseJSONResultsPlugin, SqliteDialect } from 'kysely';
 import { Client } from 'pg';
-import { createDatabase } from '../database.js';
+import { createDatabase, destroyDatabase } from '../database.js';
 import { migrateToLatest } from '../migrations/index.js';
 import type { Database } from '../schema.js';
 import {
@@ -219,7 +219,7 @@ async function createPostgresScratchDatabase(
     dialect: 'postgres',
     connectionString: scratchUrl,
     async drop() {
-      await db.destroy();
+      await destroyDatabase(db);
       await withAdminClient(adminUrl, (client) =>
         client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`),
       );

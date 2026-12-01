@@ -1,6 +1,6 @@
-import { Logger, Module, type Provider } from '@nestjs/common';
+import { Inject, Logger, Module, type OnApplicationShutdown, type Provider } from '@nestjs/common';
 import { TokenVerifier, authConfigFromEnv } from '@copalibre/auth';
-import { createRuntimeDatabase, type Database } from '@copalibre/persistence';
+import { createRuntimeDatabase, destroyDatabase, type Database } from '@copalibre/persistence';
 import type { Kysely } from 'kysely';
 import { DATABASE } from './database.token.js';
 import { EventsController, LongPollController } from './events.controller.js';
@@ -38,4 +38,10 @@ const providers: Provider[] = [
   controllers: [HealthController, EventsController, LongPollController],
   providers,
 })
-export class AppModule {}
+export class AppModule implements OnApplicationShutdown {
+  constructor(@Inject(DATABASE) private readonly db: Kysely<Database>) {}
+
+  async onApplicationShutdown(): Promise<void> {
+    await destroyDatabase(this.db);
+  }
+}

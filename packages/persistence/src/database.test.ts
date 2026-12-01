@@ -111,4 +111,20 @@ describe('createDatabase', () => {
     consoleSpy.mockRestore();
     await db.destroy();
   });
+
+  it('tracks ended state and makes destroyDatabase idempotent', async () => {
+    const { createDatabase, destroyDatabase, isDatabasePoolEnded } = await import('./database.js');
+    const db = createDatabase({ connectionString: 'postgres://u:p@127.0.0.1:1/db' });
+
+    expect(isDatabasePoolEnded(db)).toBe(false);
+    await destroyDatabase(db);
+    expect(isDatabasePoolEnded(db)).toBe(true);
+    await expect(destroyDatabase(db)).resolves.toBeUndefined();
+
+    const destroyMock = jest.fn(async () => {});
+    const untracked = { destroy: destroyMock } as unknown as Parameters<typeof destroyDatabase>[0];
+    expect(isDatabasePoolEnded(untracked)).toBeUndefined();
+    await destroyDatabase(untracked);
+    expect(destroyMock).toHaveBeenCalledTimes(1);
+  });
 });

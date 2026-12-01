@@ -1,7 +1,8 @@
-import { Logger, Module, type Provider } from '@nestjs/common';
+import { Inject, Logger, Module, type OnApplicationShutdown, type Provider } from '@nestjs/common';
 import { createObjectStorageAdapter, objectStorageConfigFromEnv } from '@copalibre/object-storage';
 import {
   createRuntimeDatabase,
+  destroyDatabase,
   EmailDispatchSecretRepository,
   EVIDENCE_VALIDATION_REQUESTED_EVENT,
   OBJECT_PROCESSING_REQUESTED_EVENT,
@@ -120,4 +121,10 @@ const providers: Provider[] = [
   controllers: [HealthController, DeadLetterController],
   providers,
 })
-export class AppModule {}
+export class AppModule implements OnApplicationShutdown {
+  constructor(@Inject(DATABASE) private readonly db: Kysely<Database>) {}
+
+  async onApplicationShutdown(): Promise<void> {
+    await destroyDatabase(this.db);
+  }
+}

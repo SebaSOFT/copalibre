@@ -27,6 +27,7 @@ export class RelayService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(RelayService.name);
   private readonly relay: OutboxRelay;
   private timer?: NodeJS.Timeout;
+  private activeTick?: Promise<PassResult | undefined>;
   private running = false;
 
   /** Identifies this replica in `claimed_by`; the pod name where there is one. */
@@ -50,8 +51,9 @@ export class RelayService implements OnModuleInit, OnApplicationShutdown {
     this.timer.unref?.();
   }
 
-  onApplicationShutdown(): void {
+  async onApplicationShutdown(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
+    await this.activeTick;
   }
 
   /**
@@ -61,27 +63,34 @@ export class RelayService implements OnModuleInit, OnApplicationShutdown {
    * would skip the locked rows, so nothing breaks, but two passes competing for
    * one connection pool turns a slow queue into a stalled one.
    */
-  async tick(): Promise<PassResult | undefined> {
-    if (this.running) return undefined;
+  tick(): Promise<PassResult | undefined> {
+    if (this.running) return Promise.resolve(undefined);
     this.running = true;
-    try {
-      const result = await runRelayPass(this.relay, this.dispatcher, {
-        consumer: RELAY_CONSUMER,
-        worker: this.workerId,
-        batchSize: Number(process.env.COPALIBRE_RELAY_BATCH ?? 20),
-      });
-      if (result.deadLettered > 0) {
-        this.logger.warn(`${result.deadLettered} job(s) exhausted their retries and dead-lettered`);
+    const run = (async () => {
+      try {
+        const result = await runRelayPass(this.relay, this.dispatcher, {
+          consumer: RELAY_CONSUMER,
+          worker: this.workerId,
+          batchSize: Number(process.env.COPALIBRE_RELAY_BATCH ?? 20),
+        });
+        if (result.deadLettered > 0) {
+          this.logger.warn(
+            `${result.deadLettered} job(s) exhausted their retries and dead-lettered`,
+          );
+        }
+        return result;
+      } catch (error) {
+        // A failed pass is not a failed job: the rows keep their claim until it
+        // expires and the next pass picks them up.
+        this.logger.error(`Relay pass failed: ${String(error)}`);
+        return undefined;
+      } finally {
+        this.running = false;
+        this.activeTick = undefined;
       }
-      return result;
-    } catch (error) {
-      // A failed pass is not a failed job: the rows keep their claim until it
-      // expires and the next pass picks them up.
-      this.logger.error(`Relay pass failed: ${String(error)}`);
-      return undefined;
-    } finally {
-      this.running = false;
-    }
+    })();
+    this.activeTick = run;
+    return run;
   }
 
   outbox(): OutboxRelay {
