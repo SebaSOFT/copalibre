@@ -148,7 +148,6 @@ export const KNOWN_RAW_ELEMENTS = new Map([
   ['control/components/RosterSelectionStep.tsx', 3],
   ['control/components/screens/ScheduleBuilderTemplate.tsx', 3],
   ['control/components/tournament-setup/TournamentSetupFormatSteps.tsx', 2],
-  ['control/components/tournament-setup/TournamentSetupRulesStep.tsx', 3],
 ]);
 
 /**

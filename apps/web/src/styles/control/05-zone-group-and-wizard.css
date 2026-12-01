@@ -263,3 +263,331 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+
+/* Dynamic GIVEN / WHEN / THEN rule canvas */
+.cl-rule-canvas {
+  display: grid;
+  gap: var(--cl-space-4);
+  min-width: 0;
+}
+
+.cl-rule-canvas__cards {
+  display: grid;
+  gap: var(--cl-space-4);
+  min-width: 0;
+}
+
+.cl-rule-canvas__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cl-space-3);
+}
+
+.cl-rule-card {
+  display: grid;
+  min-width: 0;
+  border: 1px solid var(--cl-border-muted);
+  background: var(--cl-surface-panel);
+}
+
+.cl-rule-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cl-space-3);
+  padding: var(--cl-space-3) var(--cl-space-4);
+  border-block-end: 1px solid var(--cl-border-muted);
+  background: var(--cl-surface-chrome);
+  min-width: 0;
+}
+
+.cl-rule-card__summary {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cl-space-2);
+  min-width: 0;
+}
+
+.cl-rule-card__index {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.cl-rule-card__preview {
+  min-width: 0;
+  color: var(--cl-text-primary);
+  font-size: var(--cl-font-size-sm);
+  font-weight: var(--cl-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.cl-rule-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cl-space-2);
+}
+
+.cl-rule-card__body {
+  display: grid;
+  gap: var(--cl-space-2);
+  padding: var(--cl-space-4);
+  min-width: 0;
+}
+
+.cl-rule-flow-step {
+  padding-inline-start: var(--cl-space-3);
+  color: var(--cl-text-muted);
+  font-family: var(--cl-font-mono);
+  font-size: var(--cl-font-size-sm);
+  line-height: 1;
+}
+
+.cl-rule-lane {
+  display: grid;
+  gap: var(--cl-space-3);
+  min-width: 0;
+  padding: var(--cl-space-3);
+  border: 1px solid var(--cl-border-muted);
+  background: var(--cl-surface-base);
+}
+
+.cl-rule-lane--given {
+  background: var(--cl-surface-raised);
+}
+
+.cl-rule-lane__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cl-space-3);
+  min-width: 0;
+}
+
+.cl-rule-lane__tag {
+  flex-shrink: 0;
+  text-transform: uppercase;
+}
+
+.cl-rule-lane__tag--given {
+  border-color: var(--cl-border-accent);
+  color: var(--cl-text-accent);
+}
+
+.cl-rule-lane__tag--then {
+  border-color: var(--cl-border-strong);
+}
+
+.cl-rule-lane__hook-select {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.cl-rule-lane__description {
+  margin: 0;
+  color: var(--cl-text-secondary);
+  font-size: var(--cl-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.cl-rule-lane__clauses {
+  display: grid;
+  gap: var(--cl-space-3);
+  min-width: 0;
+}
+
+.cl-rule-lane__add {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.cl-rule-lane__empty {
+  display: grid;
+  gap: var(--cl-space-2);
+  min-width: 0;
+}
+
+.cl-rule-always {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cl-space-3);
+  min-width: 0;
+}
+
+.cl-rule-always__chip {
+  flex-shrink: 0;
+}
+
+.cl-rule-always__note {
+  color: var(--cl-text-secondary);
+  font-size: var(--cl-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.cl-rule-clause {
+  display: grid;
+  gap: var(--cl-space-2);
+  min-width: 0;
+  padding: var(--cl-space-3);
+  border: 1px solid var(--cl-border-muted);
+  background: var(--cl-surface-panel);
+}
+
+.cl-rule-clause--error {
+  border-color: var(--cl-state-destructive);
+}
+
+.cl-rule-clause .cl-form-field__message:empty {
+  display: none;
+}
+
+.cl-rule-clause__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--cl-space-3);
+  min-width: 0;
+}
+
+.cl-rule-clause__connector {
+  display: flex;
+  align-items: center;
+  min-height: var(--cl-touch-target);
+  flex-shrink: 0;
+}
+
+.cl-rule-connector {
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.cl-rule-clause__main {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--cl-space-3);
+  min-width: 0;
+}
+
+.cl-rule-clause__select {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.cl-rule-clause__readonly {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cl-touch-target);
+  color: var(--cl-text-primary);
+  font-weight: var(--cl-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.cl-rule-clause__controls {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--cl-space-2);
+  flex-shrink: 0;
+}
+
+.cl-rule-clause__icon-btn {
+  min-width: var(--cl-touch-target);
+  min-height: var(--cl-touch-target);
+  padding-inline: var(--cl-space-2);
+}
+
+.cl-rule-params {
+  display: flex;
+  flex: 2 1 16rem;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--cl-space-3);
+  min-width: 0;
+}
+
+.cl-rule-param {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.cl-rule-param--options {
+  flex-basis: 100%;
+}
+
+.cl-rule-card__footer {
+  display: grid;
+  gap: var(--cl-space-1);
+  padding: var(--cl-space-3);
+  border: 1px solid var(--cl-border-muted);
+  background: var(--cl-surface-base);
+  min-width: 0;
+}
+
+.cl-rule-card__footer-label {
+  color: var(--cl-text-muted);
+  font-family: var(--cl-font-mono);
+  font-size: var(--cl-font-size-xs);
+  text-transform: uppercase;
+}
+
+.cl-rule-card__sentence {
+  margin: 0;
+  color: var(--cl-text-primary);
+  font-size: var(--cl-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.cl-ruleset__custom-rules {
+  display: grid;
+  gap: var(--cl-space-3);
+  min-width: 0;
+}
+
+.cl-ruleset__custom-rules-heading {
+  margin: 0;
+  font-family: var(--cl-font-display);
+  font-size: var(--cl-font-size-md);
+}
+
+.cl-ruleset__custom-rules-description {
+  margin: 0;
+  color: var(--cl-text-secondary);
+  font-size: var(--cl-font-size-sm);
+}
+
+@media (width < 768px) {
+  .cl-rule-card__body {
+    padding: var(--cl-space-3);
+  }
+
+  .cl-rule-clause__main,
+  .cl-rule-params {
+    flex-basis: 100%;
+  }
+
+  .cl-rule-clause__controls {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (width < 375px) {
+  .cl-rule-card__header,
+  .cl-rule-card__body,
+  .cl-rule-lane,
+  .cl-rule-clause {
+    padding: var(--cl-space-2);
+  }
+
+  .cl-rule-clause__select,
+  .cl-rule-param {
+    flex-basis: 100%;
+  }
+}

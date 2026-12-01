@@ -19,6 +19,9 @@ function Screen({ mode }: { readonly mode: 'loaded' | 'empty' | 'loading' | 'fai
     }
     return storyClient<ControlApiClient>({
       fetchTournamentSettings: undefined,
+      fetchCustomScripts: undefined,
+      fetchCustomScriptVocabulary: undefined,
+      updateCustomScripts: undefined,
       fetchRulesetOverrides: () =>
         read({
           overrides: empty ? {} : { 'scoring.pointsPerWin': 3 },

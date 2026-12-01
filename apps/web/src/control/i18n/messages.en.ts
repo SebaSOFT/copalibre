@@ -5881,4 +5881,88 @@ export const messages = defineMessages({
     id: 'control.preferences.appearanceHeading',
     defaultMessage: 'Appearance',
   },
+  ruleCanvasNewRule: { id: 'control.ruleCanvas.newRule', defaultMessage: 'New rule' },
+  ruleCanvasDuplicateRule: {
+    id: 'control.ruleCanvas.duplicateRule',
+    defaultMessage: 'Duplicate rule {number}',
+  },
+  ruleCanvasRemoveRule: {
+    id: 'control.ruleCanvas.removeRule',
+    defaultMessage: 'Remove rule {number}',
+  },
+  ruleCanvasExpandRule: {
+    id: 'control.ruleCanvas.expandRule',
+    defaultMessage: 'Expand rule {number}',
+  },
+  ruleCanvasCollapseRule: {
+    id: 'control.ruleCanvas.collapseRule',
+    defaultMessage: 'Collapse rule {number}',
+  },
+  ruleCanvasEmptyTitle: {
+    id: 'control.ruleCanvas.emptyTitle',
+    defaultMessage: 'No event rules yet',
+  },
+  ruleCanvasEmptyDescription: {
+    id: 'control.ruleCanvas.emptyDescription',
+    defaultMessage:
+      'Add a rule to automate notifications, timers, or outcomes whenever an event is recorded.',
+  },
+  ruleCanvasAlwaysChip: { id: 'control.ruleCanvas.alwaysChip', defaultMessage: 'Always' },
+  ruleCanvasChooseCondition: {
+    id: 'control.ruleCanvas.chooseCondition',
+    defaultMessage: 'Choose condition',
+  },
+  ruleCanvasHookLabel: { id: 'control.ruleCanvas.hookLabel', defaultMessage: 'Trigger event' },
+  ruleCanvasSentenceLabel: {
+    id: 'control.ruleCanvas.sentenceLabel',
+    defaultMessage: 'Rule summary',
+  },
+  ruleCanvasRemoveCondition: {
+    id: 'control.ruleCanvas.removeCondition',
+    defaultMessage: 'Remove condition {number}',
+  },
+  ruleCanvasRemoveAction: {
+    id: 'control.ruleCanvas.removeAction',
+    defaultMessage: 'Remove action {number}',
+  },
+  ruleCanvasMissingAction: {
+    id: 'control.ruleCanvas.missingAction',
+    defaultMessage: 'Add at least one action to this rule.',
+  },
+  ruleCanvasInvalidHook: {
+    id: 'control.ruleCanvas.invalidHook',
+    defaultMessage: 'Trigger "{hook}" is not supported.',
+  },
+  ruleCanvasUnregisteredCondition: {
+    id: 'control.ruleCanvas.unregisteredCondition',
+    defaultMessage: 'Condition "{type}" is not registered.',
+  },
+  ruleCanvasUnregisteredAction: {
+    id: 'control.ruleCanvas.unregisteredAction',
+    defaultMessage: 'Action "{type}" is not registered.',
+  },
+  ruleCanvasMissingParameter: {
+    id: 'control.ruleCanvas.missingParameter',
+    defaultMessage: 'Parameter "{name}" is required.',
+  },
+  ruleCanvasInvalidParameter: {
+    id: 'control.ruleCanvas.invalidParameter',
+    defaultMessage: 'Parameter "{name}" has an invalid value.',
+  },
+  ruleCanvasInvalidOptions: {
+    id: 'control.ruleCanvas.invalidOptions',
+    defaultMessage: 'Options JSON does not match the expected schema.',
+  },
+  rulesetCustomRulesHeading: {
+    id: 'control.ruleset.customRulesHeading',
+    defaultMessage: 'Per-event automation rules',
+  },
+  rulesetCustomRulesDescription: {
+    id: 'control.ruleset.customRulesDescription',
+    defaultMessage: 'Configure rules evaluated automatically when match events are recorded.',
+  },
+  rulesetCustomRulesChangedLabel: {
+    id: 'control.ruleset.customRulesChangedLabel',
+    defaultMessage: 'Per-event rules',
+  },
 });

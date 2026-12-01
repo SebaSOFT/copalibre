@@ -664,4 +664,123 @@ describe('TournamentRulesetPage', () => {
       }),
     );
   });
+
+  it('authors, reorders, and saves per-event rules through RuleCanvasEditor', async () => {
+    const updateCustomScripts = jest.fn<NonNullable<ControlApiClient['updateCustomScripts']>>(() =>
+      Promise.resolve({ customScripts: [] }),
+    );
+    render(
+      withIntl(
+        <TournamentRulesetPage
+          client={stubClient({
+            fetchCustomScripts: () => Promise.resolve({ customScripts: [] }),
+            fetchCustomScriptVocabulary: () =>
+              Promise.resolve({
+                hooks: ['event.recorded'],
+                entries: [
+                  {
+                    kind: 'condition',
+                    type: 'is_goal',
+                    description: 'Event is a goal',
+                    phraseTemplate: 'event is goal',
+                  },
+                  {
+                    kind: 'action',
+                    type: 'notify',
+                    description: 'Send alert',
+                    phraseTemplate: 'Notify: {{title}}',
+                    authoring: {
+                      parameters: [
+                        {
+                          name: 'title',
+                          description: 'Title',
+                          required: true,
+                          parameterTypes: ['simple_string'],
+                          allowExpression: false,
+                          valueSchema: { type: 'string', minLength: 1 },
+                        },
+                      ],
+                    },
+                  },
+                ],
+              }),
+            updateCustomScripts,
+          })}
+          organizationAlias="liga-mendocina"
+          tournamentAlias="apertura-2026"
+        />,
+      ),
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: '+ New rule' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add condition' }));
+    fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'is_goal' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ Add action' }));
+    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'notify' } });
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Goal scored' } });
+
+    expect(
+      screen.getAllByText('event is goal → Notify: Goal scored').length,
+    ).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(updateCustomScripts).toHaveBeenCalledWith(
+        'liga-mendocina',
+        'apertura-2026',
+        expect.objectContaining({
+          customScripts: [
+            expect.objectContaining({
+              hook: 'event.recorded',
+            }),
+          ],
+        }),
+      ),
+    );
+  });
+
+  it('pinpoints invalid per-event rule references without sending a save request', async () => {
+    const updateCustomScripts = jest.fn<NonNullable<ControlApiClient['updateCustomScripts']>>(() =>
+      Promise.resolve({ customScripts: [] }),
+    );
+    render(
+      withIntl(
+        <TournamentRulesetPage
+          client={stubClient({
+            fetchCustomScripts: () =>
+              Promise.resolve({
+                customScripts: [
+                  {
+                    hook: 'event.recorded',
+                    script: {
+                      id: 'apertura-event-recorded',
+                      rules: [
+                        {
+                          id: 'rule-1',
+                          type: 'simple_rule',
+                          conditions: [],
+                          actions: [{ type: 'stale-action', options: {}, params: [] }],
+                        },
+                      ],
+                    },
+                  },
+                ],
+              }),
+            fetchCustomScriptVocabulary: () =>
+              Promise.resolve({
+                hooks: ['event.recorded'],
+                entries: [{ kind: 'action', type: 'audit', description: 'Record audit' }],
+              }),
+            updateCustomScripts,
+          })}
+          organizationAlias="liga-mendocina"
+          tournamentAlias="apertura-2026"
+        />,
+      ),
+    );
+
+    expect(await screen.findByRole('alert')).toBeDefined();
+    expect(screen.getByRole('alert').textContent).toContain('stale-action');
+    expect(updateCustomScripts).not.toHaveBeenCalled();
+  });
 });

@@ -134,22 +134,25 @@ describe('the tournament setup wizard screen', () => {
     fireEvent.click(screen.getByLabelText('Add rule for every recorded event'));
 
     expect(screen.getByText(/fires for every recorded event/i)).toBeDefined();
+    expect(screen.getByText('Always')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '+ Add action' }));
     fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'notify' } });
-    const add = screen.getByRole('button', { name: 'Add another rule' }) as HTMLButtonElement;
-    expect(add.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Notification title *'), {
+    const continueButton = screen.getByRole('button', {
+      name: 'Continue to the next step',
+    }) as HTMLButtonElement;
+    expect(continueButton.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Notification title'), {
       target: { value: 'Match update' },
     });
-    fireEvent.change(screen.getByLabelText('Notification message *'), {
+    fireEvent.change(screen.getByLabelText('Notification message'), {
       target: { value: '{{ event.definitionCode }}' },
     });
-    expect(add.disabled).toBe(false);
-    fireEvent.click(add);
+    expect(continueButton.disabled).toBe(false);
 
     // The `notify` entry declares no phraseTemplate here, so the row falls
     // back to `type — description` rather than the raw type.
-    expect(screen.getByText(/notify — Declare notification/)).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.getAllByText(/notify — Declare notification/).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove rule 1' }));
     expect(screen.queryByText(/notify — Declare notification/)).toBeNull();
   });
 
@@ -195,16 +198,16 @@ describe('the tournament setup wizard screen', () => {
     fireEvent.click(screen.getByLabelText('Add rule for every recorded event'));
 
     const givenText = screen.getByText(/system supplies the recorded discipline-defined event/i);
-    expect(givenText.textContent).toContain('event.recorded');
+    expect(givenText.parentElement?.textContent).toContain('event.recorded');
     expect(givenText.parentElement?.querySelector('input, select, textarea, button')).toBeNull();
 
+    fireEvent.click(screen.getByRole('button', { name: '+ Add action' }));
     fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'notify' } });
-    fireEvent.change(screen.getByLabelText('Notification title *'), {
+    fireEvent.change(screen.getByLabelText('Notification title'), {
       target: { value: 'Match update' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add another rule' }));
 
-    expect(screen.getByText(/Notify: Match update/)).toBeDefined();
+    expect(screen.getAllByText(/Notify: Match update/).length).toBeGreaterThanOrEqual(1);
   });
 
   it('builds AND conditions and keeps THEN actions in the selected order', () => {
@@ -228,43 +231,43 @@ describe('the tournament setup wizard screen', () => {
     }
     fireEvent.click(screen.getByLabelText('Add rule for every recorded event'));
 
+    fireEvent.click(screen.getByRole('button', { name: '+ Add condition' }));
     fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'score-event' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
-    expect(screen.getByText('the event is a score', { selector: 'span' })).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    expect(screen.queryByText('the event is a score', { selector: 'span' })).toBeNull();
+    expect(screen.getAllByText(/the event is a score/).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove condition 1' }));
+    expect(screen.queryByText(/the event is a score/)).toBeNull();
 
-    fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'score-event' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
-    fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'score-event' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
-    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'notify' } });
-    fireEvent.change(screen.getByLabelText('Notification title *'), {
+    fireEvent.click(screen.getByRole('button', { name: '+ Add condition' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add condition' }));
+    const [firstCondSelect, secondCondSelect] = screen.getAllByLabelText('Condition');
+    if (!firstCondSelect || !secondCondSelect) throw new Error('Condition selects missing');
+    fireEvent.change(firstCondSelect, { target: { value: 'score-event' } });
+    fireEvent.change(secondCondSelect, { target: { value: 'score-event' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Add action' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add action' }));
+    const [firstActionSelect, secondActionSelect] = screen.getAllByLabelText('Action');
+    if (!firstActionSelect || !secondActionSelect) throw new Error('Action selects missing');
+    fireEvent.change(firstActionSelect, { target: { value: 'notify' } });
+    fireEvent.change(screen.getByLabelText('Notification title'), {
       target: { value: 'First action' },
     });
-    fireEvent.change(screen.getByLabelText('Notification message *'), {
+    fireEvent.change(screen.getByLabelText('Notification message'), {
       target: { value: 'First message' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
-
-    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'audit' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
+    fireEvent.change(secondActionSelect, { target: { value: 'audit' } });
 
     const moveSecondUp = screen.getAllByRole('button', { name: 'Move action up' })[1];
     if (!moveSecondUp) throw new Error('Second action move control is missing');
     fireEvent.click(moveSecondUp);
-    fireEvent.click(screen.getByRole('button', { name: 'Add another rule' }));
 
-    const ruleText = screen
-      .getAllByRole('list')
-      .map((list) => list.textContent ?? '')
-      .find((text) => text.includes('→'));
-    expect(ruleText).toContain('And');
-    expect(ruleText?.indexOf('audit —')).toBeLessThan(ruleText?.indexOf('notify —') ?? -1);
-    const removeRule = screen.getAllByRole('button', { name: 'Remove' }).at(-1);
-    if (!removeRule) throw new Error('Rule remove control is missing');
-    fireEvent.click(removeRule);
-    expect(screen.queryByText(/the event is a score.*AND/)).toBeNull();
+    const sentence = screen
+      .getAllByText(/the event is a score And the event is a score →/)
+      .at(-1)?.textContent;
+    expect(sentence).toBeDefined();
+    expect(sentence?.indexOf('audit —')).toBeLessThan(sentence?.indexOf('notify —') ?? -1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove rule 1' }));
+    expect(screen.queryByText(/the event is a score And/)).toBeNull();
   });
 
   it('gates progression and submits the descriptor version', () => {

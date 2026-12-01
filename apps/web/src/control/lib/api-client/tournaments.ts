@@ -115,6 +115,10 @@ export interface HookScriptAttachment {
   readonly description?: string;
 }
 
+export interface TournamentCustomScriptsResponse {
+  readonly customScripts: readonly HookScriptAttachment[];
+}
+
 export interface RegistryParameterDefinition {
   readonly name: string;
   readonly description: string;
@@ -170,6 +174,17 @@ export interface TournamentsApi {
   readonly fetchCustomScriptVocabulary?: (
     organizationAlias: string,
   ) => Promise<HookScriptVocabulary>;
+
+  readonly fetchCustomScripts?: (
+    organizationAlias: string,
+    tournamentAlias: string,
+  ) => Promise<TournamentCustomScriptsResponse>;
+
+  readonly updateCustomScripts?: (
+    organizationAlias: string,
+    tournamentAlias: string,
+    request: TournamentCustomScriptsResponse,
+  ) => Promise<TournamentCustomScriptsResponse>;
 
   /** Backs weighted allocation's attribute picker. */
   readonly fetchEntrantAttributeKeys?: (
@@ -278,6 +293,19 @@ export function tournamentsEndpoints({ fetch, baseUrl }: EndpointDeps): Tourname
       requestJson<HookScriptVocabulary>(
         fetch,
         `${baseUrl}/organizations/${encodeURIComponent(organizationAlias)}/tournaments/custom-script-vocabulary`,
+      ),
+
+    fetchCustomScripts: (organizationAlias, tournamentAlias) =>
+      requestJson<TournamentCustomScriptsResponse>(
+        fetch,
+        `${tournamentPath(baseUrl, organizationAlias, tournamentAlias)}/custom-scripts`,
+      ),
+
+    updateCustomScripts: (organizationAlias, tournamentAlias, body) =>
+      requestJson<TournamentCustomScriptsResponse>(
+        fetch,
+        `${tournamentPath(baseUrl, organizationAlias, tournamentAlias)}/custom-scripts`,
+        { method: 'PUT', body },
       ),
 
     fetchEntrantAttributeKeys: (organizationAlias, tournamentAlias) =>
