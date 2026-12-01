@@ -1,4 +1,5 @@
 import {
+  type BeforeApplicationShutdown,
   Inject,
   Injectable,
   Logger,
@@ -23,7 +24,9 @@ import { runRelayPass, type PassResult } from './jobs/relay-runner.js';
 export const RELAY_CONSUMER = 'outbox-relay';
 
 @Injectable()
-export class RelayService implements OnModuleInit, OnApplicationShutdown {
+export class RelayService
+  implements OnModuleInit, BeforeApplicationShutdown, OnApplicationShutdown
+{
   private readonly logger = new Logger(RelayService.name);
   private readonly relay: OutboxRelay;
   private timer?: NodeJS.Timeout;
@@ -51,8 +54,19 @@ export class RelayService implements OnModuleInit, OnApplicationShutdown {
     this.timer.unref?.();
   }
 
-  async onApplicationShutdown(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
+  beforeApplicationShutdown(): Promise<void> {
+    return this.stopAndDrain();
+  }
+
+  onApplicationShutdown(): Promise<void> {
+    return this.stopAndDrain();
+  }
+
+  private async stopAndDrain(): Promise<void> {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = undefined;
+    }
     await this.activeTick;
   }
 

@@ -1,4 +1,5 @@
 import {
+  type BeforeApplicationShutdown,
   Inject,
   Injectable,
   Logger,
@@ -37,11 +38,14 @@ import {
 export const SCHEDULER_LEASE = 'scheduler';
 
 @Injectable()
-export class SchedulerService implements OnModuleInit, OnApplicationShutdown {
+export class SchedulerService
+  implements OnModuleInit, BeforeApplicationShutdown, OnApplicationShutdown
+{
   private readonly logger = new Logger(SchedulerService.name);
   private readonly leases: SchedulerLeaseStore;
   private readonly jobs: ScheduledJobStore;
   private timer?: NodeJS.Timeout;
+  private shutdownLeaseRelease?: Promise<void>;
   private state: LeaseState = { kind: 'idle' };
 
   readonly replicaId = process.env.HOSTNAME ?? `scheduler-${process.pid}`;
@@ -76,17 +80,32 @@ export class SchedulerService implements OnModuleInit, OnApplicationShutdown {
     this.timer.unref?.();
   }
 
-  async onApplicationShutdown(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    // Hand the lease back rather than making the next holder wait out the TTL:
-    // a planned restart should not cost a scheduling window.
-    try {
-      await this.leases.release(SCHEDULER_LEASE, this.replicaId);
-    } catch (error) {
-      this.logger.error(
-        `Failed to release scheduler lease on shutdown: ${error instanceof Error ? error.message : String(error)}`,
-      );
+  beforeApplicationShutdown(): Promise<void> {
+    return this.releaseLeaseOnShutdown();
+  }
+
+  onApplicationShutdown(): Promise<void> {
+    return this.releaseLeaseOnShutdown();
+  }
+
+  private releaseLeaseOnShutdown(): Promise<void> {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = undefined;
     }
+    if (!this.shutdownLeaseRelease) {
+      // Hand the lease back before AppModule closes the pool rather than
+      // making the next holder wait out the TTL: a planned restart should not
+      // cost a scheduling window.
+      this.shutdownLeaseRelease = this.leases
+        .release(SCHEDULER_LEASE, this.replicaId)
+        .catch((error: unknown) => {
+          this.logger.error(
+            `Failed to release scheduler lease on shutdown: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
+    }
+    return this.shutdownLeaseRelease;
   }
 
   /** Registers a recurring job. Idempotent, so every replica may register it. */

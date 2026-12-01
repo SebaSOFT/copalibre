@@ -48,4 +48,18 @@ describe('SchedulerService.onApplicationShutdown', () => {
     expect(loggerError).toHaveBeenCalledWith(expect.stringContaining('connection terminated'));
     loggerError.mockRestore();
   });
+
+  it('releases the lease once when both beforeApplicationShutdown and onApplicationShutdown fire', async () => {
+    const service = new SchedulerService({} as Kysely<Database>);
+    const releaseMock = jest.fn(() => Promise.resolve());
+    (service as unknown as { leases: { release: typeof releaseMock } }).leases = {
+      release: releaseMock,
+    };
+
+    await service.beforeApplicationShutdown();
+    await service.onApplicationShutdown();
+
+    expect(releaseMock).toHaveBeenCalledTimes(1);
+    expect(releaseMock).toHaveBeenCalledWith(SCHEDULER_LEASE, service.replicaId);
+  });
 });
