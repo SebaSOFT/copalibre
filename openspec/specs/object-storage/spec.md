@@ -210,3 +210,21 @@ later requests SHALL read the stored rendition. A pending or failed original SHA
 
 - **WHEN** a client requests a rendition of an emblem whose scan has not finished
 - **THEN** the response is the same 202 the original returns while pending, and no rendition is generated
+
+### Requirement: Media deletion and failed upload transactions clean up object-storage blobs
+Deleting an organization, club, or tournament emblem SHALL remove its stored original and rendition objects from object storage after committing metadata removal. If database persistence fails after `storage.put(...)` during an upload, the handler SHALL attempt compensating deletion of the newly uploaded object.
+
+#### Scenario: Deleting tournament emblem removes underlying storage object
+- **WHEN** an authorized admin deletes a tournament emblem
+- **THEN** both the `object_metadata` record and the corresponding blob(s) in object storage are removed
+
+#### Scenario: Failed upload transaction deletes orphan blob
+- **WHEN** an emblem upload writes to object storage and the subsequent database transaction fails
+- **THEN** the handler issues a compensating delete for the uploaded key before propagating the error
+
+### Requirement: Domain package carries no runtime object-storage dependency
+`ObjectReference` SHALL be defined in `@copalibre/domain` and imported by `@copalibre/object-storage`, keeping `@copalibre/domain` free of AWS S3 SDK and native image-processing dependencies.
+
+#### Scenario: Domain manifest excludes object-storage
+- **WHEN** `packages/domain/package.json` is inspected
+- **THEN** `@copalibre/object-storage` does not appear in `dependencies` or `devDependencies`

@@ -1467,3 +1467,17 @@ The public header SHALL label the link to the TV display launcher as screens, ne
 #### Scenario: The Control Panel link is secondary
 - **WHEN** any public page is rendered
 - **THEN** the Control Panel link uses the secondary button treatment, not the primary one
+
+### Requirement: Public SSR distinguishes backend outages from HTTP 404
+When `apps/api` is unreachable (network error, connection refused, timeout) or responds with `5xx`, public SSR routes SHALL distinguish the outage from a genuine `404 Not Found` and return HTTP `503 Service Unavailable` with a localized temporary-unavailability message instead of rendering a 404 page.
+
+#### Scenario: API connection refused renders 503 instead of 404
+- **WHEN** a spectator requests a public tournament route while `apps/api` is unreachable
+- **THEN** `apps/web` responds HTTP `503` rather than HTTP `404`
+
+### Requirement: Control client text downloads support 401 silent session renewal
+`requestText` in the control-panel API client SHALL execute the same `401 -> renewSessionOnce() -> retry` flow as `requestJson` so CSV/text exports do not fail unnecessarily on an expired short-lived access cookie.
+
+#### Scenario: CSV export recovers after 401 via silent renewal
+- **WHEN** `requestText` receives HTTP `401` and `renewSessionOnce()` succeeds
+- **THEN** `requestText` retries once and returns the exported CSV body

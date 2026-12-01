@@ -725,3 +725,24 @@ contract and its generated types, and the per-language translation catalogues. T
 #### Scenario: Untracked files are not measured
 - **WHEN** an ignored build output under `dist/` exceeds 800 lines
 - **THEN** the check reports nothing for it
+
+### Requirement: Web workspace imports public API contracts rather than internal api source paths
+`apps/web` SHALL declare `@copalibre/domain` in `dependencies`, `@astrojs/check` in `devDependencies`, and SHALL import API response types from `@copalibre/contracts` rather than reaching into `@copalibre/api/src/dto/*`.
+
+#### Scenario: No cross-app internal DTO imports in apps/web
+- **WHEN** static import checks scan `apps/web/src/**`
+- **THEN** zero files import from `@copalibre/api/src/*`
+
+### Requirement: Detector exception checker governs ignoreFiles and ignoreRules
+`scripts/check-detector-exceptions.mjs` SHALL verify documented rationale for `ignoreFiles` and `ignoreRules` in `.impeccable/config.json` in addition to `ignoreValues`, and `.impeccable/config.json` SHALL contain no contradictory or malformed entries.
+
+#### Scenario: Unjustified ignoreFiles entry fails detector-exceptions check
+- **WHEN** `.impeccable/config.json` adds a file to `ignoreFiles` without an accompanying rationale record
+- **THEN** `node scripts/check-detector-exceptions.mjs` exits non-zero
+
+### Requirement: Unit coverage and CRAP gate include frontend components and pure API projection modules
+`apps/web/jest.config.cjs` SHALL include `src/components/**/*.{ts,tsx}` in `collectCoverageFrom`, and `apps/api/vitest.config.ts` SHALL expand coverage inclusion to pure helper/projection modules, with pre-existing CRAP>30 functions registered in `KNOWN_CRAP` under the downward-only ratchet.
+
+#### Scenario: Newly added complex component function is scored by yarn crap:check
+- **WHEN** unit coverage runs for `@copalibre/web` followed by `yarn crap:check`
+- **THEN** functions under `apps/web/src/components/**` appear in `coverage-final.json` and fail the gate if CRAP exceeds 30 without a lower-bound `KNOWN_CRAP` entry

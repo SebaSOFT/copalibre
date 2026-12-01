@@ -1095,3 +1095,10 @@ The form atom SHALL render only the form element and SHALL NOT set a width, an a
 
 - **WHEN** a screen wraps its form in the form container layout primitive
 - **THEN** the form takes the container's width and alignment, and the atom adds none
+
+### Requirement: Select atom cleans up DOM patches across re-renders and escapes option markup
+The control-panel `Select` atom SHALL NOT chain nested `querySelectorAll` wrappers across re-renders, SHALL restore any DOM property overrides on unmount, and SHALL escape special HTML characters when synthesizing option markup.
+
+#### Scenario: Repeated option updates retain constant call depth and escape HTML
+- **WHEN** `Select` re-renders 50 times with updated option lists containing `<`, `>`, `"`, and `&`
+- **THEN** `querySelectorAll` wrapper depth remains constant (no retained stale option closures) and synthesized `innerHTML` escapes all special characters
