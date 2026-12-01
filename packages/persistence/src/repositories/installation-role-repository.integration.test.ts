@@ -10,15 +10,25 @@ import { createMigratedDatabase, type ScratchDatabase } from '../test-support/sc
 
 /**
  * `installation_role_assignments` has no organization scoping — it is
- * genuinely installation-wide — so each test gets its own scratch database
- * rather than sharing one across the suite: a super-admin row left active by
- * an earlier test would otherwise make a later "last active super-admin"
- * floor-invariant check pass for the wrong reason.
+ * genuinely installation-wide — so `beforeEach` clears assignments,
+ * principals, audit records and outbox events on the suite's scratch database
+ * rather than provisioning 9 separate databases.
  */
 describe('installation role repository (integration)', () => {
   let scratch: ScratchDatabase;
 
-  afterEach(async () => scratch.drop());
+  beforeAll(async () => {
+    scratch = await createMigratedDatabase('installation-role');
+  });
+
+  afterAll(async () => scratch?.drop());
+
+  beforeEach(async () => {
+    await scratch.db.deleteFrom('installation_role_assignments').execute();
+    await scratch.db.deleteFrom('identity_principals').execute();
+    await scratch.db.deleteFrom('audit_log').execute();
+    await scratch.db.deleteFrom('outbox_events').execute();
+  });
 
   async function createPrincipal(email: string): Promise<string> {
     const principal = await withTransaction(scratch.db, (uow) =>
@@ -28,7 +38,6 @@ describe('installation role repository (integration)', () => {
   }
 
   it('grants and lists an active super-admin', async () => {
-    scratch = await createMigratedDatabase('installation-role-1');
     const repo = new InstallationRoleRepository(scratch.db);
     const principalId = await createPrincipal('super1@example.test');
 
@@ -49,7 +58,6 @@ describe('installation role repository (integration)', () => {
   });
 
   it('refuses to deactivate the last active super-admin', async () => {
-    scratch = await createMigratedDatabase('installation-role-2');
     const repo = new InstallationRoleRepository(scratch.db);
     const principalId = await createPrincipal('super2@example.test');
     const assignment = await withTransaction(scratch.db, (uow) =>
@@ -73,7 +81,6 @@ describe('installation role repository (integration)', () => {
   });
 
   it('allows deactivating one of two active super-admins, then refuses the last one', async () => {
-    scratch = await createMigratedDatabase('installation-role-3');
     const repo = new InstallationRoleRepository(scratch.db);
     const principalA = await createPrincipal('super3a@example.test');
     const principalB = await createPrincipal('super3b@example.test');
@@ -131,7 +138,6 @@ describe('installation role repository (integration)', () => {
     }
 
     it('grants an account that exists, and audits it as the operator who ran it', async () => {
-      scratch = await createMigratedDatabase('first-super-admin-1');
       const principalId = await createPrincipal('first@example.test');
 
       const outcome = await grant('first@example.test');
@@ -150,7 +156,6 @@ describe('installation role repository (integration)', () => {
     });
 
     it('finds the account the way sign-in does, whatever the case of the email', async () => {
-      scratch = await createMigratedDatabase('first-super-admin-2');
       const principalId = await createPrincipal('Mixed.Case@Example.Test');
 
       const outcome = await grant('  MIXED.case@example.TEST ');
@@ -161,8 +166,6 @@ describe('installation role repository (integration)', () => {
     });
 
     it('refuses an email with no account, and leaves nothing behind', async () => {
-      scratch = await createMigratedDatabase('first-super-admin-3');
-
       const outcome = await grant('nobody@example.test');
 
       expect(outcome).toEqual({ kind: 'refused', reason: 'no-account' });
@@ -171,7 +174,6 @@ describe('installation role repository (integration)', () => {
     });
 
     it('refuses while a super-admin is active, and records the attempt as a refusal', async () => {
-      scratch = await createMigratedDatabase('first-super-admin-4');
       const current = await createPrincipal('current@example.test');
       await createPrincipal('taker@example.test');
       await grant('current@example.test');
@@ -191,7 +193,6 @@ describe('installation role repository (integration)', () => {
     });
 
     it('grants again when the only super-admin has been deactivated', async () => {
-      scratch = await createMigratedDatabase('first-super-admin-5');
       const principalId = await createPrincipal('returning@example.test');
       await grant('returning@example.test');
       // The floor invariant stops this through the API; a database edit is how none is left active.
@@ -209,7 +210,6 @@ describe('installation role repository (integration)', () => {
     });
 
     it('lets exactly one of two concurrent operators win, the second waiting for the first', async () => {
-      scratch = await createMigratedDatabase('first-super-admin-6');
       await createPrincipal('one@example.test');
       await createPrincipal('two@example.test');
       const repo = new InstallationRoleRepository(scratch.db);

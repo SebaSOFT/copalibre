@@ -33,17 +33,32 @@ const FILE_PICKER_COPY = {
 };
 
 describe('form-control atoms', () => {
-  it('renders the default and error state classes for Input', () => {
-    const { rerender } = render(<Input aria-label="Email" value="" onChange={() => {}} />);
+  it('renders default, error, and disabled state classes for Input and Textarea', () => {
+    const { rerender } = render(
+      <>
+        <Input aria-label="Email" value="" onChange={() => {}} />
+        <Textarea aria-label="Notes" invalid value="" onChange={() => {}} />
+      </>,
+    );
     expect(screen.getByLabelText('Email').className).toContain('cl-input--default');
+    expect(screen.getByLabelText('Notes').className).toContain('cl-textarea--error');
 
-    rerender(<Input aria-label="Email" invalid value="" onChange={() => {}} />);
+    rerender(
+      <>
+        <Input aria-label="Email" invalid value="" onChange={() => {}} />
+        <Textarea aria-label="Notes" disabled invalid value="" onChange={() => {}} />
+      </>,
+    );
     expect(screen.getByLabelText('Email').className).toContain('cl-input--error');
     expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
-  });
+    expect(screen.getByLabelText('Notes').className).toContain('cl-textarea--disabled');
 
-  it('renders the disabled state class for Input, taking precedence over invalid', () => {
-    render(<Input aria-label="Email" disabled invalid value="" onChange={() => {}} />);
+    rerender(
+      <>
+        <Input aria-label="Email" disabled invalid value="" onChange={() => {}} />
+        <Textarea aria-label="Notes" value="" onChange={() => {}} />
+      </>,
+    );
     expect(screen.getByLabelText('Email').className).toContain('cl-input--disabled');
   });
 
@@ -62,47 +77,29 @@ describe('form-control atoms', () => {
     expect(screen.getByLabelText('c').className).toContain('cl-checkbox');
   });
 
-  it('renders the error state class for Textarea', () => {
-    render(<Textarea aria-label="Notes" invalid value="" onChange={() => {}} />);
-    expect(screen.getByLabelText('Notes').className).toContain('cl-textarea--error');
-  });
-
-  it('renders the disabled state class for Textarea, taking precedence over invalid', () => {
-    render(<Textarea aria-label="Notes" disabled invalid value="" onChange={() => {}} />);
-    expect(screen.getByLabelText('Notes').className).toContain('cl-textarea--disabled');
-  });
-
-  it('toggles Checkbox state via onCheckedChange, not a raw DOM event', () => {
+  it('handles Checkbox state classes, indicator rendering, and onCheckedChange toggle', () => {
     const onCheckedChange = jest.fn();
-    render(<Checkbox aria-label="Active" checked={false} onCheckedChange={onCheckedChange} />);
-    fireEvent.click(screen.getByRole('checkbox'));
-    expect(onCheckedChange).toHaveBeenCalledWith(true);
-  });
-
-  it('renders the disabled state class for Checkbox', () => {
-    render(<Checkbox aria-label="Active" checked={false} disabled onCheckedChange={() => {}} />);
-    const box = screen.getByRole('checkbox').querySelector('.cl-checkbox__box');
-    expect(box?.className).toContain('cl-checkbox--disabled');
-  });
-
-  it('keeps the state class off the Checkbox target, which paints nothing', () => {
-    render(<Checkbox aria-label="Active" checked={false} onCheckedChange={() => {}} />);
+    const { rerender } = render(
+      <Checkbox aria-label="Active" checked={false} onCheckedChange={onCheckedChange} />,
+    );
     const target = screen.getByRole('checkbox');
     expect(target.className).not.toContain('cl-checkbox--');
     expect(target.querySelector('.cl-checkbox__box')?.className).toContain('cl-checkbox--default');
-  });
+    expect(target.querySelector('.cl-checkbox__indicator')).toBeNull();
+    fireEvent.click(target);
+    expect(onCheckedChange).toHaveBeenCalledWith(true);
 
-  it('draws the Checkbox mark only while checked', () => {
-    const { rerender } = render(
-      <Checkbox aria-label="Active" checked={false} onCheckedChange={() => {}} />,
-    );
-    expect(screen.getByRole('checkbox').querySelector('.cl-checkbox__indicator')).toBeNull();
-    rerender(<Checkbox aria-label="Active" checked onCheckedChange={() => {}} />);
+    rerender(<Checkbox aria-label="Active" checked onCheckedChange={onCheckedChange} />);
     expect(screen.getByRole('checkbox').querySelector('.cl-checkbox__indicator')).not.toBeNull();
+
+    rerender(<Checkbox aria-label="Active" checked={false} disabled onCheckedChange={() => {}} />);
+    expect(screen.getByRole('checkbox').querySelector('.cl-checkbox__box')?.className).toContain(
+      'cl-checkbox--disabled',
+    );
   });
 
-  it('renders a Select trigger with the caller-supplied options', () => {
-    render(
+  it('renders Select with options, leading icon, badges, clipped title, and state classes', () => {
+    const { container, rerender } = render(
       <Select
         aria-label="Role"
         onValueChange={() => {}}
@@ -113,49 +110,64 @@ describe('form-control atoms', () => {
         value="admin"
       />,
     );
-    const trigger = screen.getByRole('combobox', { name: 'Role' });
-    expect(trigger.className).toContain('cl-select--default');
-    expect(within(trigger).getByText('Admin')).toBeDefined();
-  });
+    const trigger = container.querySelector('button.cl-select');
+    expect(trigger?.className).toContain('cl-select--default');
+    expect(within(trigger as HTMLElement).getByText('Admin')).toBeDefined();
+    // Only RadixSelect.Value's text and the chevron icon — nothing else.
+    expect(trigger?.textContent).toBe('Admin▾');
 
-  it('renders an optional leading icon inside the trigger, before the value', () => {
-    const { container } = render(
+    rerender(
       <Select
         aria-label="Language"
         icon={<span data-testid="select-icon">*</span>}
         onValueChange={() => {}}
-        options={[{ value: 'en', label: 'English' }]}
+        options={[
+          { value: 'en', label: 'English', badge: 'EN' },
+          { value: 'es', label: 'Español', badge: 'ES' },
+        ]}
         value="en"
       />,
     );
-    const trigger = container.querySelector('button.cl-select');
-    expect(trigger).not.toBeNull();
     const icon = screen.getByTestId('select-icon');
     expect(trigger?.contains(icon)).toBe(true);
-    // "before the value": the icon node precedes the value's text node in
-    // document order within the trigger.
+    expect(within(trigger as HTMLElement).getByText('EN')).toBeDefined();
     const position = icon.compareDocumentPosition(
       within(trigger as HTMLElement).getByText('English'),
     );
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
 
-  it('omitting the icon prop renders the trigger exactly as before — no extra node, no layout change', () => {
-    const { container } = render(
+    rerender(
       <Select
-        aria-label="Role"
+        aria-label="Slot"
+        badgeInTrigger={false}
         onValueChange={() => {}}
-        options={[{ value: 'admin', label: 'Admin' }]}
-        value="admin"
+        options={[{ value: 'a', label: '19:00 · Cancha', badge: '1/2' }]}
+        value="a"
       />,
     );
-    const trigger = container.querySelector('button.cl-select');
-    // Only RadixSelect.Value's text and the chevron icon — nothing else.
-    expect(trigger?.textContent).toBe('Admin▾');
+    expect(within(trigger as HTMLElement).queryByText('1/2')).toBeNull();
+    expect(within(trigger as HTMLElement).getByText('19:00 · Cancha')).toBeDefined();
+
+    rerender(
+      <Select
+        aria-label="Series"
+        disabled
+        onValueChange={() => {}}
+        options={[{ value: 'best-of', label: 'Best of — first side to win the majority' }]}
+        value="best-of"
+      />,
+    );
+    expect(trigger?.getAttribute('title')).toBe('Best of — first side to win the majority');
+    expect(screen.getByRole('combobox', { name: 'Series' }).className).toContain(
+      'cl-select--disabled',
+    );
+
+    rerender(<Select aria-label="Role" invalid onValueChange={() => {}} options={[]} value="" />);
+    expect(screen.getByRole('combobox', { name: 'Role' }).className).toContain('cl-select--error');
   });
 
-  it('shows the placeholder when a Select has no value', () => {
-    const { container } = render(
+  it('handles Select placeholders and empty-value choice labels', () => {
+    const { container, rerender } = render(
       <Select
         aria-label="Group"
         onValueChange={() => {}}
@@ -164,14 +176,12 @@ describe('form-control atoms', () => {
         value=""
       />,
     );
-    const value = container.querySelector('button.cl-select .cl-select__value');
-    expect(value?.textContent).toBe('Select…');
-    expect(value?.className).toContain('cl-select__value--placeholder');
+    const value = () => container.querySelector('button.cl-select .cl-select__value');
+    expect(value()?.textContent).toBe('Select…');
+    expect(value()?.className).toContain('cl-select__value--placeholder');
     expect(screen.getByRole('combobox', { name: 'Group' })).toHaveProperty('value', '');
-  });
 
-  it('shows the label of an empty-value option as a real choice, not as a placeholder', () => {
-    const { container } = render(
+    rerender(
       <Select
         aria-label="Staff"
         onValueChange={() => {}}
@@ -183,13 +193,10 @@ describe('form-control atoms', () => {
         value=""
       />,
     );
-    const value = container.querySelector('button.cl-select .cl-select__value');
-    expect(value?.textContent).toBe('No attribution');
-    expect(value?.className).not.toContain('cl-select__value--placeholder');
-  });
+    expect(value()?.textContent).toBe('No attribution');
+    expect(value()?.className).not.toContain('cl-select__value--placeholder');
 
-  it('falls back to the placeholder when the empty-value option has no label', () => {
-    const { container } = render(
+    rerender(
       <Select
         aria-label="Segment"
         onValueChange={() => {}}
@@ -201,36 +208,8 @@ describe('form-control atoms', () => {
         value=""
       />,
     );
-    const value = container.querySelector('button.cl-select .cl-select__value');
-    expect(value?.textContent).toBe('Select…');
-    expect(value?.className).toContain('cl-select__value--placeholder');
-  });
-
-  it('keeps the whole label of a Select in the title, so a clipped value stays readable', () => {
-    const { container } = render(
-      <Select
-        aria-label="Series"
-        disabled
-        onValueChange={() => {}}
-        options={[{ value: 'best-of', label: 'Best of — first side to win the majority' }]}
-        value="best-of"
-      />,
-    );
-    expect(container.querySelector('button.cl-select')?.getAttribute('title')).toBe(
-      'Best of — first side to win the majority',
-    );
-  });
-
-  it('renders the error and disabled state classes for Select', () => {
-    const { rerender } = render(
-      <Select aria-label="Role" invalid onValueChange={() => {}} options={[]} value="" />,
-    );
-    expect(screen.getByRole('combobox', { name: 'Role' }).className).toContain('cl-select--error');
-
-    rerender(<Select aria-label="Role" disabled onValueChange={() => {}} options={[]} value="" />);
-    expect(screen.getByRole('combobox', { name: 'Role' }).className).toContain(
-      'cl-select--disabled',
-    );
+    expect(value()?.textContent).toBe('Select…');
+    expect(value()?.className).toContain('cl-select__value--placeholder');
   });
 
   it('renders RadioGroup with roving focus and selected cue', () => {
@@ -259,9 +238,9 @@ describe('form-control atoms', () => {
     expect(onValueChange).toHaveBeenCalledWith('opt2');
   });
 
-  it('renders FilePicker with accessible name, constraints, and error wiring', () => {
+  it('renders FilePicker constraints, localized copy, image guidance, and error wiring', () => {
     const onChange = jest.fn();
-    const { rerender } = render(
+    const { container, rerender } = render(
       <FilePicker
         id="avatar"
         label="Avatar image"
@@ -274,7 +253,6 @@ describe('form-control atoms', () => {
 
     expect(screen.getByText('Avatar image')).toBeDefined();
     expect(screen.getByText('Accepted formats: .png,.jpg • Max size: 1 MB')).toBeDefined();
-
     const input = screen.getByLabelText('Avatar image');
     const zone = input.closest('.cl-file-picker')?.querySelector('.cl-file-picker__zone');
     expect(zone?.className).toContain('cl-file-picker__zone');
@@ -291,10 +269,8 @@ describe('form-control atoms', () => {
     );
     expect(screen.getByRole('alert').textContent).toBe('Invalid file type');
     expect(input.getAttribute('aria-describedby')).toContain('avatar-error');
-  });
 
-  it('renders localized copy when a caller passes it, never a hardcoded English fallback', () => {
-    render(
+    rerender(
       <FilePicker
         id="avatar-es"
         label="Imagen de perfil"
@@ -310,15 +286,12 @@ describe('form-control atoms', () => {
         onChange={jest.fn()}
       />,
     );
-
     expect(screen.getByText('Elegí un archivo o arrastralo aquí.')).toBeDefined();
     expect(screen.getByText('Formatos aceptados: .png,.jpg • Tamaño máximo: 1 MB')).toBeDefined();
     expect(screen.queryByText('Choose a file or drag it here.')).toBeNull();
     expect(screen.queryByText(/Accepted formats/)).toBeNull();
-  });
 
-  it('keeps image-format guidance readable after the upload prompt', () => {
-    const { container } = render(
+    rerender(
       <FilePicker
         id="image-picker"
         label="Organization emblem"
@@ -327,26 +300,13 @@ describe('form-control atoms', () => {
         acceptedFormatsLabel="PNG, JPG, SVG or WebP."
       />,
     );
-
     expect(container.querySelector('.cl-file-picker__prompt')?.textContent).toBe(
       'Choose a file or drag it here. PNG, JPG, SVG or WebP.',
     );
     expect(screen.queryByText(/image\/\*/)).toBeNull();
   });
 
-  it('handles keyboard activation on FilePicker drop zone', () => {
-    render(<FilePicker id="keyboard-file" label="Upload document" {...FILE_PICKER_COPY} />);
-    const input = screen.getByLabelText('Upload document') as HTMLInputElement;
-    const clickSpy = jest.spyOn(input, 'click').mockImplementation(() => {});
-    const zone = input.closest('.cl-file-picker')?.querySelector('.cl-file-picker__zone');
-    expect(zone).toBeDefined();
-    if (zone) {
-      fireEvent.click(zone);
-      expect(clickSpy).toHaveBeenCalled();
-    }
-  });
-
-  it('handles FilePicker file selection, clear, and drag/drop interactions', () => {
+  it('handles FilePicker file selection, clear, keyboard/drag/drop, and disabled interactions', () => {
     const onChange = jest.fn();
     const onClear = jest.fn();
     const { rerender } = render(
@@ -366,35 +326,29 @@ describe('form-control atoms', () => {
     expect(zone).toBeDefined();
     expect(input.getAttribute('aria-describedby')).toContain('file-interactions-hint');
 
-    // Click zone triggers input click
     const clickSpy = jest.spyOn(input, 'click').mockImplementation(() => {});
     if (zone) {
       fireEvent.click(zone);
       expect(clickSpy).toHaveBeenCalled();
 
-      // Drag over and leave
       fireEvent.dragOver(zone, { dataTransfer: { files: [] } });
       expect(zone.className).toContain('cl-file-picker--drag-active');
       fireEvent.dragLeave(zone);
       expect(zone.className).not.toContain('cl-file-picker--drag-active');
 
-      // Drop files
       const file = new File(['content'], 'test.png', { type: 'image/png' });
       fireEvent.drop(zone, { dataTransfer: { files: [file] } });
       expect(onChange).toHaveBeenCalled();
     }
 
-    // Input change event
     const file2 = new File(['content2'], 'test2.png', { type: 'image/png' });
     fireEvent.change(input, { target: { files: [file2] } });
     expect(onChange).toHaveBeenCalled();
 
-    // Clear files
     const clearBtn = screen.getByRole('button', { name: /Clear selected file/ });
     fireEvent.click(clearBtn);
     expect(onClear).toHaveBeenCalled();
 
-    // Disabled state
     rerender(
       <FilePicker
         id="file-interactions"
@@ -412,38 +366,6 @@ describe('form-control atoms', () => {
       fireEvent.dragOver(zone, { dataTransfer: { files: [] } });
       fireEvent.drop(zone, { dataTransfer: { files: [file] } });
     }
-  });
-
-  it('shows the active option badge on the styled trigger', () => {
-    const { container } = render(
-      <Select
-        aria-label="Language"
-        onValueChange={() => {}}
-        options={[
-          { value: 'en', label: 'English', badge: 'EN' },
-          { value: 'es', label: 'Español', badge: 'ES' },
-        ]}
-        value="en"
-      />,
-    );
-    const trigger = container.querySelector('button.cl-select');
-    expect(trigger).not.toBeNull();
-    expect(within(trigger as HTMLElement).getByText('EN')).toBeDefined();
-  });
-
-  it('keeps the active option badge off the trigger when asked to', () => {
-    const { container } = render(
-      <Select
-        aria-label="Slot"
-        badgeInTrigger={false}
-        onValueChange={() => {}}
-        options={[{ value: 'a', label: '19:00 · Cancha', badge: '1/2' }]}
-        value="a"
-      />,
-    );
-    const trigger = container.querySelector('button.cl-select') as HTMLElement;
-    expect(within(trigger).queryByText('1/2')).toBeNull();
-    expect(within(trigger).getByText('19:00 · Cancha')).toBeDefined();
   });
 
   it('exercises Select DOM interop shims for innerHTML, querySelectorAll, and option change', () => {
@@ -477,45 +399,28 @@ describe('form-control atoms', () => {
 });
 
 describe('Form', () => {
-  it('renders a <form> element and calls onSubmit', () => {
+  it('renders a direct <form> with no wrapper, passes noValidate, and calls onSubmit', () => {
     const onSubmit = jest.fn((event: React.FormEvent) => event.preventDefault());
     const { container } = render(
-      <Form onSubmit={onSubmit}>
+      <Form noValidate onSubmit={onSubmit}>
         <button type="submit">Go</button>
       </Form>,
     );
     const form = container.querySelector('form');
     expect(form).not.toBeNull();
     expect(form?.className).toContain('cl-form');
-    fireEvent.submit(form as HTMLFormElement);
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-  });
-
-  it('adds no wrapper, so it starts at its parent’s left edge', () => {
-    const { container } = render(
-      <Form>
-        <span>x</span>
-      </Form>,
-    );
-    const form = container.querySelector('form');
     expect(form?.parentElement).toBe(container);
     expect(container.querySelector('.cl-container')).toBeNull();
     expect(form?.getAttribute('style')).toBeNull();
-  });
-
-  it('passes noValidate through to the native element', () => {
-    const { container } = render(
-      <Form noValidate>
-        <span>x</span>
-      </Form>,
-    );
-    expect(container.querySelector('form')?.noValidate).toBe(true);
+    expect(form?.noValidate).toBe(true);
+    fireEvent.submit(form as HTMLFormElement);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('Card compound subparts', () => {
-  it('renders header/title/description/content/footer as one composed card', () => {
-    render(
+  it('renders header/title/description/content/footer, chamfer override, region role, and CardSection', () => {
+    const { rerender } = render(
       <Card>
         <CardHeader>
           <CardTitle>Título</CardTitle>
@@ -529,10 +434,8 @@ describe('Card compound subparts', () => {
     expect(screen.getByText('Descripción').className).toContain('cl-card__description');
     expect(screen.getByText('Contenido').className).toContain('cl-card__content');
     expect(screen.getByText('Pie').className).toContain('cl-card__footer');
-  });
 
-  it('handles Card chamfer override, region role, and CardSection', () => {
-    render(
+    rerender(
       <Card className="cl-chamfer" aria-label="Region Card">
         <CardSection>Band content</CardSection>
       </Card>,
@@ -590,76 +493,66 @@ describe('form-control native theme contract', () => {
 describe('Button atom CTA treatments', () => {
   const VARIANTS = ['primary', 'secondary', 'destructive', 'destructive-outline'] as const;
 
-  it.each(VARIANTS)('renders the %s variant class', (variant) => {
-    render(<Button variant={variant}>Publish</Button>);
-    expect(screen.getByRole('button', { name: 'Publish' }).className).toContain(
-      `cl-btn--${variant}`,
-    );
-  });
-
-  it('carries the chamfered control geometry on every variant', () => {
-    render(
+  it('renders every variant class, chamfered control geometry, defaults, and caller chamfer override', () => {
+    const { rerender } = render(
       <>
         {VARIANTS.map((variant) => (
           <Button key={variant} variant={variant}>
             {variant}
           </Button>
         ))}
+        <Button>DefaultPublish</Button>
       </>,
     );
     for (const variant of VARIANTS) {
       const className = screen.getByRole('button', { name: variant }).className;
+      expect(className).toContain(`cl-btn--${variant}`);
       expect(className).toContain('cl-chamfer');
       expect(className).toContain('cl-chamfer--control');
     }
-  });
+    const defaultClass = screen.getByRole('button', { name: 'DefaultPublish' }).className;
+    expect(defaultClass).toContain('cl-btn--primary');
+    expect(defaultClass).toContain('cl-focusable');
 
-  it('does not double-apply chamfer when the caller supplies its own', () => {
-    render(<Button className="cl-chamfer cl-chamfer--tr">Publish</Button>);
-    const className = screen.getByRole('button', { name: 'Publish' }).className;
-    expect(className.match(/cl-chamfer(?![\w-])/g)).toHaveLength(1);
-    expect(className).toContain('cl-chamfer--tr');
-  });
-
-  it('defaults to the primary variant and stays keyboard-focusable', () => {
-    render(<Button>Publish</Button>);
-    const className = screen.getByRole('button', { name: 'Publish' }).className;
-    expect(className).toContain('cl-btn--primary');
-    expect(className).toContain('cl-focusable');
+    rerender(<Button className="cl-chamfer cl-chamfer--tr">Publish</Button>);
+    const customClass = screen.getByRole('button', { name: 'Publish' }).className;
+    expect(customClass.match(/cl-chamfer(?![\w-])/g)).toHaveLength(1);
+    expect(customClass).toContain('cl-chamfer--tr');
   });
 });
 
 describe('LinkButton atom: Button styling on a real anchor', () => {
   const VARIANTS = ['primary', 'secondary', 'destructive', 'destructive-outline'] as const;
 
-  it.each(VARIANTS)('renders the %s variant class on an <a>', (variant) => {
-    render(
-      <LinkButton href="/somewhere" variant={variant}>
-        Go
-      </LinkButton>,
+  it('renders every variant class, defaults, chamfered geometry, and caller chamfer override on <a>', () => {
+    const { rerender } = render(
+      <>
+        {VARIANTS.map((variant) => (
+          <LinkButton key={variant} href={`/${variant}`} variant={variant}>
+            {variant}
+          </LinkButton>
+        ))}
+        <LinkButton href="/somewhere">DefaultGo</LinkButton>
+      </>,
     );
-    const link = screen.getByRole('link', { name: 'Go' });
-    expect(link.className).toContain(`cl-btn--${variant}`);
-    expect(link.getAttribute('href')).toBe('/somewhere');
-  });
+    for (const variant of VARIANTS) {
+      const link = screen.getByRole('link', { name: variant });
+      expect(link.className).toContain(`cl-btn--${variant}`);
+      expect(link.getAttribute('href')).toBe(`/${variant}`);
+    }
+    const defaultClass = screen.getByRole('link', { name: 'DefaultGo' }).className;
+    expect(defaultClass).toContain('cl-btn--primary');
+    expect(defaultClass).toContain('cl-chamfer');
+    expect(defaultClass).toContain('cl-chamfer--control');
+    expect(defaultClass).toContain('cl-focusable');
 
-  it('defaults to the primary variant, carries the chamfered geometry, and stays keyboard-focusable', () => {
-    render(<LinkButton href="/somewhere">Go</LinkButton>);
-    const className = screen.getByRole('link', { name: 'Go' }).className;
-    expect(className).toContain('cl-btn--primary');
-    expect(className).toContain('cl-chamfer');
-    expect(className).toContain('cl-chamfer--control');
-    expect(className).toContain('cl-focusable');
-  });
-
-  it('does not double-apply chamfer when the caller supplies its own', () => {
-    render(
+    rerender(
       <LinkButton className="cl-chamfer cl-chamfer--tr" href="/somewhere">
         Go
       </LinkButton>,
     );
-    const className = screen.getByRole('link', { name: 'Go' }).className;
-    expect(className.match(/cl-chamfer(?![\w-])/g)).toHaveLength(1);
-    expect(className).toContain('cl-chamfer--tr');
+    const customClass = screen.getByRole('link', { name: 'Go' }).className;
+    expect(customClass.match(/cl-chamfer(?![\w-])/g)).toHaveLength(1);
+    expect(customClass).toContain('cl-chamfer--tr');
   });
 });

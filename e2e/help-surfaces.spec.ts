@@ -21,57 +21,58 @@ const CONTROL_HELP_PATHS = [
   'zone-groups',
   'promotion-plan',
   'platform-administration',
-];
+] as const;
 
-test.describe('every control-panel help link resolves to a real, current page', () => {
-  for (const helpPath of CONTROL_HELP_PATHS) {
-    test(`/help/control/${helpPath}/ renders`, async ({ page }) => {
-      const pageErrors: string[] = [];
-      page.on('pageerror', (error) => pageErrors.push(error.message));
+for (const [label, slice] of [
+  ['core management', CONTROL_HELP_PATHS.slice(0, 8)],
+  ['competition and administration', CONTROL_HELP_PATHS.slice(8)],
+] as const) {
+  test(`control-panel ${label} help pages resolve and render declared roles`, async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
 
-      const response = await page.goto(`/help/control/${helpPath}/`);
-      expect(response?.ok()).toBe(true);
-      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-      expect(pageErrors).toEqual([]);
-    });
-  }
-});
+    for (const helpPath of slice) {
+      await test.step(`/help/control/${helpPath}/`, async () => {
+        const response = await page.goto(`/help/control/${helpPath}/`);
+        expect(response?.ok()).toBe(true);
+        await expect.soft(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
-test('a help page renders its declared roles visibly, not only in frontmatter', async ({
-  page,
-}) => {
-  await page.goto('/help/control/platform-administration/');
-  await expect(page.getByRole('heading', { name: 'Platform administration' })).toBeVisible();
+        if (helpPath === 'platform-administration') {
+          await expect
+            .soft(page.getByRole('heading', { name: 'Platform administration' }))
+            .toBeVisible();
+          const main = page.locator('main');
+          await expect.soft(main.getByText('For roles:')).toBeVisible();
+          await expect.soft(main.getByText('Super-admin', { exact: true })).toBeVisible();
+        } else if (helpPath === 'roles-permissions') {
+          const main = page.locator('main');
+          await expect.soft(main.getByText('For roles:')).toBeVisible();
+          await expect.soft(main.getByText('Admin', { exact: true })).toBeVisible();
+          await expect.soft(main.getByText('Broadcaster', { exact: true })).toHaveCount(0);
+        }
+      });
+    }
 
-  // The role badge is real page content in the accessible tree, not a
-  // tooltip or attribute a reader would never see. Scoped to the article
-  // body: the left sidebar also links to every role's own manual page by
-  // the same name, which would otherwise match twice.
-  const main = page.locator('main');
-  await expect(main.getByText('For roles:')).toBeVisible();
-  await expect(main.getByText('Super-admin', { exact: true })).toBeVisible();
-});
-
-test('a page whose declared roles do not include broadcaster does not claim one it does not declare', async ({
-  page,
-}) => {
-  await page.goto('/help/control/roles-permissions/');
-  const main = page.locator('main');
-  await expect(main.getByText('For roles:')).toBeVisible();
-  await expect(main.getByText('Admin', { exact: true })).toBeVisible();
-  await expect(main.getByText('Broadcaster', { exact: true })).toHaveCount(0);
-});
+    expect(pageErrors).toEqual([]);
+  });
+}
 
 test('the series and schedule pages are reachable and render in a non-English locale', async ({
   page,
 }) => {
-  const seriesResponse = await page.goto('/es/help/control/series/');
-  expect(seriesResponse?.ok()).toBe(true);
-  await expect(page.getByRole('heading', { name: 'Series de varios partidos' })).toBeVisible();
-  await expect(page.getByText('Para roles:')).toBeVisible();
+  await test.step('/es/help/control/series/', async () => {
+    const seriesResponse = await page.goto('/es/help/control/series/');
+    expect(seriesResponse?.ok()).toBe(true);
+    await expect
+      .soft(page.getByRole('heading', { name: 'Series de varios partidos' }))
+      .toBeVisible();
+    await expect.soft(page.getByText('Para roles:')).toBeVisible();
+  });
 
-  const scheduleResponse = await page.goto('/es/help/control/schedule/');
-  expect(scheduleResponse?.ok()).toBe(true);
-  await expect(page.getByRole('heading', { name: 'Horarios', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /Grano de partido/i })).toBeVisible();
+  await test.step('/es/help/control/schedule/', async () => {
+    const scheduleResponse = await page.goto('/es/help/control/schedule/');
+    expect(scheduleResponse?.ok()).toBe(true);
+    await expect.soft(page.getByRole('heading', { name: 'Horarios', level: 1 })).toBeVisible();
+    await expect.soft(page.getByRole('heading', { name: /Grano de partido/i })).toBeVisible();
+  });
 });

@@ -124,60 +124,47 @@ test.beforeEach(() => {
 
 const MATCH_URL = `/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}/stages/1/matches/5`;
 
-test('a live match shows each counter per side and the penalty counting down', async ({ page }) => {
-  await page.goto(MATCH_URL);
-
-  const counters = page.locator('.cl-match-counters');
-  await expect(counters).toContainText('Team fouls');
-  await expect(counters).toContainText('Club Andes, Team fouls: 3, warning');
-  await expect(counters).toContainText('Deportivo Sur, Team fouls: 1');
-  await expect(counters).toContainText('Club Andes, Timeouts: 1 of 1, warning');
-  await expect(counters).toContainText('Deportivo Sur, Timeouts: 0 of 1');
-
-  const penalty = page.locator('.cl-match-penalty time');
-  await expect(penalty).toContainText('Deportivo Sur:');
-  await expect(penalty).toContainText('suspension');
-  // The remaining time falls without a reload.
-  await expect(penalty).toHaveText(/Deportivo Sur: 01:5\d suspension/, { timeout: 5000 });
-});
-
-test('a counter at its warning value is marked with a text cue, not colour alone', async ({
-  page,
-}) => {
-  await page.goto(MATCH_URL);
-
-  // Three team fouls against a warning value of three.
-  const warning = page.locator('.cl-match-counter--warning').first();
-  await expect(warning).toContainText('Club Andes, Team fouls: 3, warning');
-  await expect(warning.locator('.cl-visually-hidden')).toHaveText(
-    'Club Andes, Team fouls: 3, warning',
-  );
-});
-
-test('a finished match keeps the match-scope totals and no penalty', async ({ page }) => {
-  reportBody = report('final', [TEAM_FOULS], []);
-  await page.goto(MATCH_URL);
-
-  await expect(page.locator('.cl-match-counters')).toContainText('Team fouls');
-  await expect(page.locator('.cl-match-counters')).toContainText(
-    'Club Andes, Team fouls: 3, warning',
-  );
-  await expect(page.locator('.cl-match-counters')).not.toContainText('Timeouts');
-  await expect(page.locator('.cl-match-penalty')).toHaveCount(0);
-});
-
-test.describe('on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  test('the counters wrap within the screen without horizontal scroll', async ({ page }) => {
+test('live, warning, phone wrap, and finished match counters render cleanly', async ({ page }) => {
+  await test.step('live match shows counters per side, warning text cue, and counting-down penalty', async () => {
     await page.goto(MATCH_URL);
+    const counters = page.locator('.cl-match-counters');
+    await expect.soft(counters).toContainText('Team fouls');
+    await expect.soft(counters).toContainText('Club Andes, Team fouls: 3, warning');
+    await expect.soft(counters).toContainText('Deportivo Sur, Team fouls: 1');
+    await expect.soft(counters).toContainText('Club Andes, Timeouts: 1 of 1, warning');
+    await expect.soft(counters).toContainText('Deportivo Sur, Timeouts: 0 of 1');
+
+    const warning = page.locator('.cl-match-counter--warning').first();
+    await expect.soft(warning).toContainText('Club Andes, Team fouls: 3, warning');
+    await expect
+      .soft(warning.locator('.cl-visually-hidden'))
+      .toHaveText('Club Andes, Team fouls: 3, warning');
+
+    const penalty = page.locator('.cl-match-penalty time');
+    await expect.soft(penalty).toContainText('Deportivo Sur:');
+    await expect.soft(penalty).toContainText('suspension');
+    await expect.soft(penalty).toHaveText(/Deportivo Sur: 01:5\d suspension/, { timeout: 5000 });
+  });
+
+  await test.step('counters wrap on a phone without horizontal scroll', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator('.cl-match-counters')).toBeVisible();
-
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
-    expect(overflow).toBeLessThanOrEqual(0);
+    expect.soft(overflow).toBeLessThanOrEqual(0);
+  });
+
+  await test.step('finished match keeps match-scope totals and no penalty', async () => {
+    reportBody = report('final', [TEAM_FOULS], []);
+    await page.goto(MATCH_URL);
+    await expect.soft(page.locator('.cl-match-counters')).toContainText('Team fouls');
+    await expect
+      .soft(page.locator('.cl-match-counters'))
+      .toContainText('Club Andes, Team fouls: 3, warning');
+    await expect.soft(page.locator('.cl-match-counters')).not.toContainText('Timeouts');
+    await expect.soft(page.locator('.cl-match-penalty')).toHaveCount(0);
   });
 });
 
@@ -228,89 +215,90 @@ async function pushPublicEvent(
 }
 
 test.describe('live updates on the match page', () => {
-  test('a counted recording updates the counter without a reload', async ({ page }) => {
+  test('live SSE updates counters, adds timed penalties, and finalizes segment/penalties without reload', async ({
+    page,
+  }) => {
     test.setTimeout(30_000);
     await mockControllablePublicStream(page);
     await page.goto(MATCH_URL);
     await expect(page.locator('.cl-match-counters')).toContainText(
       'Club Andes, Team fouls: 3, warning',
     );
-
-    liveBody = {
-      matches: [
-        {
-          ...LIVE_MATCH,
-          counters: [
-            {
-              ...TEAM_FOULS,
-              values: [
-                { entrantId: HOME_ID, value: 4 },
-                { entrantId: AWAY_ID, value: 1 },
-              ],
-            },
-            TIMEOUTS,
-          ],
-          activePenalties: [SUSPENSION],
-        },
-      ],
-    };
-    await pushPublicEvent(
-      page,
-      'match.event-recorded',
-      { matchId: 'match-5', definitionCode: 'team-foul', side: HOME_ID },
-      2,
-    );
-    await expect(page.locator('.cl-match-counters')).toContainText(
-      'Club Andes, Team fouls: 4, warning',
-      {
-        timeout: 3000,
-      },
-    );
-  });
-
-  test('a timed-penalty recording makes the penalty appear, counting down', async ({ page }) => {
-    test.setTimeout(30_000);
-    await mockControllablePublicStream(page);
-    await page.goto(MATCH_URL);
     await expect(page.locator('.cl-match-penalty')).toHaveCount(1);
 
-    liveBody = {
-      matches: [
-        {
-          ...LIVE_MATCH,
-          activePenalties: [
-            SUSPENSION,
-            { timerId: 'timer-2', entrantId: HOME_ID, remainingSeconds: 180 },
-          ],
-        },
-      ],
-    };
-    await pushPublicEvent(
-      page,
-      'match.event-recorded',
-      { matchId: 'match-5', definitionCode: 'sin-bin', side: HOME_ID },
-      2,
-    );
-    await expect(
-      page.locator('.cl-match-penalty', { hasText: /Club Andes: 0[23]:\d\d suspension/ }),
-    ).toHaveCount(1, { timeout: 3000 });
-    await expect(page.locator('.cl-match-penalty')).toHaveCount(2);
-  });
-
-  test('match.finalized removes the segment counters and the penalties', async ({ page }) => {
-    test.setTimeout(30_000);
-    await mockControllablePublicStream(page);
-    await page.goto(MATCH_URL);
-    await expect(page.locator('.cl-match-counters')).toContainText('Timeouts');
-    await expect(page.locator('.cl-match-penalty')).toHaveCount(1);
-
-    await pushPublicEvent(page, 'match.finalized', { matchId: 'match-5', result: {} }, 3);
-    await expect(page.locator('.cl-match-counters')).not.toContainText('Timeouts', {
-      timeout: 3000,
+    await test.step('counted event updates counter without reload', async () => {
+      liveBody = {
+        matches: [
+          {
+            ...LIVE_MATCH,
+            counters: [
+              {
+                ...TEAM_FOULS,
+                values: [
+                  { entrantId: HOME_ID, value: 4 },
+                  { entrantId: AWAY_ID, value: 1 },
+                ],
+              },
+              TIMEOUTS,
+            ],
+            activePenalties: [SUSPENSION],
+          },
+        ],
+      };
+      await pushPublicEvent(
+        page,
+        'match.event-recorded',
+        { matchId: 'match-5', definitionCode: 'team-foul', side: HOME_ID },
+        2,
+      );
+      await expect(page.locator('.cl-match-counters')).toContainText(
+        'Club Andes, Team fouls: 4, warning',
+        { timeout: 3000 },
+      );
     });
-    await expect(page.locator('.cl-match-penalty')).toHaveCount(0);
-    // The match-scope total stays as the final tally.
-    await expect(page.locator('.cl-match-counters')).toContainText('Team fouls');
+
+    await test.step('timed-penalty event adds penalty counting down', async () => {
+      liveBody = {
+        matches: [
+          {
+            ...LIVE_MATCH,
+            counters: [
+              {
+                ...TEAM_FOULS,
+                values: [
+                  { entrantId: HOME_ID, value: 4 },
+                  { entrantId: AWAY_ID, value: 1 },
+                ],
+              },
+              TIMEOUTS,
+            ],
+            activePenalties: [
+              SUSPENSION,
+              { timerId: 'timer-2', entrantId: HOME_ID, remainingSeconds: 180 },
+            ],
+          },
+        ],
+      };
+      await pushPublicEvent(
+        page,
+        'match.event-recorded',
+        { matchId: 'match-5', definitionCode: 'sin-bin', side: HOME_ID },
+        3,
+      );
+      await expect(
+        page.locator('.cl-match-penalty', { hasText: /Club Andes: 0[23]:\d\d suspension/ }),
+      ).toHaveCount(1, { timeout: 3000 });
+      await expect(page.locator('.cl-match-penalty')).toHaveCount(2);
+    });
+
+    await test.step('match.finalized removes segment counters and penalties while keeping match totals', async () => {
+      await pushPublicEvent(page, 'match.finalized', { matchId: 'match-5', result: {} }, 4);
+      await expect(page.locator('.cl-match-counters')).not.toContainText('Timeouts', {
+        timeout: 3000,
+      });
+      await expect(page.locator('.cl-match-penalty')).toHaveCount(0);
+      await expect(page.locator('.cl-match-counters')).toContainText('Team fouls');
+    });
   });
 });
 

@@ -820,51 +820,52 @@ describe('PreferencesPage', () => {
     await expectFirstReadFailure();
   });
 
-  it('renders the formatted storage usage in MB and GB', async () => {
-    (globalThis.fetch as jest.Mock<typeof fetch>).mockResolvedValueOnce({
+  it('renders the formatted storage usage in MB, GB, and zero state', async () => {
+    const emptyFetch = {
       ok: true,
       json: async () => [],
-    } as any);
-    const client = stubClient({
-      getOrganization: () => Promise.resolve(organization),
-      getStorageUsage: () =>
-        Promise.resolve({
-          totalBytes: 142 * 1024 * 1024,
-          objectCount: 38,
-        }),
-    });
+    } as any;
+    (globalThis.fetch as jest.Mock<typeof fetch>).mockResolvedValue(emptyFetch);
+    const makeOrg = (alias: string): OrganizationResponse => ({ ...organization, alias });
+    const makeClient = (alias: string, totalBytes: number, objectCount: number) =>
+      stubClient({
+        getOrganization: () => Promise.resolve(makeOrg(alias)),
+        getStorageUsage: () => Promise.resolve({ totalBytes, objectCount }),
+      });
 
-    render(
+    const { rerender } = render(
       <ControlIntl locale="en">
-        <PreferencesPage isOrganizationPage client={client} organizationAlias="liga-mendocina" />
+        <PreferencesPage
+          isOrganizationPage
+          client={makeClient('org-mb', 142 * 1024 * 1024, 38)}
+          organizationAlias="org-mb"
+        />
       </ControlIntl>,
     );
-
     expect(await screen.findByText('Storage usage')).toBeDefined();
     expect(await screen.findByText('142 MB across 38 files')).toBeDefined();
-  });
 
-  it('renders storage usage formatted dynamically in GB when over 1024 MB', async () => {
-    (globalThis.fetch as jest.Mock<typeof fetch>).mockResolvedValueOnce({
-      ok: true,
-      json: async () => [],
-    } as any);
-    const client = stubClient({
-      getOrganization: () => Promise.resolve(organization),
-      getStorageUsage: () =>
-        Promise.resolve({
-          totalBytes: 1610612736, // 1.5 GB
-          objectCount: 120,
-        }),
-    });
-
-    render(
+    rerender(
       <ControlIntl locale="en">
-        <PreferencesPage isOrganizationPage client={client} organizationAlias="liga-mendocina" />
+        <PreferencesPage
+          isOrganizationPage
+          client={makeClient('org-gb', 1610612736, 120)}
+          organizationAlias="org-gb"
+        />
       </ControlIntl>,
     );
-
     expect(await screen.findByText('1.5 GB across 120 files')).toBeDefined();
+
+    rerender(
+      <ControlIntl locale="en">
+        <PreferencesPage
+          isOrganizationPage
+          client={makeClient('org-zero', 0, 0)}
+          organizationAlias="org-zero"
+        />
+      </ControlIntl>,
+    );
+    expect(await screen.findByText('0 MB across 0 files')).toBeDefined();
   });
 
   it('lists an unreferenced object and deletes it, dropping the usage total by its size', async () => {
@@ -965,29 +966,6 @@ describe('PreferencesPage', () => {
     expect(await screen.findByText('The request could not be completed. Try again.')).toBeDefined();
   });
 
-  it('renders zero-state storage usage correctly', async () => {
-    (globalThis.fetch as jest.Mock<typeof fetch>).mockResolvedValueOnce({
-      ok: true,
-      json: async () => [],
-    } as any);
-    const client = stubClient({
-      getOrganization: () => Promise.resolve(organization),
-      getStorageUsage: () =>
-        Promise.resolve({
-          totalBytes: 0,
-          objectCount: 0,
-        }),
-    });
-
-    render(
-      <ControlIntl locale="en">
-        <PreferencesPage isOrganizationPage client={client} organizationAlias="liga-mendocina" />
-      </ControlIntl>,
-    );
-
-    expect(await screen.findByText('0 MB across 0 files')).toBeDefined();
-  });
-
   it('surfaces an error when storage usage fails to load', async () => {
     (globalThis.fetch as jest.Mock<typeof fetch>).mockResolvedValueOnce({
       ok: true,
@@ -1044,6 +1022,15 @@ describe('PreferencesPage', () => {
       );
 
       const name = await screen.findByDisplayValue('Liga Mendocina');
+      expect(
+        screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
+      ).toEqual([
+        'Organization identity',
+        'Storage usage',
+        'Statistics rebuild',
+        'Personal Access Tokens',
+      ]);
+      expect(screen.queryByRole('combobox', { name: 'Theme' })).toBeNull();
       expect(screen.queryByText(/unsaved change/)).toBeNull();
       fireEvent.change(name, { target: { value: 'Liga Cuyana' } });
       fireEvent.change(screen.getByRole('combobox', { name: 'Primary language' }), {
@@ -1158,33 +1145,7 @@ describe('PreferencesPage', () => {
       expect(screen.queryByText(/Only the .* can/)).toBeNull();
     });
 
-    it('puts Identity first and offers no theme control on the organization screen', async () => {
-      const client = stubClient({
-        listMyOrganizations: () => Promise.resolve(member('admin')),
-        getOrganization: () => Promise.resolve(organization),
-        getStorageUsage: () => Promise.resolve({ totalBytes: 0, objectCount: 0 }),
-        listUnreferencedObjects: () => Promise.resolve([]),
-      });
-
-      render(
-        <ControlIntl locale="en">
-          <PreferencesPage isOrganizationPage client={client} organizationAlias="liga-mendocina" />
-        </ControlIntl>,
-      );
-
-      await screen.findByDisplayValue('Liga Mendocina');
-      expect(
-        screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-      ).toEqual([
-        'Organization identity',
-        'Storage usage',
-        'Statistics rebuild',
-        'Personal Access Tokens',
-      ]);
-      expect(screen.queryByRole('combobox', { name: 'Theme' })).toBeNull();
-    });
-
-    it('is a personal page of its own: theme and tokens, and no organization read', async () => {
+    it('is a personal page of its own: theme, tokens without duplicate create CTA, and no organization read', async () => {
       const listMyOrganizations = jest.fn(() => Promise.resolve(member('admin')));
       const getOrganization = jest.fn(() => Promise.resolve(organization));
       const getStorageUsage = jest.fn(() => Promise.resolve({ totalBytes: 0, objectCount: 0 }));
@@ -1199,23 +1160,14 @@ describe('PreferencesPage', () => {
       expect(await screen.findByRole('heading', { name: 'Appearance' })).toBeDefined();
       expect(screen.getByRole('combobox', { name: 'Theme' })).toBeDefined();
       expect(screen.getByRole('heading', { name: 'Personal Access Tokens' })).toBeDefined();
+      expect(await screen.findByText('No active personal access tokens.')).toBeDefined();
+      expect(screen.queryByRole('button', { name: 'Create token' })).toBeNull();
       expect(screen.queryByRole('heading', { name: 'Organization identity' })).toBeNull();
       expect(screen.queryByRole('heading', { name: 'Storage usage' })).toBeNull();
       expect(screen.queryByRole('heading', { name: 'Statistics rebuild' })).toBeNull();
       expect(listMyOrganizations).not.toHaveBeenCalled();
       expect(getOrganization).not.toHaveBeenCalled();
       expect(getStorageUsage).not.toHaveBeenCalled();
-    });
-
-    it('leaves the empty token list without a second create button', async () => {
-      render(
-        <ControlIntl locale="en">
-          <PreferencesPage client={stubClient({})} />
-        </ControlIntl>,
-      );
-
-      expect(await screen.findByText('No active personal access tokens.')).toBeDefined();
-      expect(screen.queryByRole('button', { name: 'Create token' })).toBeNull();
     });
   });
 });

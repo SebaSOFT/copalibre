@@ -147,32 +147,49 @@ const SCREENS = [
   ['wizard', `/control/${ORG_ALIAS}/tournaments/new`],
 ] as const;
 
+async function navigateInControl(page: Page, target: string): Promise<void> {
+  const previousTitle = await page.title();
+  await page.evaluate((nextPath) => {
+    history.pushState({}, '', nextPath);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, target);
+  await expect.poll(() => new URL(page.url()).pathname).toBe(target);
+  await expect.poll(() => page.title()).not.toBe(previousTitle);
+}
+
 for (const language of LANGUAGES) {
-  for (const [screen, target] of SCREENS) {
-    for (const [viewportName, viewport] of VIEWPORTS) {
-      test(`the ${screen} screen has no horizontal page overflow and passes the axe scan at ${viewportName} width in ${language}`, async ({
-        page,
-      }) => {
-        await mockApi(page);
-        await page.setViewportSize(viewport);
-        await open(page, target, language);
-        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-        await expectCompleteHeadingOutline(page, `${screen} in ${language}`);
+  test(`setup screens pass overflow, outline, and axe checks at desktop and mobile in ${language}`, async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await page.setViewportSize(MOBILE);
+    await open(page, SCREENS[0][1], language);
 
-        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-        expect(scrollWidth).toBeLessThanOrEqual(viewport.width);
+    for (const [index, [screen, target]] of SCREENS.entries()) {
+      if (index > 0) await navigateInControl(page, target);
+      for (const [viewportName, viewport] of VIEWPORTS) {
+        await test.step(`${screen} (${viewportName}, ${language})`, async () => {
+          await page.setViewportSize(viewport);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await expectCompleteHeadingOutline(page, `${screen} in ${language} (${viewportName})`);
 
-        const { violations } = await new AxeBuilder({ page }).analyze();
-        expect(
-          violations.map(({ id, impact, nodes }) => ({
-            id,
-            impact,
-            targets: nodes.map(({ target: node }) => node),
-          })),
-        ).toEqual([]);
-      });
+          const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+          expect.soft(scrollWidth).toBeLessThanOrEqual(viewport.width);
+
+          const { violations } = await new AxeBuilder({ page }).analyze();
+          expect
+            .soft(
+              violations.map(({ id, impact, nodes }) => ({
+                id,
+                impact,
+                targets: nodes.map(({ target: node }) => node),
+              })),
+            )
+            .toEqual([]);
+        });
+      }
     }
-  }
+  });
 }
 
 test('the ruleset shows the unsaved bar for two edits, Reset restores them and Save sends only the changes', async ({
@@ -205,62 +222,62 @@ test('the ruleset shows the unsaved bar for two edits, Reset restores them and S
   expect(saved).toEqual([{ 'scoring.pointsPerWin': 5 }]);
 });
 
-test('the creation wizard names the next step once the first step is complete', async ({
+test('the wizard lays out the responsive emblem split and advances when step 1 is complete', async ({
   page,
 }) => {
   await mockApi(page);
   await page.setViewportSize(DESKTOP);
   await open(page, SCREENS[2][1], 'es');
 
-  await expect(page.getByText('Siguiente: Privacidad')).toBeVisible();
-  await page.getByLabel('Nombre', { exact: true }).fill('Apertura 2026');
-  await page.getByLabel('Alias').fill('apertura-2026');
-  await page.getByRole('button', { name: 'Continuar al siguiente paso' }).click();
+  await test.step('desktop 4/8 split and 768px restack', async () => {
+    const split = page.locator('.cl-wizard-step-split');
+    const emblem = split.locator(':scope > :nth-child(1)');
+    const fields = split.locator(':scope > :nth-child(2)');
+    await expect(emblem.getByLabel('Subir escudo', { exact: false })).toBeVisible();
+    await expect(fields.getByLabel('Nombre', { exact: true })).toBeVisible();
+    await expect(fields.getByLabel('Alias')).toBeVisible();
 
-  await expect(page.getByText('Siguiente: Disciplina')).toBeVisible();
-});
+    const [emblemBox, fieldsBox] = await Promise.all([emblem.boundingBox(), fields.boundingBox()]);
+    if (emblemBox === null || fieldsBox === null) throw new Error('step 1 panes are not laid out');
+    // The 4/8 media-form split: the emblem column first and half as wide as the fields column.
+    expect.soft(emblemBox.x + emblemBox.width).toBeLessThanOrEqual(fieldsBox.x);
+    expect.soft(fieldsBox.width).toBeGreaterThan(emblemBox.width * 1.6);
+    expect.soft(fieldsBox.width).toBeLessThan(emblemBox.width * 2.4);
 
-test('the wizard sets the emblem beside the name fields at desktop width and above them on a phone', async ({
-  page,
-}) => {
-  await mockApi(page);
-  await page.setViewportSize(DESKTOP);
-  await open(page, SCREENS[2][1], 'es');
-
-  const split = page.locator('.cl-wizard-step-split');
-  const emblem = split.locator(':scope > :nth-child(1)');
-  const fields = split.locator(':scope > :nth-child(2)');
-  await expect(emblem.getByLabel('Subir escudo', { exact: false })).toBeVisible();
-  await expect(fields.getByLabel('Nombre', { exact: true })).toBeVisible();
-  await expect(fields.getByLabel('Alias')).toBeVisible();
-
-  const [emblemBox, fieldsBox] = await Promise.all([emblem.boundingBox(), fields.boundingBox()]);
-  if (emblemBox === null || fieldsBox === null) throw new Error('step 1 panes are not laid out');
-  // The 4/8 media-form split: the emblem column first and half as wide as the fields column.
-  expect(emblemBox.x + emblemBox.width).toBeLessThanOrEqual(fieldsBox.x);
-  expect(fieldsBox.width).toBeGreaterThan(emblemBox.width * 1.6);
-  expect(fieldsBox.width).toBeLessThan(emblemBox.width * 2.4);
-
-  await page.setViewportSize({ width: 768, height: 900 });
-  const [stackedEmblem, stackedFields] = await Promise.all([
-    emblem.boundingBox(),
-    fields.boundingBox(),
-  ]);
-  if (stackedEmblem === null || stackedFields === null) throw new Error('step 1 did not restack');
-  expect(stackedEmblem.y + stackedEmblem.height).toBeLessThanOrEqual(stackedFields.y);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
-});
-
-for (const colorScheme of ['dark', 'light'] as const) {
-  test(`the tournament overview meets AA contrast in the ${colorScheme} theme`, async ({
-    page,
-  }) => {
-    await mockApi(page);
-    await page.emulateMedia({ colorScheme });
-    await open(page, `/control/${ORG_ALIAS}/tournaments/${TOURNAMENT_ALIAS}`, 'es');
-    await expect(page.locator('.cl-context-rail-header__scope').first()).toBeVisible();
-
-    const { violations } = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
-    expect(violations.map(({ nodes }) => nodes.map(({ target }) => target))).toEqual([]);
+    await page.setViewportSize({ width: 768, height: 900 });
+    const [stackedEmblem, stackedFields] = await Promise.all([
+      emblem.boundingBox(),
+      fields.boundingBox(),
+    ]);
+    if (stackedEmblem === null || stackedFields === null) throw new Error('step 1 did not restack');
+    expect.soft(stackedEmblem.y + stackedEmblem.height).toBeLessThanOrEqual(stackedFields.y);
+    expect
+      .soft(await page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(768);
   });
-}
+
+  await test.step('next-step label updates after step 1 fields are filled', async () => {
+    await page.setViewportSize(DESKTOP);
+    await expect(page.getByText('Siguiente: Privacidad')).toBeVisible();
+    await page.getByLabel('Nombre', { exact: true }).fill('Apertura 2026');
+    await page.getByLabel('Alias').fill('apertura-2026');
+    await page.getByRole('button', { name: 'Continuar al siguiente paso' }).click();
+    await expect(page.getByText('Siguiente: Disciplina')).toBeVisible();
+  });
+});
+
+test('the tournament overview meets AA contrast in dark and light themes', async ({ page }) => {
+  await mockApi(page);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page, `/control/${ORG_ALIAS}/tournaments/${TOURNAMENT_ALIAS}`, 'es');
+
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await test.step(`${colorScheme} theme AA contrast`, async () => {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator('.cl-context-rail-header__scope').first()).toBeVisible();
+
+      const { violations } = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+      expect.soft(violations.map(({ nodes }) => nodes.map(({ target }) => target))).toEqual([]);
+    });
+  }
+});

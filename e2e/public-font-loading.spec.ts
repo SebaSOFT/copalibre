@@ -104,78 +104,83 @@ async function hasMetricCompatibleFace(page: Page): Promise<boolean> {
 }
 
 test.describe('public fonts on a phone', () => {
-  for (const route of PERFORMANCE_ROUTES) {
-    test(`a font swap moves none of the page content: ${route}`, async ({ page }) => {
-      await page.goto('about:blank');
-      test.skip(
-        !process.env.CI && !(await hasMetricCompatibleFace(page)),
-        'No Arial, Liberation Sans, Arimo or Roboto installed (CI installs Liberation Sans).',
-      );
-      await page.setViewportSize(PHONE);
-      await recordLayoutShifts(page);
-      await delayFonts(page);
-      await page.goto(route);
-      await page.waitForLoadState('load');
-      await deferredFacesLoaded(page);
-      // Let the frame after the swap be laid out and reported.
-      await page.evaluate(
-        () =>
-          new Promise((resolveFrame) => requestAnimationFrame(() => setTimeout(resolveFrame, 100))),
-      );
-      expect(await page.evaluate(() => document.fonts.check('700 16px "Barlow Condensed"'))).toBe(
-        true,
-      );
+  test('a font swap moves none of the page content across performance routes', async ({ page }) => {
+    await page.goto('about:blank');
+    test.skip(
+      !process.env.CI && !(await hasMetricCompatibleFace(page)),
+      'No Arial, Liberation Sans, Arimo or Roboto installed (CI installs Liberation Sans).',
+    );
+    await page.setViewportSize(PHONE);
+    await recordLayoutShifts(page);
+    await delayFonts(page);
 
-      const shifts = await page.evaluate(
-        () => (window as unknown as { __layoutShifts: RecordedShift[] }).__layoutShifts,
-      );
-      const content = shifts.filter((shift) =>
-        shift.sources.some((source) => source.startsWith('main>')),
-      );
-      for (const shift of content) {
-        expect(shift.value, JSON.stringify(shifts)).toBeLessThanOrEqual(0.01);
-      }
-    });
-
-    test(`requests the heading face once and no fallback script face: ${route}`, async ({
-      page,
-    }) => {
-      const fonts: string[] = [];
-      page.on('request', (request) => {
-        if (request.resourceType() === 'font') fonts.push(new URL(request.url()).pathname);
-      });
-      await page.setViewportSize(PHONE);
-      await page.goto(route);
-      await page.waitForLoadState('load');
-      await page.evaluate(() => document.fonts.ready);
-
-      expect(fonts.filter((path) => HEADING_FACE.test(path))).toHaveLength(1);
-      expect(fonts.filter((path) => FALLBACK_SCRIPT_FACES.test(path))).toEqual([]);
-    });
-
-    test(`requests no deferred Latin face before the first paint: ${route}`, async ({ page }) => {
-      await page.setViewportSize(PHONE);
-      await page.goto(route);
-      await page.waitForLoadState('load');
-      await deferredFacesLoaded(page);
-
-      const timing = await page.evaluate(() => ({
-        // The page adds the deferred stylesheet once a frame has painted: its first paint.
-        paint:
-          performance.getEntriesByName('first-paint')[0]?.startTime ?? Number.POSITIVE_INFINITY,
-        fonts: performance
-          .getEntriesByType('resource')
-          .filter((entry) => /\.woff2$/.test(new URL(entry.name).pathname))
-          .map((entry) => ({ path: new URL(entry.name).pathname, start: entry.startTime })),
-      }));
-      const deferred = timing.fonts.filter((font) => DEFERRED_LATIN_FACES.test(font.path));
-      // The page uses them: they arrive, only after it painted.
-      expect(deferred.length).toBeGreaterThan(0);
-      for (const font of deferred) {
-        expect(font.start, `${font.path} before the first paint`).toBeGreaterThanOrEqual(
-          timing.paint,
+    for (const route of PERFORMANCE_ROUTES) {
+      await test.step(route, async () => {
+        await page.evaluate(() => {
+          (window as unknown as { __layoutShifts: unknown[] }).__layoutShifts = [];
+        });
+        await page.goto(route);
+        await page.waitForLoadState('load');
+        await deferredFacesLoaded(page);
+        // Let the frame after the swap be laid out and reported.
+        await page.evaluate(
+          () =>
+            new Promise((resolveFrame) =>
+              requestAnimationFrame(() => setTimeout(resolveFrame, 100)),
+            ),
         );
-      }
+        expect
+          .soft(await page.evaluate(() => document.fonts.check('700 16px "Barlow Condensed"')))
+          .toBe(true);
+
+        const shifts = await page.evaluate(
+          () => (window as unknown as { __layoutShifts: RecordedShift[] }).__layoutShifts,
+        );
+        const content = shifts.filter((shift) =>
+          shift.sources.some((source) => source.startsWith('main>')),
+        );
+        for (const shift of content) {
+          expect.soft(shift.value, JSON.stringify(shifts)).toBeLessThanOrEqual(0.01);
+        }
+      });
+    }
+  });
+
+  test('heading face requests once, excludes fallback scripts, and defers Latin faces across performance routes', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    const fonts: string[] = [];
+    page.on('request', (request) => {
+      if (request.resourceType() === 'font') fonts.push(new URL(request.url()).pathname);
     });
-  }
+
+    for (const route of PERFORMANCE_ROUTES) {
+      await test.step(route, async () => {
+        fonts.length = 0;
+        await page.goto(route);
+        await page.waitForLoadState('load');
+        await deferredFacesLoaded(page);
+
+        expect.soft(fonts.filter((path) => HEADING_FACE.test(path))).toHaveLength(1);
+        expect.soft(fonts.filter((path) => FALLBACK_SCRIPT_FACES.test(path))).toEqual([]);
+
+        const timing = await page.evaluate(() => ({
+          paint:
+            performance.getEntriesByName('first-paint')[0]?.startTime ?? Number.POSITIVE_INFINITY,
+          fonts: performance
+            .getEntriesByType('resource')
+            .filter((entry) => /\.woff2$/.test(new URL(entry.name).pathname))
+            .map((entry) => ({ path: new URL(entry.name).pathname, start: entry.startTime })),
+        }));
+        const deferred = timing.fonts.filter((font) => DEFERRED_LATIN_FACES.test(font.path));
+        expect.soft(deferred.length).toBeGreaterThan(0);
+        for (const font of deferred) {
+          expect
+            .soft(font.start, `${font.path} before the first paint`)
+            .toBeGreaterThanOrEqual(timing.paint);
+        }
+      });
+    }
+  });
 });

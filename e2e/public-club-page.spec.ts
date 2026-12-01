@@ -416,203 +416,181 @@ test.afterAll(async () => {
   await new Promise<void>((resolve) => apiServer.close(() => resolve()));
 });
 
-test('the club index links every club, including one whose alias is the fallback', async ({
+test('tournament and organization club pages render index, chips, sections, honours, and bracket path', async ({
   page,
 }) => {
-  await page.goto(`${BASE}/clubs`);
+  await test.step('club index lists every club grouped by band', async () => {
+    await page.goto(`${BASE}/clubs`);
+    await expect.soft(page.locator(`a[href="${BASE}/clubs/club-hispano"]`)).toHaveCount(1);
+    await expect.soft(page.locator(`a[href="${BASE}/clubs/lomas-de-rivadavia"]`)).toHaveCount(1);
+    await expect.soft(page.locator(`a[href="${BASE}/clubs/tiro-federal"]`)).toHaveCount(1);
+    await expect.soft(page.locator(`a[href="${BASE}/clubs/club-1"]`)).toHaveCount(1);
 
-  await expect(page.locator(`a[href="${BASE}/clubs/club-hispano"]`)).toHaveCount(1);
-  await expect(page.locator(`a[href="${BASE}/clubs/lomas-de-rivadavia"]`)).toHaveCount(1);
-  await expect(page.locator(`a[href="${BASE}/clubs/tiro-federal"]`)).toHaveCount(1);
-  await expect(page.locator(`a[href="${BASE}/clubs/club-1"]`)).toHaveCount(1);
-  // Grouped by the declared bands: Copa Oro first, its clubs alphabetical; the unassigned clubs last.
-  const bandHeadings = page.locator('section[aria-labelledby^="club-band-"] h2');
-  await expect(bandHeadings.nth(0)).toHaveText('Copa Oro');
-  await expect(bandHeadings.nth(1)).toHaveText('Copa Plata');
-  await expect(bandHeadings.nth(2)).toHaveText('Unassigned');
-  const names = page.locator('.cl-club-identity__name');
-  await expect(names.nth(0)).toHaveText('Atlético Bello');
-  await expect(names.nth(1)).toHaveText('Club Hispano');
-  await expect(names.nth(2)).toHaveText('Tiro Federal');
-});
-
-test('the standings club chips include every club, including the fallback-alias one', async ({
-  page,
-}) => {
-  await page.goto(`${BASE}?tab=group-standings-default`);
-
-  // The chips render in the header and again in the footer, so each is asserted by its first match.
-  await expect(page.locator('a[data-club-filter="club-hispano"]').first()).toBeAttached();
-  await expect(page.locator('a[data-club-filter="club-1"]').first()).toBeAttached();
-});
-
-test('the club page shows identity, next match, standing, results, squad and the path link', async ({
-  page,
-}) => {
-  await page.goto(`${BASE}/clubs/club-hispano`);
-
-  await expect(page.getByRole('heading', { level: 1, name: 'Club Hispano' })).toBeVisible();
-  // The band is said once, in its own row; the status beneath it keeps the round alone.
-  await expect(page.locator('.cl-club-identity__badges [data-promotion-band-index]')).toHaveText(
-    'Copa Oro',
-  );
-  await expect(page.locator('.cl-club-identity__status')).toHaveText('In competition: Semi-finals');
-  // One H1 names the club; the standing heading is the only heading above its table.
-  await expect(page.locator('h1')).toHaveText('Club Hispano');
-  await expect(page.locator('section[aria-labelledby="club-standing-heading"] h2')).toHaveCount(1);
-  await expect(page.locator('section[aria-labelledby="club-standing-heading"] h2')).toHaveText(
-    'Standing',
-  );
-  await expect(page.locator('#club-next-match-heading')).toBeVisible();
-  await expect(
-    page.locator('section[aria-labelledby="club-results-heading"] .cl-match-card-grid > li'),
-  ).toHaveCount(2);
-  await expect(page.locator('#club-standing-heading')).toBeVisible();
-  await expect(page.locator('#club-squad-heading')).toBeVisible();
-  await expect(
-    page.locator('section[aria-labelledby="club-squad-heading"] th', { hasText: 'PJ' }),
-  ).toHaveCount(1);
-  await expect(page.locator(`a[href="${BASE}/players/p-1?layout=top-scorers"]`)).toHaveCount(1);
-  await expect(page.locator(`a[href*="/players/p-2"]`)).toHaveCount(0);
-  await expect(page.getByText('Otro Jugador', { exact: true })).toHaveCount(0);
-  await expect(page.locator('#club-path-heading')).toBeVisible();
-});
-
-test('the path link opens the stage page with the club pre-selected in its bracket', async ({
-  page,
-}) => {
-  await page.goto(`${BASE}/clubs/club-hispano`);
-
-  const pathLink = page.locator(`a[href^="${BASE}/stages/2?club=club-hispano"]`);
-  await expect(pathLink).toHaveCount(1);
-  await pathLink.click();
-
-  await expect(page).toHaveURL(new RegExp(`${BASE}/stages/2\\?club=club-hispano`));
-  await expect(page.locator('button[data-entrant-id][aria-pressed="true"]').first()).toBeVisible();
-});
-
-test('an unknown club alias answers with the page-not-found composition', async ({ page }) => {
-  const response = await page.goto(`${BASE}/clubs/no-existe`);
-
-  expect(response?.status()).toBe(404);
-});
-
-test('a club page under a former alias moves permanently to the current one', async ({ page }) => {
-  const response = await page.request.get(`/es${BASE}/clubs/hispano-viejo?ref=afiche`, {
-    maxRedirects: 0,
+    const bandHeadings = page.locator('section[aria-labelledby^="club-band-"] h2');
+    await expect.soft(bandHeadings.nth(0)).toHaveText('Copa Oro');
+    await expect.soft(bandHeadings.nth(1)).toHaveText('Copa Plata');
+    await expect.soft(bandHeadings.nth(2)).toHaveText('Unassigned');
+    const names = page.locator('.cl-club-identity__name');
+    await expect.soft(names.nth(0)).toHaveText('Atlético Bello');
+    await expect.soft(names.nth(1)).toHaveText('Club Hispano');
+    await expect.soft(names.nth(2)).toHaveText('Tiro Federal');
   });
 
-  expect(response.status()).toBe(301);
-  expect(response.headers()['location']).toBe(`/es${BASE}/clubs/club-hispano?ref=afiche`);
+  await test.step('standings club chips include fallback-alias club', async () => {
+    await page.goto(`${BASE}?tab=group-standings-default`);
+    await expect.soft(page.locator('a[data-club-filter="club-hispano"]').first()).toBeAttached();
+    await expect.soft(page.locator('a[data-club-filter="club-1"]').first()).toBeAttached();
+  });
+
+  await test.step('club page shows identity, standing, squad, and opens bracket with club selected', async () => {
+    await page.goto(`${BASE}/clubs/club-hispano`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Club Hispano' })).toBeVisible();
+    await expect
+      .soft(page.locator('.cl-club-identity__badges [data-promotion-band-index]'))
+      .toHaveText('Copa Oro');
+    await expect
+      .soft(page.locator('.cl-club-identity__status'))
+      .toHaveText('In competition: Semi-finals');
+    await expect.soft(page.locator('h1')).toHaveText('Club Hispano');
+    await expect
+      .soft(page.locator('section[aria-labelledby="club-standing-heading"] h2'))
+      .toHaveCount(1);
+    await expect
+      .soft(page.locator('section[aria-labelledby="club-standing-heading"] h2'))
+      .toHaveText('Standing');
+    await expect.soft(page.locator('#club-next-match-heading')).toBeVisible();
+    await expect
+      .soft(
+        page.locator('section[aria-labelledby="club-results-heading"] .cl-match-card-grid > li'),
+      )
+      .toHaveCount(2);
+    await expect.soft(page.locator('#club-standing-heading')).toBeVisible();
+    await expect.soft(page.locator('#club-squad-heading')).toBeVisible();
+    await expect
+      .soft(page.locator('section[aria-labelledby="club-squad-heading"] th', { hasText: 'PJ' }))
+      .toHaveCount(1);
+    await expect
+      .soft(page.locator(`a[href="${BASE}/players/p-1?layout=top-scorers"]`))
+      .toHaveCount(1);
+    await expect.soft(page.locator(`a[href*="/players/p-2"]`)).toHaveCount(0);
+    await expect.soft(page.getByText('Otro Jugador', { exact: true })).toHaveCount(0);
+    await expect.soft(page.locator('#club-path-heading')).toBeVisible();
+
+    const pathLink = page.locator(`a[href^="${BASE}/stages/2?club=club-hispano"]`);
+    await expect(pathLink).toHaveCount(1);
+    await pathLink.click();
+    await expect(page).toHaveURL(new RegExp(`${BASE}/stages/2\\?club=club-hispano`));
+    await expect
+      .soft(page.locator('button[data-entrant-id][aria-pressed="true"]').first())
+      .toBeVisible();
+  });
+
+  await test.step('organization page links to club pages and club page lists honours and tournaments', async () => {
+    await page.goto(`/${ORGANIZATION}`);
+    await expect.soft(page.locator(`a[href="/${ORGANIZATION}/clubs/club-hispano"]`)).toHaveCount(1);
+    await expect.soft(page.locator(`a[href="/${ORGANIZATION}/clubs/club-1"]`)).toHaveCount(1);
+
+    await page.goto(`/es/${ORGANIZATION}/clubs/club-hispano`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Club Hispano' })).toBeVisible();
+    const honours = page.locator('section[aria-labelledby="organization-club-honours-heading"]');
+    await expect.soft(honours.locator('h2')).toHaveText(/Títulos y podios/);
+    await expect.soft(honours.locator('tbody tr').nth(0)).toContainText('Campeón · Copa Oro');
+    await expect.soft(honours.locator('tbody tr').nth(0)).toContainText('Apertura 2025');
+    await expect.soft(honours.locator('tbody tr').nth(1)).toContainText('Clausura 2024');
+    await expect
+      .soft(
+        honours.locator(
+          `a[href="/es/${ORGANIZATION}/tournaments/apertura-2025/clubs/club-hispano"]`,
+        ),
+      )
+      .toHaveCount(1);
+
+    const tournaments = page.locator(
+      'section[aria-labelledby="organization-club-tournaments-heading"]',
+    );
+    await expect.soft(tournaments.locator('tbody tr')).toHaveCount(3);
+    await expect.soft(tournaments.locator('tbody tr').nth(0)).toContainText('Apertura 2026');
+    await expect.soft(tournaments.locator('tbody tr').nth(0)).toContainText('Hockey sobre patines');
+    await expect
+      .soft(tournaments.locator(`a[href="/es${BASE}/clubs/club-hispano"]`))
+      .toHaveCount(1);
+    await expect
+      .soft(page.locator('nav a', { hasText: 'Liga Mendocina' }).first())
+      .toHaveAttribute('href', `/es/${ORGANIZATION}`);
+  });
 });
 
-test('a club filter naming a former alias moves permanently to the current one', async ({
-  page,
+test('tournament and organization club pages render every section with JavaScript disabled', async ({
+  browser,
 }) => {
-  const matchesResponse = await page.request.get(`${BASE}/matches?club=hispano-viejo&state=final`, {
-    maxRedirects: 0,
-  });
-  expect(matchesResponse.status()).toBe(301);
-  expect(matchesResponse.headers()['location']).toBe(
-    `${BASE}/matches?club=club-hispano&state=final`,
-  );
-
-  const overviewResponse = await page.request.get(`${BASE}?club=hispano-viejo`, {
-    maxRedirects: 0,
-  });
-  expect(overviewResponse.status()).toBe(301);
-  expect(overviewResponse.headers()['location']).toBe(`${BASE}?club=club-hispano`);
-});
-
-test('a UUID in place of an alias is not a club page', async ({ page }) => {
-  const response = await page.goto(`${BASE}/clubs/${HISPANO_ID}`);
-
-  expect(response?.status()).toBe(404);
-});
-
-test('every club page section renders with JavaScript disabled', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
 
-  await page.goto(`${BASE}/clubs/club-hispano`);
+  await test.step('tournament club page renders without JavaScript', async () => {
+    await page.goto(`${BASE}/clubs/club-hispano`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Club Hispano' })).toBeVisible();
+    await expect.soft(page.locator('#club-next-match-heading')).toBeVisible();
+    await expect.soft(page.locator('#club-standing-heading')).toBeVisible();
+    await expect.soft(page.locator('#club-results-heading')).toBeVisible();
+    await expect.soft(page.locator('#club-squad-heading')).toBeVisible();
+    await expect.soft(page.locator('#club-path-heading')).toBeVisible();
+    await expect
+      .soft(page.locator(`a[href="${BASE}/players/p-1?layout=top-scorers"]`))
+      .toHaveCount(1);
+  });
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Club Hispano' })).toBeVisible();
-  await expect(page.locator('#club-next-match-heading')).toBeVisible();
-  await expect(page.locator('#club-standing-heading')).toBeVisible();
-  await expect(page.locator('#club-results-heading')).toBeVisible();
-  await expect(page.locator('#club-squad-heading')).toBeVisible();
-  await expect(page.locator('#club-path-heading')).toBeVisible();
-  await expect(page.locator(`a[href="${BASE}/players/p-1?layout=top-scorers"]`)).toHaveCount(1);
+  await test.step('organization club page renders without JavaScript', async () => {
+    await page.goto(`/${ORGANIZATION}/clubs/club-hispano`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Club Hispano' })).toBeVisible();
+    await expect.soft(page.locator('#organization-club-honours-heading')).toBeVisible();
+    await expect.soft(page.locator('#organization-club-tournaments-heading')).toBeVisible();
+  });
 
   await context.close();
 });
 
-test('an organization club card links to its organization club page for every club', async ({
+test('unknown club aliases/UUIDs return 404 and former aliases redirect permanently with 301', async ({
   page,
 }) => {
-  await page.goto(`/${ORGANIZATION}`);
+  await test.step('unknown tournament club alias and UUID return 404', async () => {
+    const unknown = await page.goto(`${BASE}/clubs/no-existe`);
+    expect.soft(unknown?.status()).toBe(404);
 
-  await expect(page.locator(`a[href="/${ORGANIZATION}/clubs/club-hispano"]`)).toHaveCount(1);
-  await expect(page.locator(`a[href="/${ORGANIZATION}/clubs/club-1"]`)).toHaveCount(1);
-});
+    const uuid = await page.goto(`${BASE}/clubs/${HISPANO_ID}`);
+    expect.soft(uuid?.status()).toBe(404);
 
-test('the organization club page lists honours and tournaments, each linking to its club page', async ({
-  page,
-}) => {
-  await page.goto(`/es/${ORGANIZATION}/clubs/club-hispano`);
-
-  await expect(page.getByRole('heading', { level: 1, name: 'Club Hispano' })).toBeVisible();
-  const honours = page.locator('section[aria-labelledby="organization-club-honours-heading"]');
-  await expect(honours.locator('h2')).toHaveText(/Títulos y podios/);
-  // Titles first, then runner-up places; the zone is named when the final stage had several.
-  await expect(honours.locator('tbody tr').nth(0)).toContainText('Campeón · Copa Oro');
-  await expect(honours.locator('tbody tr').nth(0)).toContainText('Apertura 2025');
-  await expect(honours.locator('tbody tr').nth(1)).toContainText('Clausura 2024');
-  await expect(
-    honours.locator(`a[href="/es/${ORGANIZATION}/tournaments/apertura-2025/clubs/club-hispano"]`),
-  ).toHaveCount(1);
-
-  const tournaments = page.locator(
-    'section[aria-labelledby="organization-club-tournaments-heading"]',
-  );
-  await expect(tournaments.locator('tbody tr')).toHaveCount(3);
-  await expect(tournaments.locator('tbody tr').nth(0)).toContainText('Apertura 2026');
-  await expect(tournaments.locator('tbody tr').nth(0)).toContainText('Hockey sobre patines');
-  await expect(tournaments.locator(`a[href="/es${BASE}/clubs/club-hispano"]`)).toHaveCount(1);
-  await expect(page.locator('nav a', { hasText: 'Liga Mendocina' }).first()).toHaveAttribute(
-    'href',
-    `/es/${ORGANIZATION}`,
-  );
-});
-
-test('the organization club page renders with JavaScript disabled', async ({ browser }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
-
-  await page.goto(`/${ORGANIZATION}/clubs/club-hispano`);
-
-  await expect(page.getByRole('heading', { level: 1, name: 'Club Hispano' })).toBeVisible();
-  await expect(page.locator('#organization-club-honours-heading')).toBeVisible();
-  await expect(page.locator('#organization-club-tournaments-heading')).toBeVisible();
-
-  await context.close();
-});
-
-test('an organization club page under a former alias moves permanently to the current one', async ({
-  page,
-}) => {
-  const response = await page.request.get(`/es/${ORGANIZATION}/clubs/hispano-viejo?ref=afiche`, {
-    maxRedirects: 0,
+    const orgUnknown = await page.goto(`/${ORGANIZATION}/clubs/no-existe`);
+    expect.soft(orgUnknown?.status()).toBe(404);
   });
 
-  expect(response.status()).toBe(301);
-  expect(response.headers()['location']).toBe(`/es/${ORGANIZATION}/clubs/club-hispano?ref=afiche`);
-});
+  await test.step('former tournament, filter, and organization club aliases redirect 301', async () => {
+    const tourClub = await page.request.get(`/es${BASE}/clubs/hispano-viejo?ref=afiche`, {
+      maxRedirects: 0,
+    });
+    expect.soft(tourClub.status()).toBe(301);
+    expect.soft(tourClub.headers()['location']).toBe(`/es${BASE}/clubs/club-hispano?ref=afiche`);
 
-test('an unknown organization club answers with the page-not-found composition', async ({
-  page,
-}) => {
-  const response = await page.goto(`/${ORGANIZATION}/clubs/no-existe`);
+    const matchesResponse = await page.request.get(
+      `${BASE}/matches?club=hispano-viejo&state=final`,
+      { maxRedirects: 0 },
+    );
+    expect.soft(matchesResponse.status()).toBe(301);
+    expect
+      .soft(matchesResponse.headers()['location'])
+      .toBe(`${BASE}/matches?club=club-hispano&state=final`);
 
-  expect(response?.status()).toBe(404);
+    const overviewResponse = await page.request.get(`${BASE}?club=hispano-viejo`, {
+      maxRedirects: 0,
+    });
+    expect.soft(overviewResponse.status()).toBe(301);
+    expect.soft(overviewResponse.headers()['location']).toBe(`${BASE}?club=club-hispano`);
+
+    const orgClub = await page.request.get(`/es/${ORGANIZATION}/clubs/hispano-viejo?ref=afiche`, {
+      maxRedirects: 0,
+    });
+    expect.soft(orgClub.status()).toBe(301);
+    expect
+      .soft(orgClub.headers()['location'])
+      .toBe(`/es/${ORGANIZATION}/clubs/club-hispano?ref=afiche`);
+  });
 });

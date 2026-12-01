@@ -231,38 +231,34 @@ const ROUTES = [
 ] as const;
 
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {
-  for (const route of ROUTES) {
-    test(`the ${route.name} hydrates without mismatch (motion: ${reducedMotion})`, async ({
-      page,
-    }) => {
-      const errors: string[] = [];
-      page.on('pageerror', (error) => {
-        if (HYDRATION_ERROR.test(error.message)) errors.push(error.message);
-      });
-      await page.emulateMedia({ reducedMotion });
-      await page.setViewportSize({ width: 1920, height: 1080 });
-
-      await gotoTv(page, route.path);
-
-      await expect(page.getByRole('timer').first()).toBeVisible();
-      expect(errors).toEqual([]);
+  test(`all TV routes hydrate without mismatch (motion: ${reducedMotion})`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => {
+      if (HYDRATION_ERROR.test(error.message)) errors.push(error.message);
     });
-  }
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+
+    for (const route of ROUTES) {
+      await test.step(route.name, async () => {
+        await gotoTv(page, route.path);
+        await expect.soft(page.getByRole('timer').first()).toBeVisible();
+      });
+    }
+
+    if (reducedMotion === 'reduce') {
+      await test.step('kiosk rail tab clicked after hydration persists', async () => {
+        await gotoTv(page, TV_PATH);
+        const tab = page.getByRole('button', { name: /Top (performers|teams)/ });
+        await tab.click();
+        await expect.soft(tab).toHaveClass(/tv-rail-tab--active/);
+        await expect.soft(page.getByTestId('tv-rail-content')).toBeVisible();
+      });
+    }
+
+    expect(errors).toEqual([]);
+  });
 }
-
-test('a rail tab clicked once the kiosk has hydrated shows its section and keeps it', async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await gotoTv(page, TV_PATH);
-
-  const tab = page.getByRole('button', { name: /Top (performers|teams)/ });
-  await tab.click();
-
-  await expect(tab).toHaveClass(/tv-rail-tab--active/);
-  await expect(page.getByTestId('tv-rail-content')).toBeVisible();
-});
 
 test('TV match list and presentation next-match crawl hydrate with relative day words and zero warnings', async ({
   page,

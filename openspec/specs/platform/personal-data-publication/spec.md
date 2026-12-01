@@ -31,3 +31,17 @@ Results SHALL remain unchanged.
 
 - **WHEN** an organizer enables youth profiles for a tournament
 - **THEN** an audit record names the actor, the tournament and the change
+
+### Requirement: Public tournament person photos verify tournament participation
+`GET /organizations/:organizationAlias/tournaments/:tournamentAlias/persons/:personId/photo` SHALL verify that `personId` is enrolled or rostered in the resolved `tournament` in addition to checking tournament publication and youth-protection policy, returning `404 Not Found` otherwise.
+
+#### Scenario: Minor photo from youth-restricted tournament blocked through unrelated adult tournament
+- **WHEN** an unauthenticated client requests `/organizations/org-a/tournaments/adult-open/persons/{minorInYouthTournament}/photo` where `{minorInYouthTournament}` does not participate in `adult-open`
+- **THEN** `apps/api` responds `404 Not Found` and does not serve the photo
+
+### Requirement: Tournament and club media routes enforce exact resource scoping
+Tournament emblem upload and deletion SHALL pass `ownerTournamentId` into policy evaluation so a `tournament-admin` scoped to Tournament A cannot modify Tournament B's emblem. Club emblem serving SHALL verify that the resolved club belongs to `:organizationAlias`.
+
+#### Scenario: Tournament-scoped admin cannot overwrite another tournament's emblem
+- **WHEN** a `tournament-admin` granted access only to `tour-a` sends `PUT` or `DELETE` to `/organizations/org-a/tournaments/tour-b/emblem`
+- **THEN** `apps/api` responds `403 Forbidden`
