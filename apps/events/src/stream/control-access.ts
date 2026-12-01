@@ -48,6 +48,10 @@ async function assertPrincipalAuthorizedForOrganization(
   subject: AuthenticatedSubject,
   organizationId: string,
 ): Promise<void> {
+  if (subject.organizationId && subject.organizationId !== organizationId) {
+    throw new ForbiddenException('Subject is not scoped to this organization');
+  }
+
   const principal = await new IdentityPrincipalRepository(db).findByOidcSubject(subject.subjectId);
   if (!principal) {
     throw new ForbiddenException('Subject has no installation principal');
@@ -57,10 +61,6 @@ async function assertPrincipalAuthorizedForOrganization(
     principal.principalId,
   );
   if (superAdmin) return;
-
-  if (subject.organizationId && subject.organizationId !== organizationId) {
-    throw new ForbiddenException('Subject is not scoped to this organization');
-  }
 
   const assignment = await new OrganizationAccessRepository(db).findAssignment(
     organizationId,

@@ -160,10 +160,30 @@ describe('assertControlOrganizationAccess', () => {
             deleted_at: null,
           },
         }),
-        { subjectId: 'sub-1', organizationId: 'org-other', scopes: ['copalibre.admin'] },
+        { subjectId: 'sub-1', scopes: ['copalibre.admin'] },
         'liga',
       ),
     ).resolves.toBe('org-1');
+
+    await expect(
+      assertControlOrganizationAccess(
+        stubDb({
+          org: ORG_ROW,
+          principal: PRINCIPAL_ROW,
+          superAdmin: {
+            assignment_id: 'sa-1',
+            principal_id: 'principal-1',
+            role: 'super-admin',
+            status: 'active',
+            created_at: new Date(),
+            updated_at: new Date(),
+            deleted_at: null,
+          },
+        }),
+        { subjectId: 'sub-1', organizationId: 'org-other', scopes: ['copalibre.admin'] },
+        'liga',
+      ),
+    ).rejects.toThrow(ForbiddenException);
 
     await expect(
       assertControlOrganizationAccess(
