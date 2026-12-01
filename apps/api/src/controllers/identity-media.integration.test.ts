@@ -98,6 +98,11 @@ class FakeTokenVerifier {
         organizationId: ORG_PLACEHOLDER,
         scopes: ['copalibre.control'],
       },
+      'tournament-admin-a': {
+        subjectId: 'tournament-admin-a',
+        organizationId: ORG_PLACEHOLDER,
+        scopes: ['copalibre.control'],
+      },
     };
     const subject = subjects[token];
     if (!subject) return Promise.reject(new Error('unknown token'));
@@ -989,6 +994,163 @@ describe('person photo / club emblem upload and public serve (integration)', () 
       expect(blueChannel?.mean).toBeGreaterThan(150);
       expect(redChannel?.mean).toBeLessThan(80);
       expect(blue.storageKey).not.toBe(red.storageKey);
+    });
+  });
+
+  describe('tenant and tournament media scoping', () => {
+    it('returns 404 for a minor photo requested through an unrelated public adult tournament', async () => {
+      const bytes = await conformingPng();
+      const minor = await withTransaction(db, (uow) =>
+        new PersonRepository(db).register(uow, {
+          organizationId: currentOrganizationId,
+          displayName: 'Jugador Menor',
+          ...AUDIT,
+        }),
+      );
+      const minorId = minor.person.personId;
+
+      const upload = await inject({
+        method: 'POST',
+        url: `/api/organizations/${organizationAlias}/persons/${minorId}/photo`,
+        headers: { authorization: 'Bearer organizer-2' },
+        payload: {
+          filename: 'minor.png',
+          contentType: 'image/png',
+          contentBase64: bytes.toString('base64'),
+        },
+      });
+      expect(upload.statusCode).toBe(201);
+      const { objectId } = upload.json() as { objectId: string };
+      await new ObjectMetadataRepository(db).markPassed(objectId);
+
+      const d = descriptor();
+      const { adult, youth } = await withTransaction(db, async (uow) => {
+        const tournaments = new TournamentRepository(db);
+        const adultCreated = await tournaments.create(uow, {
+          organizationId: currentOrganizationId,
+          alias: 'adult-open-media',
+          name: 'Adult Open',
+          descriptor: d,
+          ...AUDIT,
+        });
+        const youthCreated = await tournaments.create(uow, {
+          organizationId: currentOrganizationId,
+          alias: 'youth-closed-media',
+          name: 'Youth Closed',
+          descriptor: d,
+          ...AUDIT,
+        });
+        await new EnrollmentRepository(db).registerEntrant(uow, {
+          organizationId: currentOrganizationId,
+          tournamentId: youthCreated.tournamentId,
+          entrantRef: { kind: 'person', personId: minorId },
+          ...AUDIT,
+        });
+        return { adult: adultCreated, youth: youthCreated };
+      });
+      await withTransaction(db, async (uow) => {
+        const tournaments = new TournamentRepository(db);
+        await tournaments.publish(uow, {
+          tournamentId: adult.tournamentId,
+          organizationId: currentOrganizationId,
+          ...AUDIT,
+        });
+        await tournaments.publish(uow, {
+          tournamentId: youth.tournamentId,
+          organizationId: currentOrganizationId,
+          ...AUDIT,
+        });
+        await tournaments.setPublicationPrivacy(uow, {
+          tournamentId: youth.tournamentId,
+          organizationId: currentOrganizationId,
+          includesMinors: true,
+          showYouthProfiles: false,
+          ...AUDIT,
+        });
+      });
+      const adultAlias = adult.alias;
+      const youthAlias = youth.alias;
+
+      const youthRes = await inject({
+        method: 'GET',
+        url: `/api/organizations/${organizationAlias}/tournaments/${youthAlias}/persons/${minorId}/photo`,
+      });
+      expect(youthRes.statusCode).toBe(404);
+
+      const crossTournamentRes = await inject({
+        method: 'GET',
+        url: `/api/organizations/${organizationAlias}/tournaments/${adultAlias}/persons/${minorId}/photo`,
+      });
+      expect(crossTournamentRes.statusCode).toBe(404);
+    });
+
+    it('refuses a tournament-scoped admin mutating another tournament emblem with 403', async () => {
+      const bytes = await conformingPng();
+      const d = descriptor();
+      const tourB = await withTransaction(db, async (uow) => {
+        const t = await new TournamentRepository(db).create(uow, {
+          organizationId: currentOrganizationId,
+          alias: 'tour-b-emblem',
+          name: 'Tour B',
+          descriptor: d,
+          ...AUDIT,
+        });
+        const access = new OrganizationAccessRepository(db);
+        const scopedToken = 'tournament-admin-a-invite';
+        await access.createInvitation(uow, {
+          organizationId: currentOrganizationId,
+          recipientEmail: 'tour-admin-a@example.test',
+          role: 'tournament-admin',
+          status: 'active',
+          tournamentId,
+          token: scopedToken,
+          tokenHash: hash(scopedToken),
+          expiresAt: '2099-01-01T00:00:00.000Z',
+          ...AUDIT,
+        });
+        await access.acceptInvitation(uow, {
+          tokenHash: hash(scopedToken),
+          subjectId: 'tournament-admin-a',
+          verifiedEmail: 'tour-admin-a@example.test',
+          ...AUDIT,
+        });
+        return t;
+      });
+
+      const uploadOther = await inject({
+        method: 'POST',
+        url: `/api/organizations/${organizationAlias}/tournaments/${tourB.alias}/emblem`,
+        headers: { authorization: 'Bearer tournament-admin-a' },
+        payload: {
+          filename: 'emblem.png',
+          contentType: 'image/png',
+          contentBase64: bytes.toString('base64'),
+        },
+      });
+      expect(uploadOther.statusCode).toBe(403);
+
+      const deleteOther = await inject({
+        method: 'DELETE',
+        url: `/api/organizations/${organizationAlias}/tournaments/${tourB.alias}/emblem`,
+        headers: { authorization: 'Bearer tournament-admin-a' },
+      });
+      expect(deleteOther.statusCode).toBe(403);
+    });
+
+    it('returns 404 when serving a club emblem under a mismatched organizationAlias', async () => {
+      const otherOrg = await withTransaction(db, (uow) =>
+        new OrganizationRepository(db).create(uow, {
+          alias: 'other-org-media',
+          name: 'Other Org',
+          ...AUDIT,
+        }),
+      );
+
+      const res = await inject({
+        method: 'GET',
+        url: `/api/organizations/${otherOrg.alias}/clubs/${clubId}/emblem`,
+      });
+      expect(res.statusCode).toBe(404);
     });
   });
 });

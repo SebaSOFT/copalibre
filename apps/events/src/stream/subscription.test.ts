@@ -35,6 +35,33 @@ describe('what a subscriber receives', () => {
     });
   });
 
+  it.each([
+    'password-reset-requested',
+    'organization.invite.requested',
+    'security.refusals.check',
+    'privacy.soft-deletes.purge',
+  ])(
+    'drops internal worker event %s from control streams and advances cursor',
+    async (eventType) => {
+      const service = new SubscriptionService(
+        reader({
+          kind: 'replay',
+          events: [
+            record({ eventId: 'ev-1', eventType }),
+            record({ eventId: 'ev-2', eventType: 'match.finalized' }),
+          ],
+        }),
+      );
+
+      const batch = await service.next({ organizationId: 'org-1', visibility: 'control' });
+
+      expect(batch.kind).toBe('events');
+      if (batch.kind !== 'events') return;
+      expect(batch.events.map((event) => event.eventType)).toEqual(['match.finalized']);
+      expect(batch.cursor).toBe('ev-2');
+    },
+  );
+
   it('gives a public subscriber only what the event type publishes', async () => {
     const service = new SubscriptionService(reader({ kind: 'replay', events: [record()] }));
 

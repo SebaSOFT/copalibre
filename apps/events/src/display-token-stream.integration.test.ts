@@ -6,6 +6,8 @@ import { TokenVerifier, type AuthenticatedSubject } from '@copalibre/auth';
 import { winConditionScript, type DisciplineDescriptor } from '@copalibre/domain';
 import {
   DisplayTokenRepository,
+  IdentityPrincipalRepository,
+  OrganizationAccessRepository,
   OrganizationRepository,
   TournamentRepository,
   withTransaction,
@@ -24,7 +26,7 @@ import { StreamAuthGuard } from './stream/stream-auth.guard.js';
  * which covers the public and control streams the same way.
  */
 
-const SUBJECT: AuthenticatedSubject = {
+let currentSubject: AuthenticatedSubject = {
   subjectId: 'operator-1',
   organizationId: 'org-1',
   scopes: ['copalibre.control'],
@@ -33,7 +35,7 @@ const SUBJECT: AuthenticatedSubject = {
 class FakeTokenVerifier {
   verify(token: string): Promise<AuthenticatedSubject> {
     if (token !== 'good') return Promise.reject(new Error('unknown token'));
-    return Promise.resolve(SUBJECT);
+    return Promise.resolve(currentSubject);
   }
 }
 
@@ -80,14 +82,46 @@ describe('the /tv/** stream is gated by a device-scoped display token (integrati
     organizationAlias = 'liga-tv';
     tournamentAlias = 'apertura-2026';
 
-    const organization = await withTransaction(db, (uow) =>
-      new OrganizationRepository(db).create(uow, {
+    const organization = await withTransaction(db, async (uow) => {
+      const org = await new OrganizationRepository(db).create(uow, {
         alias: organizationAlias,
         name: 'Liga TV',
         actor: 'user:test',
         authorizationContext: 'scope:test',
-      }),
-    );
+      });
+      const principal = await new IdentityPrincipalRepository(db).create(uow, {
+        email: 'operator-tv@liga.test',
+        actor: 'user:test',
+        authorizationContext: 'scope:test',
+      });
+      const inviteToken = 'tv-operator-invite';
+      const inviteHash = hash(inviteToken);
+      const access = new OrganizationAccessRepository(db);
+      await access.createInvitation(uow, {
+        organizationId: org.organizationId,
+        recipientEmail: 'operator-tv@liga.test',
+        role: 'admin',
+        status: 'active',
+        token: inviteToken,
+        tokenHash: inviteHash,
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+        actor: 'user:test',
+        authorizationContext: 'scope:test',
+      });
+      await access.acceptInvitation(uow, {
+        tokenHash: inviteHash,
+        subjectId: principal.principalId,
+        verifiedEmail: 'operator-tv@liga.test',
+        actor: `principal:${principal.principalId}`,
+        authorizationContext: 'scope:test',
+      });
+      currentSubject = {
+        subjectId: principal.principalId,
+        organizationId: org.organizationId,
+        scopes: ['copalibre.control'],
+      };
+      return org;
+    });
     const tournament = await withTransaction(db, (uow) =>
       new TournamentRepository(db).create(uow, {
         organizationId: organization.organizationId,

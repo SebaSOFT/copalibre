@@ -2,6 +2,7 @@ import { Logger, Module, type Provider } from '@nestjs/common';
 import { createObjectStorageAdapter, objectStorageConfigFromEnv } from '@copalibre/object-storage';
 import {
   createRuntimeDatabase,
+  EmailDispatchSecretRepository,
   EVIDENCE_VALIDATION_REQUESTED_EVENT,
   OBJECT_PROCESSING_REQUESTED_EVENT,
   OutboxRelay,
@@ -102,6 +103,7 @@ const providers: Provider[] = [
         .register(OBJECT_PROCESSING_REQUESTED_EVENT, objectProcessing)
         .register('privacy.soft-deletes.purge', async () => {
           await new ReversibleRemovalRepository(db).purgeExpired();
+          await new EmailDispatchSecretRepository(db).purgeExpired();
         })
         .register(RESCHEDULE_EMAIL_EVENT, reschedule)
         .register(SECURITY_REFUSAL_CHECK_EVENT, securityAlert);

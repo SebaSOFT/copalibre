@@ -114,3 +114,83 @@ export function sanitiseForPublic(envelope: EventEnvelope): EventEnvelope | unde
 export function isPublicEventType(eventType: string): boolean {
   return eventType in PUBLIC_EVENT_FIELDS;
 }
+
+/**
+ * Operational domain event types permitted on authenticated control streams.
+ *
+ * **An allowlist, not a denylist.** Internal worker jobs, scheduled maintenance
+ * ticks, and secret-bearing dispatch events (such as `password-reset-requested`,
+ * `organization.invite.requested`, `security.refusals.check`, and
+ * `privacy.soft-deletes.purge`) are excluded here so they never reach any
+ * realtime SSE or long-poll subscriber.
+ */
+export const CONTROL_STREAM_EVENT_TYPES: ReadonlySet<string> = new Set([
+  // Match lifecycle, console, clock, events, and results
+  'match.console-projection',
+  'match.clock-changed',
+  'match.event-recorded',
+  'match.finalized',
+  'match.started',
+  'match.anulled',
+  'match.reinstated',
+  'match.rescheduled',
+  'match.stream-url-changed',
+  'result.superseded',
+
+  // Standings, stages, zones, groups, fixtures, schedules, and venues
+  'standings.updated',
+  'standings.recalculated',
+  'stage.deleted',
+  'stage.started',
+  'stage.finished',
+  'zone.deleted',
+  'zone.restored',
+  'group.deleted',
+  'group.restored',
+  'fixtures.generated',
+  'fixtures.regenerated',
+  'fixture.entrant-resolved',
+  'schedule.published',
+  'schedule.deleted',
+  'schedule.conflict-arose',
+  'venue.deleted',
+  'venue.restored',
+
+  // Tournament, ruleset, descriptor, profile, and statistics
+  'tournament.created',
+  'tournament.published',
+  'tournament.archived',
+  'tournament.publication-privacy-updated',
+  'tournament-profile.published',
+  'discipline-descriptor.published',
+  'ruleset.versioned',
+  'statistics.rebuilt',
+
+  // Enrollment, clubs, entrants, persons, and organizations (non-secret operational events)
+  'club.created',
+  'entrant.registered',
+  'entrant.abbreviation-set',
+  'entrant.status-changed',
+  'entrant.squad-submitted',
+  'person.registered',
+  'person.public-visibility-updated',
+  'organization.created',
+  'organization.role-assigned',
+  'organization.role-changed',
+
+  // Match rules, notifications, effects, and CSV import progress
+  'notification.raised',
+  'rule.evaluation-failed',
+  'effect.notification',
+  'effect.timer-start',
+  'effect.timer-stop',
+  'effect.statistic-adjustment',
+  'effect.tag',
+  'csv-import.validation-started',
+  'csv-import.validation-completed',
+  'csv-import.committed',
+]);
+
+export function isControlEventType(eventType: string): boolean {
+  return CONTROL_STREAM_EVENT_TYPES.has(eventType);
+}

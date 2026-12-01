@@ -26,6 +26,7 @@ import { enforcePolicy } from '../policy/resource-policy.js';
 import { elapsedSecondsOf } from '../controllers/segment-clock.js';
 import { readFixtureSources } from '../controllers/fixture-sources.js';
 import {
+  resolveMatchInTournament,
   resolveTournament,
   descriptorFor,
   eligibleStaffIdsFor,
@@ -46,13 +47,9 @@ export async function handleState(
   tournamentAlias: string,
   matchId: string,
 ): Promise<MatchStateResponse> {
-  await resolveTournament(db, organizationAlias, tournamentAlias);
+  const tournament = await resolveTournament(db, organizationAlias, tournamentAlias);
   const competition = new CompetitionRepository(db);
-  const match = await competition.findMatch(matchId);
-  if (!match)
-    throw new NotFoundException(`No match "${matchId}"`, {
-      errorCode: 'match-control-not-found',
-    });
+  const { match } = await resolveMatchInTournament(db, tournament.tournamentId, matchId);
 
   const descriptor = await descriptorFor(db, organizationAlias, tournamentAlias);
   return matchStateOf(competition, descriptor, match);
@@ -97,13 +94,7 @@ export async function consoleProjection(
     },
   });
   const competition = new CompetitionRepository(db);
-  const match = await competition.findMatch(matchId);
-  if (!match)
-    throw new NotFoundException(`No match "${matchId}"`, {
-      errorCode: 'match-control-not-found',
-    });
-
-  const stageId = await stageOf(db, matchId);
+  const { match, stageId } = await resolveMatchInTournament(db, tournament.tournamentId, matchId);
   const [
     segments,
     events,

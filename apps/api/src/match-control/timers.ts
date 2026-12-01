@@ -2,7 +2,6 @@ import { BadRequestException } from '../http/error-contract.js';
 import { type DisciplineDescriptor } from '@copalibre/domain';
 import {
   CompetitionRepository,
-  MatchAssignmentRepository,
   ProjectionStore,
   withTransaction,
   type Database,
@@ -10,14 +9,14 @@ import {
 import { type Kysely } from 'kysely';
 import { type RequestWithSubject } from '../auth/request-context.js';
 import { MatchConsoleResponse } from '../dto/match-control.dto.js';
-import { enforceMatchCommand } from '../policy/resource-policy.js';
 import {
-  resolveTournament,
+  authorizeMatchInTournament,
   descriptorFor,
   withIdempotency,
+  type AuthorizedMatchCommand,
   type IdempotencyClaim,
 } from './context.js';
-import { consoleProjection, stageOf } from './console-projection.js';
+import { consoleProjection } from './console-projection.js';
 
 export async function handleResolveTimer(
   db: Kysely<Database>,
@@ -36,8 +35,25 @@ export async function handleResolveTimer(
     matchId,
     'timer-resolve',
     { timerId },
-    (claim) =>
-      resolveTimerOnce(db, organizationAlias, tournamentAlias, matchId, timerId, request, claim),
+    () =>
+      authorizeMatchInTournament(db, {
+        organizationAlias,
+        tournamentAlias,
+        matchId,
+        request,
+        capability: 'match.resolve-timer',
+      }),
+    (claim, auth) =>
+      resolveTimerOnce(
+        db,
+        organizationAlias,
+        tournamentAlias,
+        matchId,
+        timerId,
+        request,
+        claim,
+        auth,
+      ),
     () =>
       consoleProjection(
         db,
@@ -59,8 +75,9 @@ export async function resolveTimerOnce(
   timerId: string,
   request: RequestWithSubject,
   claim: IdempotencyClaim,
+  auth: AuthorizedMatchCommand,
 ): Promise<void> {
-  const tournament = await resolveTournament(db, organizationAlias, tournamentAlias);
+  const { tournament, granted } = auth;
   const competition = new CompetitionRepository(db);
   const [events, descriptor] = await Promise.all([
     competition.listEvents(matchId),
@@ -73,23 +90,6 @@ export async function resolveTimerOnce(
     });
   }
 
-  const stageId = await stageOf(db, matchId);
-  const granted = enforceMatchCommand({
-    plane: 'admin-control',
-    subject: request.subject,
-    resource: {
-      organizationId: tournament.organizationId,
-      ownerTournamentId: tournament.tournamentId,
-    },
-    assignments: await new MatchAssignmentRepository(db).forSubject({
-      organizationId: tournament.organizationId,
-      subjectId: request.subject?.subjectId ?? '',
-      matchId,
-      stageId,
-    }),
-    capability: 'match.resolve-timer',
-    match: { organizationId: tournament.organizationId, matchId, stageId },
-  });
   const audit = {
     organizationId: tournament.organizationId,
     actor: request.subject?.subjectId ?? 'unknown',

@@ -28,6 +28,13 @@ export interface DeliveryContext {
 
 export type DeliveryOutcome = 'sent' | 'already-sent' | 'unknown';
 
+export class MissingDispatchSecretError extends Error {
+  constructor(dispatchId: string) {
+    super(`Email dispatch secret "${dispatchId}" is missing, consumed, or expired`);
+    this.name = 'MissingDispatchSecretError';
+  }
+}
+
 /**
  * The consumer key of one recipient. The address is hashed so the marker table never stores one, and
  * lowercased so `A@x.test` and `a@x.test` are the same recipient.
@@ -56,14 +63,63 @@ export async function deliverOnce(
   message: EmailMessage,
   context: DeliveryContext = {},
 ): Promise<DeliveryOutcome> {
-  const consumer = recipientConsumer(message.to);
+  return deliverMessageOnce(
+    dependencies,
+    config,
+    eventId,
+    message.to,
+    async () => message,
+    undefined,
+    context,
+  );
+}
+
+export async function deliverWithSecretOnce(
+  dependencies: Pick<EmailHandlerDependencies, 'relay' | 'fetcher' | 'warn' | 'counters'>,
+  config: EmailDeliveryConfig,
+  eventId: string,
+  recipientEmail: string,
+  buildMessage: () => Promise<EmailMessage>,
+  onSettled: () => Promise<void>,
+  context: DeliveryContext = {},
+): Promise<DeliveryOutcome> {
+  return deliverMessageOnce(
+    dependencies,
+    config,
+    eventId,
+    recipientEmail,
+    buildMessage,
+    onSettled,
+    context,
+  );
+}
+
+async function deliverMessageOnce(
+  dependencies: Pick<EmailHandlerDependencies, 'relay' | 'fetcher' | 'warn' | 'counters'>,
+  config: EmailDeliveryConfig,
+  eventId: string,
+  recipientEmail: string,
+  buildMessage: () => Promise<EmailMessage>,
+  onSettled: (() => Promise<void>) | undefined,
+  context: DeliveryContext,
+): Promise<DeliveryOutcome> {
+  const consumer = recipientConsumer(recipientEmail);
   if (!(await dependencies.relay.reserve(consumer, eventId))) {
     dependencies.counters?.record('already-sent');
     return 'already-sent';
   }
 
+  let message: EmailMessage;
+  try {
+    message = await buildMessage();
+  } catch (error) {
+    await dependencies.relay.release(consumer, eventId);
+    throw error;
+  }
+
   try {
     await sendEmail(config, message, dependencies.fetcher);
+    await onSettled?.();
     dependencies.counters?.record('sent');
     return 'sent';
   } catch (error) {
@@ -72,6 +128,7 @@ export async function deliverOnce(
       dependencies.counters?.record('rejected');
       throw error;
     }
+    await onSettled?.();
     dependencies.counters?.record('unknown');
     (dependencies.warn ?? console.warn)(
       JSON.stringify({

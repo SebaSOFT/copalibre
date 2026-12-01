@@ -66,14 +66,14 @@ describe('authenticating a stream', () => {
     expect(await guard.canActivate(context(request))).toBe(true);
   });
 
-  it('refuses a token the verifier rejected, saying why', async () => {
+  it('refuses a token the verifier rejected with a generic opaque message', async () => {
     const guard = new StreamAuthGuard(
-      verifier(new TokenVerificationError('expired', 'the token expired')),
+      verifier(new TokenVerificationError('expired', 'issuer https://idp.example mismatch')),
     );
 
-    await expect(
-      guard.canActivate(context({ headers: { authorization: 'Bearer stale' } })),
-    ).rejects.toThrow('the token expired');
+    const rejection = guard.canActivate(context({ headers: { authorization: 'Bearer stale' } }));
+    await expect(rejection).rejects.toThrow('Invalid or expired token');
+    await expect(rejection).rejects.not.toThrow('issuer');
   });
 
   describe('with a Control browser session cookie', () => {

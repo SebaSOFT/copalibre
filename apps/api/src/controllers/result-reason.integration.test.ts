@@ -181,7 +181,7 @@ describe('result reason per competitor (integration)', () => {
         organizationId,
         subjectId: 'referee',
         scope: { kind: 'match', matchId },
-        capabilities: ['match.finalize'],
+        capabilities: ['match.finalize', 'match.record-event'],
         ...audit,
       });
     });

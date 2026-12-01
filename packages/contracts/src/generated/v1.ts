@@ -13252,6 +13252,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                organizationAlias: string;
                 clubId: string;
             };
             cookie?: never;

@@ -24,9 +24,10 @@ import { enforceMatchCommand } from '../policy/resource-policy.js';
 import { refuseIfAnulledBySeries } from '../controllers/stage-series.js';
 import { afterOutcomeChange } from '../after-outcome-change.js';
 import { assertSidesDecided } from '../assert-sides-decided.js';
-import { handleState, regulationPlanOf, stageOf } from './console-projection.js';
+import { handleState, regulationPlanOf } from './console-projection.js';
 import {
   anullSurplusOf,
+  resolveMatchInTournament,
   resolveTournament,
   answerStored,
   plannedSegment,
@@ -55,11 +56,26 @@ export async function handleCommand(
 
   const tournament = await resolveTournament(db, organizationAlias, tournamentAlias);
   const competition = new CompetitionRepository(db);
-  const match = await competition.findMatch(matchId);
-  if (!match)
-    throw new NotFoundException(`No match "${matchId}"`, {
-      errorCode: 'match-control-not-found',
-    });
+  const { match, stageId } = await resolveMatchInTournament(db, tournament.tournamentId, matchId);
+
+  // Authorize before any idempotency replay or status check so an unauthorized
+  // caller cannot replay cached responses or probe match state.
+  const granted = enforceMatchCommand({
+    plane: 'admin-control',
+    subject: request.subject,
+    resource: {
+      organizationId: tournament.organizationId,
+      ownerTournamentId: tournament.tournamentId,
+    },
+    assignments: await new MatchAssignmentRepository(db).forSubject({
+      organizationId: tournament.organizationId,
+      subjectId: request.subject?.subjectId ?? '',
+      matchId,
+      stageId,
+    }),
+    capability: command === 'finalize' ? 'match.finalize' : 'match.control-clock',
+    match: { organizationId: tournament.organizationId, matchId, stageId },
+  });
 
   // Before the generic status guard, so an operator whose match a series anulled during an
   // outage is told which series settled it rather than only that the match is not-required.
@@ -67,7 +83,7 @@ export async function handleCommand(
     await refuseIfAnulledBySeries(db, {
       match,
       tournamentId: tournament.tournamentId,
-      stageId: await stageOf(db, matchId),
+      stageId,
     });
   }
 
@@ -96,24 +112,6 @@ export async function handleCommand(
         () => handleState(db, organizationAlias, tournamentAlias, matchId),
       );
   }
-
-  const stageId = await stageOf(db, matchId);
-  const granted = enforceMatchCommand({
-    plane: 'admin-control',
-    subject: request.subject,
-    resource: {
-      organizationId: tournament.organizationId,
-      ownerTournamentId: tournament.tournamentId,
-    },
-    assignments: await new MatchAssignmentRepository(db).forSubject({
-      organizationId: tournament.organizationId,
-      subjectId: request.subject?.subjectId ?? '',
-      matchId,
-      stageId,
-    }),
-    capability: command === 'finalize' ? 'match.finalize' : 'match.control-clock',
-    match: { organizationId: tournament.organizationId, matchId, stageId },
-  });
 
   if (command === 'start' || command === 'finalize') {
     await withTransaction(db, (uow) => assertSidesDecided(db, uow, matchId));

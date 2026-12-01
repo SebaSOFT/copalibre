@@ -20,8 +20,12 @@ import { enforceMatchCommand } from '../policy/resource-policy.js';
 import { refuseIfAnulledBySeries } from '../controllers/stage-series.js';
 import { afterOutcomeChange } from '../after-outcome-change.js';
 import { assertSidesDecided } from '../assert-sides-decided.js';
-import { anullSurplusOf, resolveTournament, descriptorFor } from './context.js';
-import { stageOf } from './console-projection.js';
+import {
+  anullSurplusOf,
+  resolveMatchInTournament,
+  resolveTournament,
+  descriptorFor,
+} from './context.js';
 
 export async function handleBulkLoad(
   db: Kysely<Database>,
@@ -33,44 +37,8 @@ export async function handleBulkLoad(
 ): Promise<BulkLoadMatchDataResponse> {
   const tournament = await resolveTournament(db, organizationAlias, tournamentAlias);
   const competition = new CompetitionRepository(db);
-  const match = await competition.findMatch(matchId);
-  if (!match)
-    throw new NotFoundException(`No match "${matchId}"`, {
-      errorCode: 'match-control-not-found',
-    });
+  const { match, stageId } = await resolveMatchInTournament(db, tournament.tournamentId, matchId);
 
-  // Before the generic status guard, so an operator whose match a series anulled during an
-  // outage is told which series settled it rather than only that the match is not-required.
-  if (match.status === 'not-required') {
-    await refuseIfAnulledBySeries(db, {
-      match,
-      tournamentId: tournament.tournamentId,
-      stageId: await stageOf(db, matchId),
-    });
-  }
-  if (match.result) {
-    throw new ConflictException(
-      `Match ${matchId} already has a result; use the audited correction workflow to supersede it`,
-      { errorCode: 'match-control-conflict' },
-    );
-  }
-  if (!body.result?.sides?.length) {
-    throw new BadRequestException('A batch must include one result entry per side', {
-      errorCode: 'match-control-bad-request',
-    });
-  }
-  const invalidSegment = body.events.find(
-    (event) => event.segmentNumber < 1 || event.segmentNumber > body.segments.length,
-  );
-  if (invalidSegment) {
-    throw new BadRequestException(
-      `Event "${invalidSegment.definitionCode}" names segment ${invalidSegment.segmentNumber}, ` +
-        `but only ${body.segments.length} segment(s) were submitted`,
-      { errorCode: 'match-control-bad-request' },
-    );
-  }
-
-  const stageId = await stageOf(db, matchId);
   const assignments = await new MatchAssignmentRepository(db).forSubject({
     organizationId: tournament.organizationId,
     subjectId: request.subject?.subjectId ?? '',
@@ -95,6 +63,37 @@ export async function handleBulkLoad(
       capability,
       match: matchContext,
     });
+  }
+
+  // Before the generic status guard, so an operator whose match a series anulled during an
+  // outage is told which series settled it rather than only that the match is not-required.
+  if (match.status === 'not-required') {
+    await refuseIfAnulledBySeries(db, {
+      match,
+      tournamentId: tournament.tournamentId,
+      stageId,
+    });
+  }
+  if (match.result) {
+    throw new ConflictException(
+      `Match ${matchId} already has a result; use the audited correction workflow to supersede it`,
+      { errorCode: 'match-control-conflict' },
+    );
+  }
+  if (!body.result?.sides?.length) {
+    throw new BadRequestException('A batch must include one result entry per side', {
+      errorCode: 'match-control-bad-request',
+    });
+  }
+  const invalidSegment = body.events.find(
+    (event) => event.segmentNumber < 1 || event.segmentNumber > body.segments.length,
+  );
+  if (invalidSegment) {
+    throw new BadRequestException(
+      `Event "${invalidSegment.definitionCode}" names segment ${invalidSegment.segmentNumber}, ` +
+        `but only ${body.segments.length} segment(s) were submitted`,
+      { errorCode: 'match-control-bad-request' },
+    );
   }
   const audit = {
     organizationId: tournament.organizationId,

@@ -201,7 +201,7 @@ function pathOf(node: jsep.Expression): string | undefined {
 /** Reads a dot-path off the evaluation state; an absent path is no value. */
 function readPath(state: Record<string, unknown>, path: string): unknown {
   return path.split('.').reduce<unknown>((current, segment) => {
-    if (current !== null && typeof current === 'object' && segment in current) {
+    if (current !== null && typeof current === 'object' && Object.hasOwn(current, segment)) {
       return (current as Record<string, unknown>)[segment];
     }
     return undefined;

@@ -153,6 +153,10 @@ export function refusalEntryFor(
   // wide sentinel) and the method/path go into `previousState` instead.
   const organizationId = subject?.organizationId ?? SYSTEM_ORGANIZATION;
 
+  const rawPath = request.url ?? 'unknown';
+  const queryIndex = rawPath.indexOf('?');
+  const path = queryIndex === -1 ? rawPath : rawPath.slice(0, queryIndex) || '/';
+
   return {
     organizationId,
     entityType: 'organization',
@@ -163,7 +167,7 @@ export function refusalEntryFor(
     actor: subject ? `user:${subject.principalId ?? subject.subjectId}` : 'unauthenticated',
     authorizationContext: (subject?.scopes ?? []).join(' '),
     reason,
-    previousState: { method: request.method ?? 'UNKNOWN', path: request.url ?? 'unknown' },
+    previousState: { method: request.method ?? 'UNKNOWN', path },
   };
 }
 
@@ -178,6 +182,13 @@ export class ApiExceptionFilter implements ExceptionFilter {
   ) {}
 
   async catch(exception: unknown, host: ArgumentsHost): Promise<void> {
+    if (!(exception instanceof HttpException)) {
+      if (exception instanceof Error) {
+        this.logger.error(exception.message, exception.stack);
+      } else {
+        this.logger.error(`Unexpected non-Error exception: ${String(exception)}`);
+      }
+    }
     const response = apiErrorResponse(exception);
     // Recorded before the reply is sent, not after: once `reply()` below
     // completes, the HTTP transaction is over from the transport's
