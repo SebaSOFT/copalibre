@@ -31,7 +31,7 @@ export function StringListInput({
         <ul>
           {items.map((item, index) => (
             <li key={`${item}-${index}`}>
-              <Inline align="center" gap="2">
+              <Inline align="center" gap="2" wrap>
                 <span>{item}</span>
                 <Button onClick={() => onRemove(index)} type="button" variant="secondary">
                   {removeLabel}
@@ -41,7 +41,7 @@ export function StringListInput({
           ))}
         </ul>
       )}
-      <Inline gap="2">
+      <Inline className="cl-list-editor__add-row" gap="2" wrap>
         <Input
           aria-label={ariaLabel}
           onChange={(event) => setDraft(event.target.value)}

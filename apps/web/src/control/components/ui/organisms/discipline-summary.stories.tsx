@@ -108,3 +108,28 @@ export const EmptyDiscipline: Story = {
     data: { segmentTypes: [], eventDefinitions: [], defaults: {}, fieldPolicies: {} },
   },
 };
+
+export const CompactLongRules: Story = {
+  name: 'Compact rules (long tiebreaker list)',
+  args: {
+    compactRules: true,
+    sections: ['rules'],
+    data: {
+      defaults: {
+        ...SAMPLE_DATA.defaults,
+        tiebreakers: [
+          'points',
+          'score-difference',
+          {
+            label: { en: 'Goal Average', es: 'Promedio de goles' },
+            ratio: { numerator: 'goals-for', denominator: 'goals-against' },
+            statisticCode: 'goal-average',
+          },
+          'goals-for',
+          { direction: 'lower_wins', statisticCode: 'goals-against' },
+        ],
+      },
+      fieldPolicies: SAMPLE_DATA.fieldPolicies,
+    },
+  },
+};

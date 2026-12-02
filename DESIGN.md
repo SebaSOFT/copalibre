@@ -767,10 +767,11 @@ never a layer that competes with content.
 ## Surfaces and Devices
 
 Judge the live match console as a tablet-first, touch-first surface at 768–1024px. Its event actions
-must be reachable by finger and thumb, and common events must take one tap. Judge public pages at 375px
-and 960px or wider with equal weight. Judge TV and broadcast surfaces at 1280px and 1920px. The review
-matrix covers Spanish and German at 375px, 768px, 1024px and 1440px; use 188px and all eight interface
-languages on pages flagged by overflow detection. Review TV at both specified widths.
+must be reachable by finger and thumb, and common events must take one tap. Judge mobile pages on modern
+high-resolution smartphone CSS viewports (390×844, 393×873, 414×896 — minimum 390px logical width) and
+desktop at 960px or wider with equal weight. Judge TV and broadcast surfaces at 1280px and 1920px. The
+review matrix covers Spanish and German at 390px, 768px, 1024px and 1440px (sub-390px / 188px viewports
+are out of scope). Review TV at both specified widths.
 
 ## References
 

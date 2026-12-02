@@ -13,7 +13,12 @@ import { RulesetFieldControl } from '../ui/molecules/ruleset-field-control.js';
 import { DisciplineSummary } from '../ui/organisms/discipline-summary.js';
 import { RuleCanvasEditor, ruleValidationLabels } from '../ui/organisms/visual-rule-builder.js';
 import { StageListEditor } from '../StageListEditor.js';
-import { fieldValueAt, mergeOverrides } from '../../lib/discipline-summary.js';
+import { fieldValueAt, formatFieldValue, mergeOverrides } from '../../lib/discipline-summary.js';
+import {
+  formatTiebreakerCode,
+  formatTiebreakerEntry,
+  humanizeCode,
+} from '../../lib/tiebreaker-labels.js';
 import { validateRules } from '../../lib/rule-canvas.js';
 import type { HookScriptVocabulary } from '../../lib/api-client.js';
 import {
@@ -226,6 +231,13 @@ export function StructureAndRulesStep({
                             policy={policy}
                             removeLabel={intl.formatMessage(messages.rulesetOverridesRemoveField)}
                             selectPlaceholder={intl.formatMessage(messages.selectPlaceholder)}
+                            tiebreakerEntryLabel={(entry) =>
+                              formatTiebreakerEntry(intl, entry) ??
+                              (typeof entry === 'string'
+                                ? humanizeCode(entry)
+                                : formatFieldValue(entry, intl))
+                            }
+                            tiebreakerLabel={(code) => formatTiebreakerCode(intl, code)}
                             unknownTypeText={intl.formatMessage(messages.rulesetFieldUnknownType)}
                             unrecognizedText={intl.formatMessage(messages.rulesetFieldUnrecognized)}
                           />
