@@ -98,7 +98,6 @@ for (const [selector, name] of [
   ['ip-address', 'ip-address'],
   ['@hono/node-server', '@hono/node-server'],
   ['basic-ftp@npm:^5.0.2', 'basic-ftp'],
-  ['undici@npm:^6.25.0', 'undici'],
   ['undici@npm:^8.4.1', 'undici'],
   ['undici@npm:^8.9.0', 'undici'],
 ]) {

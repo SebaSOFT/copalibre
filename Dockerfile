@@ -12,6 +12,7 @@ RUN apt-get update \
     && corepack enable
 
 COPY package.json yarn.lock .yarnrc.yml ./
+COPY .yarn/patches .yarn/patches
 COPY apps apps
 COPY packages packages
 # `scripts` are copied because apps/web/scripts are invoked during web build

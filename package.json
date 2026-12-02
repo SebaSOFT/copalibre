@@ -84,7 +84,6 @@
     "http-cache-semantics@npm:^4.1.1": "4.3.0",
     "handlebars@npm:^4.7.7": "4.7.10",
     "handlebars@npm:^4.7.9": "4.7.10",
-    "undici@npm:^6.25.0": "6.29.1",
     "undici@npm:^7.19.0": "8.13.1",
     "undici@npm:^8.0.0": "8.13.1",
     "undici@npm:^8.4.1": "8.13.1",
