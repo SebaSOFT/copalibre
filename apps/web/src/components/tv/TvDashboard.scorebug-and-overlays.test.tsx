@@ -328,9 +328,13 @@ describe('scorebug clock', () => {
         layoutVariant="kiosk"
       />,
     );
-    expect(screen.getByTestId('tv-match-spotlight').textContent?.match(/1st Half/g)).toHaveLength(
-      1,
-    );
+    // Scorebug owns the active game clock on kiosk presentation so TvFocalPanel does not duplicate it.
+    expect(
+      document.querySelector('.tv-scorebug__game-clock')?.textContent?.match(/1st Half/g),
+    ).toHaveLength(1);
+    expect(
+      screen.getByTestId('tv-match-spotlight').querySelector('.tv-match-spotlight__clock'),
+    ).toBeNull();
     expect(screen.queryByTestId('tv-segment')).toBeNull();
     unmount();
 

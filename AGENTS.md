@@ -35,6 +35,16 @@ Every software development task in this repository follows these rules, whatever
   and `apps/web/tests/`), a self-review of its own diff, and no push, PR or merge. The main session, on a
   stronger model, then runs a code review, `codegraph_pr_context` and a design review of the diff before
   it opens the PR.
+- **Subagent context budget.** Keep delegated implementation runs lean so input tokens do not compound
+  quadratically across deep turn chains:
+  - **Do not read `DESIGN.md` in full** inside a subagent (it adds ~46k characters in turn 1); pass
+    only the relevant tokens/rules in the brief or read targeted line ranges when needed.
+  - **Split broad scopes across parallel subagents** when a change spans >25 files or multiple
+    independent surfaces (e.g., model/components in one subagent, stories/i18n/E2E in another) so each
+    worker stays under ~70–80 turns.
+  - **Batch reads and searches:** read targeted line ranges once rather than re-reading the same large
+    file across turns, prefer `codegraph_*` for symbol structure, and combine related literal searches
+    into a single shell command.
 
 ### Communication rules
 

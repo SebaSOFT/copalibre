@@ -605,4 +605,15 @@ describe('ControlApp default-returnTo login landing', () => {
       expect(screen.getByRole('link', { name: /Liga Sanjuanina/ })).toBeDefined();
     });
   });
+
+  it('removes the SSR loading shell once ControlApp renders a view on /control/login', async () => {
+    const shell = document.createElement('main');
+    shell.id = 'control-ssr-shell';
+    document.body.appendChild(shell);
+
+    at('/control/login');
+    render(<ControlApp />);
+
+    await waitFor(() => expect(document.getElementById('control-ssr-shell')).toBeNull());
+  });
 });

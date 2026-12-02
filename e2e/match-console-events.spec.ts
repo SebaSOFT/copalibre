@@ -209,7 +209,7 @@ test('records a secondary target actor selection, shows the timecode, and update
     });
 
   // The timeline entry shows the segment clock snapshot alongside the event.
-  await expect(page.getByText('goal · half 1 · 12:34')).toBeVisible();
+  await expect(page.getByText('Gol · Tiempo 1 · 12:34')).toBeVisible();
 });
 
 test('records only selected generic outcome after opening outcome workflow', async ({ page }) => {

@@ -1,5 +1,6 @@
 import { useContext, type Dispatch, type SetStateAction } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { isSupportedLanguage, resolveLabel } from '@copalibre/domain';
 import type {
   ConsoleMatchEvent,
   ConsoleSegment,
@@ -51,6 +52,7 @@ export function MatchConsoleLedgerSection({
   setLogNote,
 }: MatchConsoleLedgerSectionProps): React.JSX.Element {
   const intl = useIntl();
+  const language = isSupportedLanguage(intl.locale) ? intl.locale : 'en';
   const pageHeader = useContext(PageHeaderContext);
 
   return (
@@ -126,13 +128,19 @@ export function MatchConsoleLedgerSection({
                         : { refusalReason: queueEntry.refusalReason }),
                     }
                   : undefined);
+              const definition = projection.eventDefinitions.find(
+                (candidate) => candidate.code === event.definitionCode,
+              );
+              const eventLabel = definition
+                ? resolveLabel(definition.label, language)
+                : event.definitionCode;
               return (
                 <li
                   key={key}
                   className={`cl-role-user${eventEntryIds.has(key) ? ' cl-enter-once' : ''}`}
                 >
                   <strong>
-                    {event.definitionCode} ·{' '}
+                    {eventLabel} ·{' '}
                     {segmentLabel(
                       projection,
                       event.segmentId,

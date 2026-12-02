@@ -46,6 +46,7 @@ export const RESERVED_ORGANIZATION_ALIASES = {
     'vendor',
     'preview-fixtures',
     '404',
+    '503',
   ],
   languages: SUPPORTED_LANGUAGES,
   objectMembers: ['constructor', 'prototype'],

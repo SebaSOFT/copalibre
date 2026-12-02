@@ -7,21 +7,27 @@ import {
   type DisciplineDescriptor,
   type EventDefinition,
   type LocalizedLabel,
+  type Match,
+  type MatchCapability,
   type MatchRoster,
   type RecordedEvent,
   type RunningTimer,
   type Segment,
   type SegmentPlan,
+  type Tournament,
 } from '@copalibre/domain';
 import {
   CompetitionRepository,
   EnrollmentRepository,
+  MatchAssignmentRepository,
   MatchCommandIdempotencyRepository,
   TournamentRepository,
   type Database,
   type UnitOfWork,
 } from '@copalibre/persistence';
 import { type Kysely } from 'kysely';
+import { type RequestWithSubject } from '../auth/request-context.js';
+import { enforceMatchCommand } from '../policy/resource-policy.js';
 import {
   ConsoleRosterResponse,
   ConsoleSegmentPlanResponse,
@@ -98,6 +104,78 @@ export async function resolveTournament(
     );
   }
   return tournament;
+}
+
+export interface ResolvedTournamentMatch {
+  readonly match: Match;
+  readonly stageId: string;
+  readonly fixtureId: string;
+}
+
+/**
+ * Resolves a match strictly within the addressed tournament (joining
+ * `matches -> fixtures -> stages -> seasons`), throwing 404 when the match
+ * does not exist or belongs to a different tournament/organization.
+ */
+export async function resolveMatchInTournament(
+  db: Kysely<Database>,
+  tournamentId: string,
+  matchId: string,
+  errorCode = 'match-control-not-found',
+  uow?: UnitOfWork,
+): Promise<ResolvedTournamentMatch> {
+  const found = await new CompetitionRepository(db).findMatchInTournament(
+    tournamentId,
+    matchId,
+    uow,
+  );
+  if (!found) {
+    throw new NotFoundException(`No match "${matchId}"`, { errorCode });
+  }
+  return found;
+}
+
+export interface AuthorizedMatchCommand {
+  readonly tournament: Tournament;
+  readonly match: Match;
+  readonly stageId: string;
+  readonly fixtureId: string;
+  readonly granted: { readonly capability: MatchCapability; readonly grantedBy: string };
+}
+
+export async function authorizeMatchInTournament(
+  db: Kysely<Database>,
+  input: {
+    readonly organizationAlias: string;
+    readonly tournamentAlias: string;
+    readonly matchId: string;
+    readonly request: RequestWithSubject;
+    readonly capability: MatchCapability;
+  },
+): Promise<AuthorizedMatchCommand> {
+  const tournament = await resolveTournament(db, input.organizationAlias, input.tournamentAlias);
+  const { match, stageId, fixtureId } = await resolveMatchInTournament(
+    db,
+    tournament.tournamentId,
+    input.matchId,
+  );
+  const granted = enforceMatchCommand({
+    plane: 'admin-control',
+    subject: input.request.subject,
+    resource: {
+      organizationId: tournament.organizationId,
+      ownerTournamentId: tournament.tournamentId,
+    },
+    assignments: await new MatchAssignmentRepository(db).forSubject({
+      organizationId: tournament.organizationId,
+      subjectId: input.request.subject?.subjectId ?? '',
+      matchId: input.matchId,
+      stageId,
+    }),
+    capability: input.capability,
+    match: { organizationId: tournament.organizationId, matchId: input.matchId, stageId },
+  });
+  return { tournament, match, stageId, fixtureId, granted };
 }
 
 export async function descriptorFor(
@@ -226,17 +304,19 @@ export function buildRosterResponses(
   }));
 }
 
-export async function withIdempotency<T>(
+export async function withIdempotency<T, A = void>(
   db: Kysely<Database>,
   idempotencyKey: string | undefined,
   matchId: string,
   operation: string,
   requestBody: unknown,
-  run: (claim: IdempotencyClaim) => Promise<void>,
+  authorize: () => Promise<A>,
+  run: (claim: IdempotencyClaim, auth: A) => Promise<void>,
   respond: () => Promise<T>,
 ): Promise<T> {
+  const auth = await authorize();
   if (!idempotencyKey) {
-    await run(noClaim);
+    await run(noClaim, auth);
     return respond();
   }
   const idempotency = new MatchCommandIdempotencyRepository(db);
@@ -264,7 +344,7 @@ export async function withIdempotency<T>(
       });
   };
   try {
-    await run(claim);
+    await run(claim, auth);
   } catch (error) {
     // A concurrent request with this key may have committed first, or a refusal may follow
     // a commit this request did not see. Answer from the key if one is on record; otherwise the

@@ -65,9 +65,10 @@ export class StreamAuthGuard implements CanActivate {
       request.subject = await this.verifier.verify(token);
       return true;
     } catch (error) {
-      throw new UnauthorizedException(
-        error instanceof TokenVerificationError ? error.message : 'Token rejected',
-      );
+      if (error instanceof TokenVerificationError) {
+        throw new UnauthorizedException('Invalid or expired token');
+      }
+      throw new UnauthorizedException('Token rejected');
     }
   }
 }

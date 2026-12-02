@@ -478,27 +478,48 @@ test('recovers silently from a mid-session drop, with no error UI ever shown', a
   ).toHaveCount(0);
 });
 
-test('renders a transparent, chrome-free background under ?mode=overlay', async ({ page }) => {
+test('overlay modes enforce chrome-free transparency, empty-state silence, and opaque chroma fills', async ({
+  page,
+}) => {
   await mockOpenStream(page);
-  await gotoTv(page, `${TV_PATH}?mode=overlay&token=kiosk-token`);
 
-  // The class sits on the root element now, because that is what the server can
-  // emit in the first response.
-  await expect(page.locator('html')).toHaveClass(/tv-overlay/);
+  await test.step('?mode=overlay renders transparent chrome-free background', async () => {
+    await gotoTv(page, `${TV_PATH}?mode=overlay&token=kiosk-token`);
+    await expect(page.locator('html')).toHaveClass(/tv-overlay/);
+    for (const selector of ['html', 'body', '#tv-root']) {
+      const background = await page
+        .locator(selector)
+        .evaluate((element) => getComputedStyle(element).backgroundColor);
+      // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
+      expect.soft(['rgba(0, 0, 0, 0)', 'transparent']).toContain(background);
+    }
+    await expect.soft(page.locator('nav, header, footer')).toHaveCount(0);
+    await expect.soft(page.getByRole('button')).toHaveCount(0);
+    await expect.soft(page.getByRole('link')).toHaveCount(0);
+  });
 
-  for (const selector of ['html', 'body', '#tv-root']) {
-    const background = await page
-      .locator(selector)
-      .evaluate((element) => getComputedStyle(element).backgroundColor);
-    // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
-    expect(['rgba(0, 0, 0, 0)', 'transparent']).toContain(background);
-  }
+  await test.step('empty overlay renders no ticker and paints no text', async () => {
+    await gotoTv(page, `${TV_PATH}?mode=overlay-lower&bg=transparent`);
+    await expect.soft(page.locator('[data-state="no-match"]')).toHaveCount(1);
+    await expect.soft(page.locator('[data-ticker]')).toHaveCount(0);
+    await expect
+      .soft(page.locator('body'))
+      .not.toContainText('Todavía no hay partidos que informar');
+    await expect.soft(page.locator('body')).not.toContainText('Ningún partido seleccionado');
+  });
 
-  // No navigation chrome, and nothing a pointer or a keyboard could reach —
-  // this is a chroma-key layer, not a page a person is meant to use.
-  await expect(page.locator('nav, header, footer')).toHaveCount(0);
-  await expect(page.getByRole('button')).toHaveCount(0);
-  await expect(page.getByRole('link')).toHaveCount(0);
+  await test.step('chroma overlay graphics have no shadow and opaque fills', async () => {
+    clockFixtureMode = 'timed';
+    await gotoTv(page, `${TV_PATH}/stages/1/matches/1?mode=overlay-lower&bg=chroma`);
+    const band = page.getByTestId('tv-lower-third');
+    await expect(band).toBeVisible();
+    const style = await band.evaluate((element) => {
+      const computed = getComputedStyle(element);
+      return { shadow: computed.boxShadow, fill: computed.backgroundColor };
+    });
+    expect.soft(style.shadow).toBe('none');
+    expect.soft(style.fill).toMatch(/^rgb\(/);
+  });
 });
 
 test('resumes rendering after a simulated power cycle, with no login prompt', async ({ page }) => {
@@ -519,279 +540,238 @@ test('resumes rendering after a simulated power cycle, with no login prompt', as
   await expect(page.getByText(/iniciar sesión|log in|contraseña|password/i)).toHaveCount(0);
 });
 
-test('the overlay is transparent in the first response, before any script runs', async ({
-  page,
-  context,
-}) => {
-  // The defect this covers: transparency was applied by a client effect reading
-  // window.location, so the document a broadcast consumer actually captures —
-  // and any capture taken before hydration — rendered opaque.
-  await context.route('**/*.js', (route) => route.abort());
-  await page.goto(`${TV_PATH}?mode=overlay-lower`);
-
-  await expect(page.locator('html')).toHaveClass(/tv-overlay--lower/);
-  const background = await page
-    .locator('body')
-    .evaluate((element) => getComputedStyle(element).backgroundColor);
-  // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
-  expect(['rgba(0, 0, 0, 0)', 'transparent']).toContain(background);
-});
-
-test('bare ?mode=overlay still resolves to the corner bug, not the lower third', async ({
-  page,
-  context,
-}) => {
-  // An OBS source already configured with the old URL keeps its corner bug.
-  await context.route('**/*.js', (route) => route.abort());
-  await page.goto(`${TV_PATH}?mode=overlay`);
-
-  await expect(page.locator('html')).toHaveClass(/tv-overlay--scorebug/);
-});
-
-test('mode=overlay-lower places the lower third on the bottom band, inside the 5 % safe area', async ({
-  page,
-}) => {
-  await mockOpenStream(page);
-  clockFixtureMode = 'timed';
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await gotoTv(page, `${TV_PATH}/stages/1/matches/1?mode=overlay-lower`);
-  const band = await page.getByTestId('tv-lower-third').boundingBox();
-  if (band === null) throw new Error('the lower third did not render');
-  // 5 % of 1080 is 54 px: the band's bottom edge sits on the bottom inset, never below it.
-  expect(1080 - (band.y + band.height)).toBeGreaterThanOrEqual(53);
-  expect(1080 - (band.y + band.height)).toBeLessThanOrEqual(55);
-  expect(band.x).toBeGreaterThanOrEqual(96 - 1);
-  expect(band.x + band.width).toBeLessThanOrEqual(1920 - 96 + 1);
-});
-
-test('mode=overlay and mode=overlay-scorebug place the corner bug top right, inside the 5 % safe area', async ({
-  page,
-}) => {
-  await mockOpenStream(page);
-  clockFixtureMode = 'timed';
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  for (const mode of ['overlay', 'overlay-scorebug']) {
-    await gotoTv(page, `${TV_PATH}/stages/1/matches/1?mode=${mode}`);
-    const bug = await page.getByTestId('tv-overlay-bug').boundingBox();
-    if (bug === null) throw new Error(`the ${mode} corner bug did not render`);
-    expect(bug.y).toBeGreaterThanOrEqual(54 - 1);
-    expect(1920 - (bug.x + bug.width)).toBeGreaterThanOrEqual(96 - 1);
-  }
-});
-
-test('overlays keep html and body transparent for every overlay mode', async ({
+test('SSR overlays, chroma key, full scene, and backdrop exclusion work before any script runs', async ({
   page,
   context,
 }) => {
   await context.route('**/*.js', (route) => route.abort());
-  for (const mode of ['overlay', 'overlay-lower']) {
-    await page.goto(`${TV_PATH}?mode=${mode}`);
+
+  await test.step('mode=overlay-lower is transparent in the first response', async () => {
+    await page.goto(`${TV_PATH}?mode=overlay-lower`);
+    await expect.soft(page.locator('html')).toHaveClass(/tv-overlay--lower/);
+    const background = await page
+      .locator('body')
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
+    expect.soft(['rgba(0, 0, 0, 0)', 'transparent']).toContain(background);
+  });
+
+  await test.step('bare ?mode=overlay resolves to scorebug and stays transparent', async () => {
+    await page.goto(`${TV_PATH}?mode=overlay`);
+    await expect.soft(page.locator('html')).toHaveClass(/tv-overlay--scorebug/);
     for (const selector of ['html', 'body']) {
       const background = await page
         .locator(selector)
         .evaluate((element) => getComputedStyle(element).backgroundColor);
       // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
-      expect(['rgba(0, 0, 0, 0)', 'transparent']).toContain(background);
+      expect.soft(['rgba(0, 0, 0, 0)', 'transparent']).toContain(background);
     }
-  }
-});
-
-test('an overlay with nothing to show renders no ticker and paints no text', async ({ page }) => {
-  await mockOpenStream(page);
-  await gotoTv(page, `${TV_PATH}?mode=overlay-lower&bg=transparent`);
-  await expect(page.locator('[data-state="no-match"]')).toHaveCount(1);
-  await expect(page.locator('[data-ticker]')).toHaveCount(0);
-  await expect(page.locator('body')).not.toContainText('Todavía no hay partidos que informar');
-  await expect(page.locator('body')).not.toContainText('Ningún partido seleccionado');
-});
-
-test('chroma overlay graphics have no shadow and opaque fills', async ({ page }) => {
-  await mockOpenStream(page);
-  clockFixtureMode = 'timed';
-  await gotoTv(page, `${TV_PATH}/stages/1/matches/1?mode=overlay-lower&bg=chroma`);
-  const band = page.getByTestId('tv-lower-third');
-  await expect(band).toBeVisible();
-  const style = await band.evaluate((element) => {
-    const computed = getComputedStyle(element);
-    return { shadow: computed.boxShadow, fill: computed.backgroundColor };
   });
-  expect(style.shadow).toBe('none');
-  // A fully opaque fill reads as rgb(), never rgba() with an alpha below 1.
-  expect(style.fill).toMatch(/^rgb\(/);
+
+  await test.step('?chroma paints solid green key colour', async () => {
+    await page.goto(`${TV_PATH}?mode=overlay-lower&chroma=%2300ff00`);
+    const background = await page
+      .locator('body')
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
+    expect.soft(background).toBe('rgb(0, 255, 0)');
+  });
+
+  await test.step('?mode=overlay-full renders an opaque full-frame scene', async () => {
+    await page.goto(`${TV_PATH}?mode=overlay-full`);
+    await expect.soft(page.locator('html')).toHaveClass(/tv-overlay--full/);
+    const background = await page
+      .locator('body')
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
+    expect.soft(['rgba(0, 0, 0, 0)', 'transparent']).not.toContain(background);
+  });
+
+  await test.step('kiosk carries blurred discipline backdrop while lower third omits it', async () => {
+    await page.goto(TV_PATH);
+    const kioskBackdrop = page.locator('img.tv-backdrop');
+    if ((await kioskBackdrop.count()) > 0) {
+      await expect.soft(kioskBackdrop).toHaveAttribute('aria-hidden', 'true');
+      const filter = await kioskBackdrop.evaluate((el) => getComputedStyle(el).filter);
+      expect.soft(filter).toContain('blur');
+    }
+    await page.goto(`${TV_PATH}?mode=overlay-lower`);
+    await expect.soft(page.locator('img.tv-backdrop')).toHaveCount(0);
+  });
 });
 
-test('?chroma paints a solid key colour for switchers without an alpha channel', async ({
-  page,
-  context,
-}) => {
-  await context.route('**/*.js', (route) => route.abort());
-  await page.goto(`${TV_PATH}?mode=overlay-lower&chroma=%2300ff00`);
-
-  const background = await page
-    .locator('body')
-    .evaluate((element) => getComputedStyle(element).backgroundColor);
-  // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
-  expect(background).toBe('rgb(0, 255, 0)');
-});
-
-test('?mode=overlay-full renders an opaque full-frame scene', async ({ page, context }) => {
-  await context.route('**/*.js', (route) => route.abort());
-  await page.goto(`${TV_PATH}?mode=overlay-full`);
-
-  await expect(page.locator('html')).toHaveClass(/tv-overlay--full/);
-  const background = await page
-    .locator('body')
-    .evaluate((element) => getComputedStyle(element).backgroundColor);
-  // A stream with no camera source needs a ground of its own, not a hole.
-  // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
-  expect(['rgba(0, 0, 0, 0)', 'transparent']).not.toContain(background);
-});
-
-test('the kiosk carries the discipline backdrop, the lower third does not', async ({
-  page,
-  context,
-}) => {
-  await context.route('**/*.js', (route) => route.abort());
-
-  // A venue display shows the tournament's own discipline imagery as ground.
-  await page.goto(TV_PATH);
-  const kioskBackdrop = page.locator('img.tv-backdrop');
-  if ((await kioskBackdrop.count()) > 0) {
-    await expect(kioskBackdrop).toHaveAttribute('aria-hidden', 'true');
-    const filter = await kioskBackdrop.evaluate((el) => getComputedStyle(el).filter);
-    expect(filter).toContain('blur');
-  }
-
-  // The lower third is keyed out, so imagery must never reach it.
-  await page.goto(`${TV_PATH}?mode=overlay-lower`);
-  await expect(page.locator('img.tv-backdrop')).toHaveCount(0);
-});
-
-test('overlay match bug shows advancing game clock when timed and never prints wall clock when untimed', async ({
+test('overlay lower third and scorebug obey 5% safe area and timed vs untimed clocks', async ({
   page,
 }) => {
   await mockOpenStream(page);
-  clockFixtureMode = 'timed';
-  await gotoTv(page, `${TV_PATH}/stages/1/matches/1?mode=overlay-lower&lang=es`);
+  await page.setViewportSize({ width: 1920, height: 1080 });
 
-  const bug = page.getByTestId('tv-lower-third');
-  const timer = bug.locator('.tv-overlay-clock[role="timer"]');
-  await expect(timer).toBeVisible();
-  await expect(timer.locator('.cl-live-clock__segment')).toHaveText('1er tiempo');
+  await test.step('mode=overlay-lower sits inside bottom 5% safe area and advances timed clock', async () => {
+    clockFixtureMode = 'timed';
+    await gotoTv(page, `${TV_PATH}/stages/1/matches/1?mode=overlay-lower&lang=es`);
+    const bug = page.getByTestId('tv-lower-third');
+    const liveBadge = bug.locator('.tv-scorebug__badge--live');
+    await expect(liveBadge).toBeVisible();
+    const badgeColors = await liveBadge.evaluate((element) => {
+      const computed = getComputedStyle(element);
+      return { borderColor: computed.borderColor, color: computed.color };
+    });
+    // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
+    expect.soft(badgeColors.borderColor).toBe('rgb(0, 212, 255)');
+    // eslint-disable-next-line no-restricted-syntax -- asserting a computed browser style value, not an app styling literal
+    expect.soft(badgeColors.color).toBe('rgb(0, 212, 255)');
+    const band = await bug.boundingBox();
+    if (band === null) throw new Error('the lower third did not render');
+    expect.soft(1080 - (band.y + band.height)).toBeGreaterThanOrEqual(53);
+    expect.soft(1080 - (band.y + band.height)).toBeLessThanOrEqual(55);
+    expect.soft(band.x).toBeGreaterThanOrEqual(96 - 1);
+    expect.soft(band.x + band.width).toBeLessThanOrEqual(1920 - 96 + 1);
 
-  const readSeconds = async (): Promise<number> => {
-    const text = (await timer.locator('.cl-live-clock__digits').innerText()).trim();
-    const [mm = '0', ss = '0'] = text.split(':');
-    return Number(mm) * 60 + Number(ss);
-  };
-  expect(await readSeconds()).toBeGreaterThanOrEqual(585);
-  await expect.poll(readSeconds, { timeout: 6_000 }).toBeGreaterThan(586);
+    const timer = bug.locator('.tv-overlay-clock[role="timer"]');
+    await expect(timer).toBeVisible();
+    await expect.soft(timer.locator('.cl-live-clock__segment')).toHaveText('1er tiempo');
+    const readSeconds = async (): Promise<number> => {
+      const text = (await timer.locator('.cl-live-clock__digits').innerText()).trim();
+      const [mm = '0', ss = '0'] = text.split(':');
+      return Number(mm) * 60 + Number(ss);
+    };
+    expect.soft(await readSeconds()).toBeGreaterThanOrEqual(585);
+    await expect.poll(readSeconds, { timeout: 6_000 }).toBeGreaterThan(586);
+  });
 
-  clockFixtureMode = 'untimed';
-  await gotoTv(page, `${TV_PATH}/stages/1/matches/1?mode=overlay-lower&lang=es`);
-  await expect(bug.locator('.tv-overlay-clock')).toHaveCount(0);
-  await expect(bug.getByRole('timer')).toHaveCount(0);
-  await expect(bug.getByTestId('tv-segment')).toHaveText('1er set');
-  await expect(bug).not.toContainText(/\d{2}:\d{2}/);
+  await test.step('untimed mode=overlay-lower shows set label and omits wall clock', async () => {
+    clockFixtureMode = 'untimed';
+    await gotoTv(page, `${TV_PATH}/stages/1/matches/1?mode=overlay-lower&lang=es`);
+    const bug = page.getByTestId('tv-lower-third');
+    await expect.soft(bug.locator('.tv-overlay-clock')).toHaveCount(0);
+    await expect.soft(bug.getByRole('timer')).toHaveCount(0);
+    await expect.soft(bug.getByTestId('tv-segment')).toHaveText('1er set');
+    await expect.soft(bug).not.toContainText(/\d{2}:\d{2}/);
+  });
+
+  await test.step('mode=overlay and mode=overlay-scorebug place corner bug top right inside 5% safe area', async () => {
+    clockFixtureMode = 'timed';
+    for (const mode of ['overlay', 'overlay-scorebug']) {
+      await gotoTv(page, `${TV_PATH}/stages/1/matches/1?mode=${mode}`);
+      const bug = await page.getByTestId('tv-overlay-bug').boundingBox();
+      if (bug === null) throw new Error(`the ${mode} corner bug did not render`);
+      expect.soft(bug.y).toBeGreaterThanOrEqual(54 - 1);
+      expect.soft(1920 - (bug.x + bug.width)).toBeGreaterThanOrEqual(96 - 1);
+    }
+  });
 });
 
-test('kiosk header wall clock is labelled and smaller than game clock and score at 1920x1080', async ({
+test('kiosk header wall clock sizing and grouped standings rendering at 1920x1080', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await mockOpenStream(page);
-  clockFixtureMode = 'timed';
-  await gotoTv(page, `${TV_PATH}?lang=es`);
 
-  const wallLabel = page.locator('.tv-scorebug__clock-label');
-  const wallClock = page.locator('.tv-scorebug__clock--wall');
-  const gameClock = page.locator('.tv-scorebug__game-clock[role="timer"]');
-  const score = page.locator('.tv-focal-panel .tv-score-center__digits');
+  await test.step('wall clock is labelled and smaller than game clock and score', async () => {
+    clockFixtureMode = 'timed';
+    await gotoTv(page, `${TV_PATH}?lang=es`);
+    const wallLabel = page.locator('.tv-scorebug__clock-label');
+    const wallClock = page.locator('.tv-scorebug__clock--wall');
+    const gameClock = page.locator('.tv-scorebug__game-clock[role="timer"]');
+    const score = page.locator('.tv-focal-panel .tv-score-center__digits');
 
-  await expect(wallLabel).toHaveText('Hora local');
-  await expect(wallClock).toBeVisible();
-  await expect(gameClock).toBeVisible();
-  await expect(gameClock.locator('.cl-live-clock__segment')).toHaveText('1er tiempo');
+    await expect.soft(wallLabel).toHaveText('Hora local');
+    await expect.soft(wallClock).toBeVisible();
+    await expect.soft(gameClock).toBeVisible();
+    await expect.soft(gameClock.locator('.cl-live-clock__segment')).toHaveText('1er tiempo');
 
-  const sizes = await Promise.all([
-    wallClock.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize)),
-    gameClock.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize)),
-    score.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize)),
-  ]);
-  const [wallSize = 0, gameClockSize = 0, scoreSize = 0] = sizes;
-  expect(wallSize).toBeGreaterThan(0);
-  expect(wallSize).toBeLessThan(gameClockSize);
-  expect(wallSize).toBeLessThan(scoreSize);
+    const [wallSize = 0, gameClockSize = 0, scoreSize = 0] = await Promise.all([
+      wallClock.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize)),
+      gameClock.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize)),
+      score.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize)),
+    ]);
+    expect.soft(wallSize).toBeGreaterThan(0);
+    expect.soft(wallSize).toBeLessThan(gameClockSize);
+    expect.soft(wallSize).toBeLessThan(scoreSize);
+    expect.soft(scoreSize).toBeGreaterThanOrEqual(48);
+    await expect.soft(page.locator('.tv-match-spotlight__clock')).toHaveCount(0);
+    await expect.soft(page.locator('.tv-scorebug .tv-scorebug__badge--live')).toBeVisible();
+    await expect
+      .soft(page.locator('[data-testid="tv-match-spotlight"] .tv-scorebug__badge--live'))
+      .toBeVisible();
+  });
+
+  await test.step('view=standings renders one block per group headed by group name', async () => {
+    clockFixtureMode = 'grouped-standings';
+    await gotoTv(page, `${TV_PATH}?view=standings&lang=es`);
+    await expect(page.getByText(/Página 1 de \d+/)).toBeVisible();
+    const groups = page.getByTestId('tv-standings-zone');
+    await expect(groups.first()).toBeVisible();
+    const headings = await groups.evaluateAll((blocks) =>
+      blocks.map((block) => block.querySelector('h1, h2, h3, h4, h5, h6')?.textContent ?? ''),
+    );
+    expect.soft(headings.length).toBeGreaterThan(0);
+    headings.forEach((heading, index) => expect.soft(heading).toContain(GROUP_NAMES[index] ?? ''));
+    await expect.soft(groups.first()).toContainText(`Club ${String.fromCharCode(65)}1`);
+  });
 });
 
-test('view=standings renders one block per group headed by the group name', async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await mockOpenStream(page);
-  clockFixtureMode = 'grouped-standings';
-  await gotoTv(page, `${TV_PATH}?view=standings&lang=es`);
-
-  // The standings page through the frame. The first paint can hold every group until the frame is
-  // measured, so read the blocks once the pager shows the measured page, and all in one pass.
-  await expect(page.getByText(/Página 1 de \d+/)).toBeVisible();
-  const groups = page.getByTestId('tv-standings-zone');
-  await expect(groups.first()).toBeVisible();
-  const headings = await groups.evaluateAll((blocks) =>
-    blocks.map((block) => block.querySelector('h1, h2, h3, h4, h5, h6')?.textContent ?? ''),
-  );
-  expect(headings.length).toBeGreaterThan(0);
-  headings.forEach((heading, index) => expect(heading).toContain(GROUP_NAMES[index] ?? ''));
-  await expect(groups.first()).toContainText(`Club ${String.fromCharCode(65)}1`);
-});
-
-test('TV match list uses short dynamic timestamps, marks delayed matches with clock icon, and never offers a delayed match as next match', async ({
+test('delayed schedule timestamps, spotlight exclusion, and presentation court names', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await mockOpenStream(page);
   clockFixtureMode = 'delayed-schedule';
 
-  // 1. TV match list uses short dynamic timestamps and shows delayed badge + clock icon.
-  await gotoTv(page, `${TV_PATH}?view=matches&lang=es`);
-  const list = page.getByTestId('tv-match-list');
-  await expect(list).toBeVisible();
+  await test.step('TV match list marks delayed matches with clock icon and short timestamps', async () => {
+    await gotoTv(page, `${TV_PATH}?view=matches&lang=es`);
+    const list = page.getByTestId('tv-match-list');
+    await expect(list).toBeVisible();
 
-  const delayedEntry = list.locator('.tv-match-list__entry').filter({ hasText: 'Equipo Demorado' });
-  const delayedBadge = delayedEntry.locator('.tv-match-list__state.cl-state--delayed');
-  await expect(delayedBadge).toBeVisible();
-  await expect(delayedBadge).toContainText('Demorado');
-  await expect(delayedBadge.locator('svg.cl-icon')).toHaveCount(1);
+    const delayedEntry = list
+      .locator('.tv-match-list__entry')
+      .filter({ hasText: 'Equipo Demorado' });
+    const delayedBadge = delayedEntry.locator('.tv-match-list__state.cl-state--delayed');
+    await expect.soft(delayedBadge).toBeVisible();
+    await expect.soft(delayedBadge).toContainText('Demorado');
+    await expect.soft(delayedBadge.locator('svg.cl-icon')).toHaveCount(1);
 
-  const tomorrowEntry = list.locator('.tv-match-list__entry').filter({ hasText: 'Próximo Mañana' });
-  await expect(tomorrowEntry.locator('.tv-start-time__when')).toContainText(/Mañana \d{2}:\d{2}/);
+    const tomorrowEntry = list
+      .locator('.tv-match-list__entry')
+      .filter({ hasText: 'Próximo Mañana' });
+    await expect
+      .soft(tomorrowEntry.locator('.tv-start-time__when'))
+      .toContainText(/Mañana \d{2}:\d{2}/);
 
-  const futureEntry = list.locator('.tv-match-list__entry').filter({ hasText: 'Próximo Futuro' });
-  const futureRoundText = (await futureEntry.locator('.tv-start-time__when').textContent()) ?? '';
-  expect(futureRoundText).toMatch(/\d{1,2}-[\p{L}.]+ \d{2}:\d{2}/u);
-  expect(futureRoundText).not.toMatch(/\d{2}\/\d{2}\/\d{2}/);
+    const futureEntry = list.locator('.tv-match-list__entry').filter({ hasText: 'Próximo Futuro' });
+    const futureRoundText = (await futureEntry.locator('.tv-start-time__when').textContent()) ?? '';
+    expect.soft(futureRoundText).toMatch(/\d{1,2}-[\p{L}.]+ \d{2}:\d{2}/u);
+    expect.soft(futureRoundText).not.toMatch(/\d{2}\/\d{2}\/\d{2}/);
+  });
 
-  // 2. Kiosk spotlight skips the delayed match and selects the first upcoming match.
-  await gotoTv(page, `${TV_PATH}?lang=es`);
-  const spotlight = page.getByTestId('tv-match-spotlight');
-  await expect(spotlight).toContainText('Próximo Mañana');
-  await expect(spotlight).not.toContainText('Equipo Demorado');
+  await test.step('kiosk spotlight and presentation crawl skip delayed match', async () => {
+    await gotoTv(page, `${TV_PATH}?lang=es`);
+    const spotlight = page.getByTestId('tv-match-spotlight');
+    await expect.soft(spotlight).toContainText('Próximo Mañana');
+    await expect.soft(spotlight).not.toContainText('Equipo Demorado');
 
-  // 3. Presentation next-match crawl excludes the delayed match.
-  await gotoTv(page, `${TV_PATH}?layout=presentation&lang=es`);
-  const nextMatches = page.getByTestId('tv-next-match');
-  await expect(nextMatches).toHaveCount(2);
-  await expect(nextMatches.nth(0)).toContainText('Próximo Mañana');
-  await expect(nextMatches.nth(1)).toContainText('Próximo Futuro');
-});
+    await gotoTv(page, `${TV_PATH}?layout=presentation&lang=es`);
+    const nextMatches = page.getByTestId('tv-next-match');
+    await expect.soft(nextMatches).toHaveCount(2);
+    await expect.soft(nextMatches.nth(0)).toContainText('Próximo Mañana');
+    await expect.soft(nextMatches.nth(1)).toContainText('Próximo Futuro');
+  });
 
-test('the pinned route keeps the court names of the presentation layout next matches', async ({
-  page,
-}) => {
-  await mockOpenStream(page);
-  clockFixtureMode = 'delayed-schedule';
-  await gotoTv(page, `${TV_PATH}/stages/1/matches/1?layout=presentation&lang=es`);
-  const nextMatches = page.getByTestId('tv-next-match');
-  await expect(nextMatches.first()).toBeVisible();
-  await expect(nextMatches.first().locator('small').last()).toHaveText(/Cancha/);
+  await test.step('pinned route keeps court names in presentation layout next matches', async () => {
+    await gotoTv(page, `${TV_PATH}/stages/1/matches/1?layout=presentation&lang=es`);
+    const nextMatches = page.getByTestId('tv-next-match');
+    await expect(nextMatches.first()).toBeVisible();
+    await expect.soft(nextMatches.first().locator('small').last()).toHaveText(/Cancha/);
+    const presentationScore = page
+      .locator('.tv-presentation-match .tv-score-center__digits')
+      .first();
+    if ((await presentationScore.count()) > 0) {
+      const fontSize = await presentationScore.evaluate((el) =>
+        Number.parseFloat(getComputedStyle(el).fontSize),
+      );
+      expect.soft(fontSize).toBeGreaterThanOrEqual(48);
+    }
+  });
 });
 
 test('the pinned match and the kiosk list the same featured player first, and the header holds still across a rail rotation', async ({

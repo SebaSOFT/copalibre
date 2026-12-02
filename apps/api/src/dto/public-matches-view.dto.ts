@@ -4,6 +4,7 @@ import { FixtureSourcesResponse } from './fixture-side-source.dto.js';
 import { PublicPreviousPlacementResponse } from './public-overview.dto.js';
 import { PublicSegmentSummaryResponse, PublicMatchClockResponse } from './public-live.dto.js';
 import { PublicSeriesStateResponse } from './public-bracket.dto.js';
+import { localizedLabelObjectSchema } from './stage.dto.js';
 
 /** A card's latest recorded event — deliberately generic, never a specific event code. */
 export class PublicMatchesViewEventResponse {
@@ -15,8 +16,7 @@ export class PublicMatchesViewEventResponse {
 
   @ApiPropertyOptional({
     description: "The event's localized discipline labels",
-    type: 'object',
-    additionalProperties: { type: 'string' },
+    oneOf: [localizedLabelObjectSchema],
   })
   labels?: LocalizedLabel;
 

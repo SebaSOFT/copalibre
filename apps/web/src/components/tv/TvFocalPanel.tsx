@@ -5,9 +5,9 @@ import type { competitionContext } from '../../lib/competition-context.js';
 import type { tvMatchProgress } from '../../lib/tv-match-progress.js';
 import type { TvMatchEvent } from '../../lib/tv-match-events.js';
 import type { StatePresentation } from '../../lib/result-state.js';
-import { tvStateColor } from '../../lib/tv-branding.js';
 import type { TvClubItem, TvDashboardLabels, TvWinnerZone } from './tv-types.js';
 import { TvTeamSide } from './TvTeamSide.js';
+import { TvStatusBadge } from './ui/atoms/TvStatusBadge.js';
 import { TvChampions } from './ui/organisms/TvChampions.js';
 import { TvEventTicker } from './ui/organisms/TvEventTicker.js';
 import { TvMatchCounters } from './ui/organisms/TvMatchCounters.js';
@@ -46,6 +46,8 @@ export interface TvFocalPanelProps {
   readonly isMatchDelayed: (match: LiveMatch) => boolean;
   readonly matchBadgeFor: (match: LiveMatch) => StatePresentation;
   readonly venueOf: (match: LiveMatch) => string | undefined;
+  /** Render the live match clock inside the focal panel (set false when TvScorebug already renders it). */
+  readonly showClock?: boolean;
 }
 
 /** The kiosk's focal panel. */
@@ -78,6 +80,7 @@ export function TvFocalPanel(props: TvFocalPanelProps): React.JSX.Element {
     isMatchDelayed,
     matchBadgeFor,
     venueOf,
+    showClock = true,
   } = props;
   return (
     <section aria-labelledby="tv-focal-panel-heading" className="tv-focal-panel cl-chamfer">
@@ -172,23 +175,11 @@ export function TvFocalPanel(props: TvFocalPanelProps): React.JSX.Element {
                   )}
                 </div>
               )}
-              <div
-                className="cl-chamfer"
-                style={{
-                  padding: '0.4vmin 1.4vmin',
-                  background: 'var(--tv-bg-elevated)',
-                  border: `1px solid ${isMatchDelayed(spotlightMatch) ? 'var(--cl-state-warning)' : tvStateColor(spotlightMatch.state)}`,
-                  fontFamily: 'var(--cl-font-mono)',
-                  fontSize: 'clamp(var(--cl-font-size-xs), 1.4vmin, var(--cl-font-size-base))',
-                  color: isMatchDelayed(spotlightMatch)
-                    ? 'var(--cl-state-warning)'
-                    : tvStateColor(spotlightMatch.state),
-                  textTransform: 'uppercase',
-                }}
-              >
-                {matchBadgeFor(spotlightMatch).label}
-              </div>
-              {spotlightClock !== undefined && (
+              <TvStatusBadge
+                label={matchBadgeFor(spotlightMatch).label}
+                tone={isMatchDelayed(spotlightMatch) ? 'delayed' : spotlightMatch.state}
+              />
+              {showClock && spotlightClock !== undefined && (
                 <LiveMatchClock
                   className="tv-match-spotlight__clock"
                   clock={spotlightClock}

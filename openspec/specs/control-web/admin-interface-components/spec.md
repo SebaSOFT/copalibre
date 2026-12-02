@@ -1095,3 +1095,28 @@ The form atom SHALL render only the form element and SHALL NOT set a width, an a
 
 - **WHEN** a screen wraps its form in the form container layout primitive
 - **THEN** the form takes the container's width and alignment, and the atom adds none
+
+### Requirement: Select atom cleans up DOM patches across re-renders and escapes option markup
+The control-panel `Select` atom SHALL NOT chain nested `querySelectorAll` wrappers across re-renders, SHALL restore any DOM property overrides on unmount, and SHALL escape special HTML characters when synthesizing option markup.
+
+#### Scenario: Repeated option updates retain constant call depth and escape HTML
+- **WHEN** `Select` re-renders 50 times with updated option lists containing `<`, `>`, `"`, and `&`
+- **THEN** `querySelectorAll` wrapper depth remains constant (no retained stale option closures) and synthesized `innerHTML` escapes all special characters
+
+### Requirement: Reusable dynamic GIVEN/WHEN/THEN rule editor grows clauses inline
+The control-web UI library SHALL provide a reusable, controlled `GIVEN / WHEN / THEN` (`DADO QUE / CUANDO / ENTONCES`) rule-editor organism driven by `HookScriptVocabulary` that lets an operator manage zero or more rule cards, select the hook trigger (`DADO QUE`), dynamically add/edit/remove `AND`-joined condition clauses (`CUANDO`) with inline typed parameter controls, and dynamically add/edit/reorder/remove ordered action steps (`ENTONCES`).
+
+#### Scenario: Operator grows a multi-condition, multi-action rule dynamically
+- **WHEN** an operator adds a new rule, clicks `+ Agregar condición` twice, fills inline condition parameters, clicks `+ Agregar acción` twice, and reorders action 2 ahead of action 1
+- **THEN** the editor renders two `Y`-joined condition clauses and a numbered 2-step action pipeline, emits updated structured rule data in `onChange`, and updates the live natural-language sentence preview immediately
+
+#### Scenario: Empty condition list renders explicit Always state
+- **WHEN** a rule has zero condition clauses
+- **THEN** the `CUANDO` zone displays an explicit localized "Always (no conditions)" indicator alongside `+ Agregar condición` rather than an empty blank box
+
+### Requirement: Rule editor highlights offending references inline and runs on multiple screens
+When backend or client validation reports an unregistered element or missing required parameter on a rule, the editor SHALL pinpoint the offending clause inline with the named error message. The same organism SHALL be reusable without duplication in both the tournament setup wizard's collapsible Advanced drawer and the post-creation tournament ruleset editor.
+
+#### Scenario: Invalid element pinpointed on its clause
+- **WHEN** validation rejects a rule referencing an unregistered action type
+- **THEN** the offending action row in `ENTONCES` displays an inline error state naming the offending reference without discarding the remaining valid clauses

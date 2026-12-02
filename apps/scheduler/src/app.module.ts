@@ -1,5 +1,5 @@
-import { Logger, Module, type Provider } from '@nestjs/common';
-import { createRuntimeDatabase, type Database } from '@copalibre/persistence';
+import { Inject, Logger, Module, type OnApplicationShutdown, type Provider } from '@nestjs/common';
+import { createRuntimeDatabase, destroyDatabase, type Database } from '@copalibre/persistence';
 import type { Kysely } from 'kysely';
 import { DATABASE } from './database.token.js';
 import { HealthController } from './health.controller.js';
@@ -19,4 +19,10 @@ const providers: Provider[] = [
   controllers: [HealthController, LeaseController],
   providers,
 })
-export class AppModule {}
+export class AppModule implements OnApplicationShutdown {
+  constructor(@Inject(DATABASE) private readonly db: Kysely<Database>) {}
+
+  async onApplicationShutdown(): Promise<void> {
+    await destroyDatabase(this.db);
+  }
+}

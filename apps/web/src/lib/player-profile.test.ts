@@ -1,4 +1,4 @@
-import type { PublicPersonCompetitionHistoryResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicPersonCompetitionHistoryResponse } from '@copalibre/contracts';
 import type { MatchCardData } from './matches-view.js';
 import { publicIntl, sideSourceLabels } from './i18n/public-intl.js';
 import {

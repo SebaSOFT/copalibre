@@ -14,6 +14,7 @@
 import { useIntl } from 'react-intl';
 import { Badge } from '../atoms/badge.js';
 import { Card, CardContent, CardHeader, CardTitle } from '../atoms/card.js';
+import { Icon } from '../atoms/icon.js';
 import { Inline } from '../atoms/layout/inline.js';
 import { Stack } from '../atoms/layout/stack.js';
 import { DecisionHint } from '../atoms/decision-hint.js';
@@ -46,6 +47,8 @@ export interface DisciplineSummaryProps {
   readonly sections?: readonly DisciplineSummarySection[];
   readonly className?: string;
   readonly headingLevel?: 2 | 3;
+  /** Render each rule as a single-line expandable row (label + current value) with policy details on expand. */
+  readonly compactRules?: boolean;
 }
 
 const EVENT_ACTOR_MESSAGE = {
@@ -67,6 +70,7 @@ export function DisciplineSummary({
   sections = ALL_SECTIONS,
   className = '',
   headingLevel = 3,
+  compactRules = false,
 }: DisciplineSummaryProps): React.JSX.Element {
   const intl = useIntl();
   const rules = ruleFieldSummaries(data);
@@ -121,6 +125,43 @@ export function DisciplineSummary({
           <CardContent>
             {rules.length === 0 ? (
               <p>{intl.formatMessage(messages.disciplineSummaryNoRules)}</p>
+            ) : compactRules ? (
+              <div className="cl-rule-summary-table">
+                {rules.map((rule) => {
+                  const label = resolveFieldPolicyLabel(rule.dotPath, rule.policy, language);
+                  const description =
+                    rule.policy.description === undefined
+                      ? undefined
+                      : localizedText(rule.policy.description, intl.locale);
+                  const reversibilityKey = reversibilityMessageKey(rule.policy.mutationClass);
+                  const reversibility =
+                    reversibilityKey === 'requiresRebuild'
+                      ? intl.formatMessage(messages.wizardMutationRequiresRebuild)
+                      : reversibilityKey === 'blockedAfterResults'
+                        ? intl.formatMessage(messages.wizardMutationBlockedAfterResults)
+                        : undefined;
+                  const formattedValue = formatFieldValue(rule.value, intl, rule.dotPath);
+                  return (
+                    <details className="cl-rule-summary-row" key={rule.dotPath}>
+                      <summary className="cl-rule-summary-row__summary cl-focusable">
+                        <span className="cl-rule-summary-row__label">
+                          <Icon className="cl-rule-summary-row__chevron" name="chevron-down" />
+                          <span>{label}</span>
+                        </span>
+                        <span className="cl-rule-summary-row__value">{formattedValue}</span>
+                      </summary>
+                      <div className="cl-rule-summary-row__details">
+                        <DecisionHint
+                          id={`discipline-summary-rule-${rule.dotPath}`}
+                          text={description}
+                        />
+                        <p>{intl.formatMessage(PERMISSION_MESSAGE[rule.policy.permission.kind])}</p>
+                        {reversibility !== undefined && <p>{reversibility}</p>}
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
             ) : (
               <Stack gap="3">
                 {rules.map((rule) => {

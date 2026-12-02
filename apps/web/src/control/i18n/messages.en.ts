@@ -1161,6 +1161,58 @@ export const messages = defineMessages({
     id: 'control.matchConsole.unknownSegment',
     defaultMessage: 'Unknown segment',
   },
+  matchConsoleSegmentTypeHalf: {
+    id: 'control.matchConsole.segmentType.half',
+    defaultMessage: 'Half',
+  },
+  matchConsoleSegmentTypeQuarter: {
+    id: 'control.matchConsole.segmentType.quarter',
+    defaultMessage: 'Quarter',
+  },
+  matchConsoleSegmentTypePeriod: {
+    id: 'control.matchConsole.segmentType.period',
+    defaultMessage: 'Period',
+  },
+  matchConsoleSegmentTypeSet: {
+    id: 'control.matchConsole.segmentType.set',
+    defaultMessage: 'Set',
+  },
+  matchConsoleSegmentTypeExtraTime: {
+    id: 'control.matchConsole.segmentType.extraTime',
+    defaultMessage: 'Extra time',
+  },
+  matchConsoleSegmentTypeOvertime: {
+    id: 'control.matchConsole.segmentType.overtime',
+    defaultMessage: 'Overtime',
+  },
+  matchConsoleSegmentTypePenalties: {
+    id: 'control.matchConsole.segmentType.penalties',
+    defaultMessage: 'Penalties',
+  },
+  matchConsoleShortcutsAriaLabel: {
+    id: 'control.matchConsole.shortcutsAriaLabel',
+    defaultMessage: 'Keyboard shortcuts',
+  },
+  matchConsoleShortcutSpaceKey: {
+    id: 'control.matchConsole.shortcutSpaceKey',
+    defaultMessage: 'Space',
+  },
+  matchConsoleShortcutSpace: {
+    id: 'control.matchConsole.shortcutSpace',
+    defaultMessage: 'Clock toggle',
+  },
+  matchConsoleShortcutEvents: {
+    id: 'control.matchConsole.shortcutEvents',
+    defaultMessage: 'Quick event',
+  },
+  matchConsoleShortcutEscapeKey: {
+    id: 'control.matchConsole.shortcutEscapeKey',
+    defaultMessage: 'Esc',
+  },
+  matchConsoleShortcutEscape: {
+    id: 'control.matchConsole.shortcutEscape',
+    defaultMessage: 'Clear selection',
+  },
   matchConsoleClockAriaLabel: {
     id: 'control.matchConsole.clockAriaLabel',
     defaultMessage: 'Clock {time}',
@@ -2887,6 +2939,163 @@ export const messages = defineMessages({
   tournamentHubLoadFailed: {
     id: 'control.tournamentHub.loadFailed',
     defaultMessage: 'Could not load this tournament’s stages.',
+  },
+  tournamentHubOverviewLabel: {
+    id: 'control.tournamentHub.overviewLabel',
+    defaultMessage: 'Tournament summary',
+  },
+  tournamentHubKpiStripLabel: {
+    id: 'control.tournamentHub.kpiStripLabel',
+    defaultMessage: 'Tournament metrics',
+  },
+  tournamentHubKpiResolvedMatches: {
+    id: 'control.tournamentHub.kpiResolvedMatches',
+    defaultMessage: 'Resolved matches',
+  },
+  tournamentHubKpiStages: {
+    id: 'control.tournamentHub.kpiStages',
+    defaultMessage: 'Stages',
+  },
+  tournamentHubKpiPendingRegistrations: {
+    id: 'control.tournamentHub.kpiPendingRegistrations',
+    defaultMessage: 'Pending registrations',
+  },
+  tournamentHubKpiLiveMatches: {
+    id: 'control.tournamentHub.kpiLiveMatches',
+    defaultMessage: 'Live matches',
+  },
+  tournamentHubLinkRegistrations: {
+    id: 'control.tournamentHub.linkRegistrations',
+    defaultMessage: 'Registrations',
+  },
+  tournamentHubLinkSettings: {
+    id: 'control.tournamentHub.linkSettings',
+    defaultMessage: 'Settings',
+  },
+  tournamentHubLinkRuleset: {
+    id: 'control.tournamentHub.linkRuleset',
+    defaultMessage: 'Ruleset',
+  },
+  tournamentHubAttentionHeading: {
+    id: 'control.tournamentHub.attentionHeading',
+    defaultMessage: 'Needs attention',
+  },
+  tournamentHubAllClearBadge: {
+    id: 'control.tournamentHub.allClearBadge',
+    defaultMessage: 'All clear',
+  },
+  tournamentHubAllClearNote: {
+    id: 'control.tournamentHub.allClearNote',
+    defaultMessage: 'All clear — no pending operational actions.',
+  },
+  tournamentHubAttentionLiveBadge: {
+    id: 'control.tournamentHub.attentionLiveBadge',
+    defaultMessage: 'LIVE',
+  },
+  tournamentHubAttentionPendingBadge: {
+    id: 'control.tournamentHub.attentionPendingBadge',
+    defaultMessage: 'Pending',
+  },
+  tournamentHubAttentionLiveTitle: {
+    id: 'control.tournamentHub.attentionLiveTitle',
+    defaultMessage: '{count, plural, one {# match live now} other {# matches live now}}',
+  },
+  tournamentHubAttentionLiveDetail: {
+    id: 'control.tournamentHub.attentionLiveDetail',
+    defaultMessage: 'Active matches require live scoreboard and event operation.',
+  },
+  tournamentHubAttentionLiveCta: {
+    id: 'control.tournamentHub.attentionLiveCta',
+    defaultMessage: 'Open live console',
+  },
+  tournamentHubAttentionUnseededTitle: {
+    id: 'control.tournamentHub.attentionUnseededTitle',
+    defaultMessage: 'Stage {number}: {name} needs seeding',
+  },
+  tournamentHubAttentionUnseededDetail: {
+    id: 'control.tournamentHub.attentionUnseededDetail',
+    defaultMessage: 'Configure seeding and generate fixtures for this stage.',
+  },
+  tournamentHubAttentionUnseededCta: {
+    id: 'control.tournamentHub.attentionUnseededCta',
+    defaultMessage: 'Seed stage',
+  },
+  tournamentHubAttentionQualificationTitle: {
+    id: 'control.tournamentHub.attentionQualificationTitle',
+    defaultMessage: 'Stage {number}: {name} awaits qualification',
+  },
+  tournamentHubAttentionQualificationDetail: {
+    id: 'control.tournamentHub.attentionQualificationDetail',
+    defaultMessage: 'Prior stage matches settled; confirm promoted entrants.',
+  },
+  tournamentHubAttentionQualificationCta: {
+    id: 'control.tournamentHub.attentionQualificationCta',
+    defaultMessage: 'Confirm qualification',
+  },
+  tournamentHubAttentionRegistrationsTitle: {
+    id: 'control.tournamentHub.attentionRegistrationsTitle',
+    defaultMessage: '{count, plural, one {# pending registration} other {# pending registrations}}',
+  },
+  tournamentHubAttentionRegistrationsDetail: {
+    id: 'control.tournamentHub.attentionRegistrationsDetail',
+    defaultMessage: 'Review submitted entrants before seeding.',
+  },
+  tournamentHubAttentionRegistrationsCta: {
+    id: 'control.tournamentHub.attentionRegistrationsCta',
+    defaultMessage: 'Review registrations',
+  },
+  tournamentHubAttentionUnscheduledTitle: {
+    id: 'control.tournamentHub.attentionUnscheduledTitle',
+    defaultMessage:
+      'Stage {number}: {name} — {count, plural, one {# unscheduled match} other {# unscheduled matches}}',
+  },
+  tournamentHubAttentionUnscheduledDetail: {
+    id: 'control.tournamentHub.attentionUnscheduledDetail',
+    defaultMessage: 'Assign venue slots and publish the match schedule.',
+  },
+  tournamentHubAttentionUnscheduledCta: {
+    id: 'control.tournamentHub.attentionUnscheduledCta',
+    defaultMessage: 'Open schedule',
+  },
+  tournamentHubStageTag: {
+    id: 'control.tournamentHub.stageTag',
+    defaultMessage: 'Stage {number}',
+  },
+  tournamentHubStageProgressLabel: {
+    id: 'control.tournamentHub.stageProgressLabel',
+    defaultMessage: 'Match progress for {name}',
+  },
+  tournamentHubNoMatchesYet: {
+    id: 'control.tournamentHub.noMatchesYet',
+    defaultMessage: 'No fixtures generated yet.',
+  },
+  tournamentHubStageUnscheduledNote: {
+    id: 'control.tournamentHub.stageUnscheduledNote',
+    defaultMessage: '{count, plural, one {# match unscheduled} other {# matches unscheduled}}',
+  },
+  tournamentHubSeedStageAction: {
+    id: 'control.tournamentHub.seedStageAction',
+    defaultMessage: 'Seed stage',
+  },
+  tournamentHubConfirmQualificationAction: {
+    id: 'control.tournamentHub.confirmQualificationAction',
+    defaultMessage: 'Confirm qualification',
+  },
+  tournamentHubOpenStageAction: {
+    id: 'control.tournamentHub.openStageAction',
+    defaultMessage: 'Open stage',
+  },
+  tournamentHubToolStage: {
+    id: 'control.tournamentHub.toolStage',
+    defaultMessage: 'Stage',
+  },
+  tournamentHubToolZones: {
+    id: 'control.tournamentHub.toolZones',
+    defaultMessage: 'Zones',
+  },
+  tournamentHubToolMatches: {
+    id: 'control.tournamentHub.toolMatches',
+    defaultMessage: 'Matches',
   },
   stageHubTitle: { id: 'control.stageHub.title', defaultMessage: 'Stage {number}' },
   stageHubToolsHeading: { id: 'control.stageHub.toolsHeading', defaultMessage: 'Stage tools' },
@@ -5828,5 +6037,254 @@ export const messages = defineMessages({
   preferencesAppearanceHeading: {
     id: 'control.preferences.appearanceHeading',
     defaultMessage: 'Appearance',
+  },
+  ruleCanvasNewRule: { id: 'control.ruleCanvas.newRule', defaultMessage: 'New rule' },
+  ruleCanvasDuplicateRule: {
+    id: 'control.ruleCanvas.duplicateRule',
+    defaultMessage: 'Duplicate rule {number}',
+  },
+  ruleCanvasRemoveRule: {
+    id: 'control.ruleCanvas.removeRule',
+    defaultMessage: 'Remove rule {number}',
+  },
+  ruleCanvasExpandRule: {
+    id: 'control.ruleCanvas.expandRule',
+    defaultMessage: 'Expand rule {number}',
+  },
+  ruleCanvasCollapseRule: {
+    id: 'control.ruleCanvas.collapseRule',
+    defaultMessage: 'Collapse rule {number}',
+  },
+  ruleCanvasEmptyTitle: {
+    id: 'control.ruleCanvas.emptyTitle',
+    defaultMessage: 'No event rules yet',
+  },
+  ruleCanvasEmptyDescription: {
+    id: 'control.ruleCanvas.emptyDescription',
+    defaultMessage:
+      'Add a rule to automate notifications, timers, or outcomes whenever an event is recorded.',
+  },
+  ruleCanvasAlwaysChip: { id: 'control.ruleCanvas.alwaysChip', defaultMessage: 'Always' },
+  ruleCanvasChooseCondition: {
+    id: 'control.ruleCanvas.chooseCondition',
+    defaultMessage: 'Choose condition',
+  },
+  ruleCanvasHookLabel: { id: 'control.ruleCanvas.hookLabel', defaultMessage: 'Trigger event' },
+  ruleCanvasSentenceLabel: {
+    id: 'control.ruleCanvas.sentenceLabel',
+    defaultMessage: 'Rule summary',
+  },
+  ruleCanvasRemoveCondition: {
+    id: 'control.ruleCanvas.removeCondition',
+    defaultMessage: 'Remove condition {number}',
+  },
+  ruleCanvasRemoveAction: {
+    id: 'control.ruleCanvas.removeAction',
+    defaultMessage: 'Remove action {number}',
+  },
+  ruleCanvasMissingAction: {
+    id: 'control.ruleCanvas.missingAction',
+    defaultMessage: 'Add at least one action to this rule.',
+  },
+  ruleCanvasInvalidHook: {
+    id: 'control.ruleCanvas.invalidHook',
+    defaultMessage: 'Trigger "{hook}" is not supported.',
+  },
+  ruleCanvasUnregisteredCondition: {
+    id: 'control.ruleCanvas.unregisteredCondition',
+    defaultMessage: 'Condition "{type}" is not registered.',
+  },
+  ruleCanvasUnregisteredAction: {
+    id: 'control.ruleCanvas.unregisteredAction',
+    defaultMessage: 'Action "{type}" is not registered.',
+  },
+  ruleCanvasMissingParameter: {
+    id: 'control.ruleCanvas.missingParameter',
+    defaultMessage: 'Parameter "{name}" is required.',
+  },
+  ruleCanvasInvalidParameter: {
+    id: 'control.ruleCanvas.invalidParameter',
+    defaultMessage: 'Parameter "{name}" has an invalid value.',
+  },
+  ruleCanvasInvalidOptions: {
+    id: 'control.ruleCanvas.invalidOptions',
+    defaultMessage: 'Options JSON does not match the expected schema.',
+  },
+  rulesetCustomRulesHeading: {
+    id: 'control.ruleset.customRulesHeading',
+    defaultMessage: 'Per-event automation rules',
+  },
+  rulesetCustomRulesDescription: {
+    id: 'control.ruleset.customRulesDescription',
+    defaultMessage: 'Configure rules evaluated automatically when match events are recorded.',
+  },
+  rulesetCustomRulesChangedLabel: {
+    id: 'control.ruleset.customRulesChangedLabel',
+    defaultMessage: 'Per-event rules',
+  },
+  // 0489 4-step Tournament Setup Wizard
+  wizardStepDisciplineAndTemplate: {
+    id: 'control.wizard.step.disciplineAndTemplate',
+    defaultMessage: 'Discipline & template',
+  },
+  wizardStepIdentityAndCapacity: {
+    id: 'control.wizard.step.identityAndCapacity',
+    defaultMessage: 'Identity & capacity',
+  },
+  wizardStepStructureAndRules: {
+    id: 'control.wizard.step.structureAndRules',
+    defaultMessage: 'Stages & rules',
+  },
+  wizardStepRegistrationAndReview: {
+    id: 'control.wizard.step.registrationAndReview',
+    defaultMessage: 'Registration & review',
+  },
+  wizardStep1DisciplineHeading: {
+    id: 'control.wizard.step1.disciplineHeading',
+    defaultMessage: 'Choose a discipline',
+  },
+  wizardStep1TemplateHeading: {
+    id: 'control.wizard.step1.templateHeading',
+    defaultMessage: 'Choose a starting structure',
+  },
+  wizardStep1TemplateHint: {
+    id: 'control.wizard.step1.templateHint',
+    defaultMessage: 'Start from a ready-made template or build every stage yourself in Step 3.',
+  },
+  wizardProfileCustomTitle: {
+    id: 'control.wizard.profile.customTitle',
+    defaultMessage: 'Build structure from scratch',
+  },
+  wizardProfileCustomDescription: {
+    id: 'control.wizard.profile.customDescription',
+    defaultMessage: 'Choose your own stage formats, groups, zones, and seeding in Step 3.',
+  },
+  wizardPublicUrlPreview: {
+    id: 'control.wizard.publicUrlPreview',
+    defaultMessage: 'Public URL: .../tournaments/{alias}',
+  },
+  wizardEditUrl: {
+    id: 'control.wizard.editUrl',
+    defaultMessage: 'Edit URL',
+  },
+  wizardHideUrl: {
+    id: 'control.wizard.hideUrl',
+    defaultMessage: 'Hide URL field',
+  },
+  wizardStep3StagesHeading: {
+    id: 'control.wizard.step3.stagesHeading',
+    defaultMessage: 'Stage structure',
+  },
+  wizardCustomizeStages: {
+    id: 'control.wizard.customizeStages',
+    defaultMessage: 'Customize stages',
+  },
+  wizardStep3RulesHeading: {
+    id: 'control.wizard.step3.rulesHeading',
+    defaultMessage: 'Discipline rules',
+  },
+  wizardCustomizeRulesDisclosure: {
+    id: 'control.wizard.step3.customizeRulesDisclosure',
+    defaultMessage: 'Customize discipline rules',
+  },
+  wizardRuleOverrideCount: {
+    id: 'control.wizard.step3.ruleOverrideCount',
+    defaultMessage: '{count, plural, one {# change} other {# changes}}',
+  },
+  wizardRulesGroupScoring: {
+    id: 'control.wizard.rulesGroup.scoring',
+    defaultMessage: 'Scoring',
+  },
+  wizardRulesGroupTiming: {
+    id: 'control.wizard.rulesGroup.timing',
+    defaultMessage: 'Duration & segments',
+  },
+  wizardRulesGroupStandings: {
+    id: 'control.wizard.rulesGroup.standings',
+    defaultMessage: 'Tiebreakers & standings',
+  },
+  wizardRulesGroupEligibility: {
+    id: 'control.wizard.rulesGroup.eligibility',
+    defaultMessage: 'Rosters & eligibility',
+  },
+  wizardRulesGroupOther: {
+    id: 'control.wizard.rulesGroup.other',
+    defaultMessage: 'Other rules',
+  },
+  wizardAdvancedEventRulesDisclosure: {
+    id: 'control.wizard.step3.advancedEventRulesDisclosure',
+    defaultMessage: 'Advanced: Event rules',
+  },
+  wizardCustomRuleCount: {
+    id: 'control.wizard.step3.customRuleCount',
+    defaultMessage: '{count, plural, one {# rule} other {# rules}}',
+  },
+  wizardStep4RegistrationHeading: {
+    id: 'control.wizard.step4.registrationHeading',
+    defaultMessage: 'Registration and check-in',
+  },
+  wizardStep4ReviewHeading: {
+    id: 'control.wizard.step4.reviewHeading',
+    defaultMessage: 'Tournament summary',
+  },
+  wizardSummaryDisciplineSection: {
+    id: 'control.wizard.summary.disciplineSection',
+    defaultMessage: 'Discipline & template',
+  },
+  wizardSummaryIdentitySection: {
+    id: 'control.wizard.summary.identitySection',
+    defaultMessage: 'Identity, capacity & minors',
+  },
+  wizardSummaryStructureSection: {
+    id: 'control.wizard.summary.structureSection',
+    defaultMessage: 'Stages & rules',
+  },
+  wizardSummaryRegistrationSection: {
+    id: 'control.wizard.summary.registrationSection',
+    defaultMessage: 'Registration',
+  },
+  wizardSummaryEditDiscipline: {
+    id: 'control.wizard.summary.editDiscipline',
+    defaultMessage: 'Edit discipline',
+  },
+  wizardSummaryEditIdentity: {
+    id: 'control.wizard.summary.editIdentity',
+    defaultMessage: 'Edit identity',
+  },
+  wizardSummaryEditStructure: {
+    id: 'control.wizard.summary.editStructure',
+    defaultMessage: 'Edit stages & rules',
+  },
+  wizardSummaryEditRegistration: {
+    id: 'control.wizard.summary.editRegistration',
+    defaultMessage: 'Edit registration',
+  },
+  wizardSummaryTemplateSelected: {
+    id: 'control.wizard.summary.templateSelected',
+    defaultMessage: 'Template: {name}',
+  },
+  wizardSummaryTemplateCustom: {
+    id: 'control.wizard.summary.templateCustom',
+    defaultMessage: 'Structure: Custom from scratch',
+  },
+  wizardSummaryEmblemSelected: {
+    id: 'control.wizard.summary.emblemSelected',
+    defaultMessage: 'Emblem: Added',
+  },
+  wizardSummaryEmblemNone: {
+    id: 'control.wizard.summary.emblemNone',
+    defaultMessage: 'Emblem: None',
+  },
+  wizardSummaryCapacityOpen: {
+    id: 'control.wizard.summary.capacityOpen',
+    defaultMessage: 'Capacity: Open',
+  },
+  wizardSummaryRuleOverridesLine: {
+    id: 'control.wizard.summary.ruleOverridesLine',
+    defaultMessage: 'Discipline rule overrides: {count}',
+  },
+  wizardSummaryEventRulesLine: {
+    id: 'control.wizard.summary.eventRulesLine',
+    defaultMessage: 'Per-event rules: {count}',
   },
 });

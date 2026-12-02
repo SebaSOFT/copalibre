@@ -291,136 +291,126 @@ const matchesPath = `/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}/matches`;
 // A short scope is a table by default; the cards are the viewer's choice.
 const cardsPath = `${matchesPath}?view=cards`;
 
-test('uses the centered public container at reference widths', async ({ page }) => {
-  await expectCenteredPageContainer(page, matchesPath);
-});
-
-test('public entrant names preserve their entered casing', async ({ page }) => {
-  await page.goto(cardsPath);
-
-  await expect(page.getByTestId('entrant-name').first()).toHaveCSS('text-transform', 'none');
-});
-
-test('the German matches view fits a 375px viewport without horizontal scrolling', async ({
+test('default container, entrant casing, German mobile layout, and default table/card views', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 375, height: 844 });
-  await page.goto(`/de${matchesPath}`);
+  await test.step('uses centered public container at reference widths', async () => {
+    await expectCenteredPageContainer(page, matchesPath);
+  });
 
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // The fixtures are stacked cards on a phone, so no table asks to be scrolled sideways.
-  const scrolls = await page
-    .locator('.cl-data-table')
-    .evaluateAll((tables) => tables.filter((t) => t.scrollWidth > t.clientWidth).length);
-  expect(scrolls).toBe(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await test.step('cards view shows every match with venue, clock, casing, and no trace', async () => {
+    await page.goto(cardsPath);
+    await expect.soft(page.getByTestId('entrant-name').first()).toHaveCSS('text-transform', 'none');
+
+    const schedule = page.locator('.cl-match-schedule');
+    const featured = page.getByRole('region', { name: 'Featured match' });
+    await expect(featured.getByText('Talleres', { exact: true })).toBeVisible();
+
+    const cardWidth = await featured
+      .locator('.cl-featured-match__card')
+      .evaluate((element) => element.getBoundingClientRect().width);
+    expect.soft(cardWidth).toBeLessThanOrEqual(384);
+    const gap = await featured.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).marginBlockStart),
+    );
+    expect.soft(gap).toBeGreaterThan(0);
+
+    const wide = schedule.locator('.cl-match-schedule__nested');
+    await expect.soft(wide.getByText('Club Andes', { exact: true })).toBeVisible();
+    await expect.soft(wide.getByText('Estadio Central')).toBeVisible();
+    await expect.soft(wide.getByText(/Decided by/)).toHaveCount(0);
+    await expect.soft(page.getByText(/ahead by|behind by/)).toHaveCount(0);
+    await expect.soft(page.locator('.cl-match-card__trace')).toHaveCount(0);
+  });
+
+  await test.step('default table view lists table rows with score links', async () => {
+    await page.goto(matchesPath);
+    const table = page.getByRole('table').first();
+    await expect(table).toBeVisible();
+    await expect
+      .soft(table.getByRole('columnheader'))
+      .toHaveText(['Kick-off', 'Home', 'Score', 'Away', 'State', 'Venue']);
+    const finished = table.getByRole('row').filter({ hasText: 'Club Andes' });
+    await expect.soft(finished.getByRole('cell').nth(3)).toHaveText('Deportivo Sur');
+    await expect
+      .soft(finished.getByRole('link', { name: /Club Andes vs Deportivo Sur/ }))
+      .toHaveAttribute('href', /\/stages\/1\/matches\/3$/);
+    await expect.soft(page.locator('.cl-match-schedule .cl-match-card')).toHaveCount(0);
+    await expect
+      .soft(page.getByRole('region', { name: 'Featured match' }).locator('.cl-match-card'))
+      .toHaveCount(1);
+  });
+
+  await test.step('German 375px view fits without horizontal scroll and lists two-line day rows', async () => {
+    await page.setViewportSize({ width: 375, height: 844 });
+    await page.goto(`/de${matchesPath}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    const scrolls = await page
+      .locator('.cl-data-table')
+      .evaluateAll((tables) => tables.filter((t) => t.scrollWidth > t.clientWidth).length);
+    expect.soft(scrolls).toBe(0);
+    expect
+      .soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+      .toBe(true);
+
+    await expect.soft(page.locator('.cl-match-schedule__nested')).toBeHidden();
+    const days = page.locator('.cl-match-day');
+    await expect.soft(days).toHaveCount(2);
+    await expect.soft(days.first()).toHaveAttribute('open', '');
+    await expect.soft(days.first().locator('summary')).toContainText('1 Spiel');
+    await days.last().locator('summary').click();
+    const name = days.last().locator('.cl-match-day-row__name', { hasText: 'Club Andes' });
+    await expect(name).toBeVisible();
+    expect
+      .soft(await name.evaluate((element) => element.scrollHeight <= element.clientHeight))
+      .toBe(true);
+  });
 });
 
-test('lists each match as a two-line day row on a phone in German, with whole team names', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 375, height: 844 });
-  await page.goto(`/de${matchesPath}`);
-
-  // A phone lists days, not the stacked tables, which stay the wider layout.
-  await expect(page.locator('.cl-match-schedule__nested')).toBeHidden();
-  const days = page.locator('.cl-match-day');
-  // The live match's day, then the undated one, which the German catalogue names.
-  await expect(days).toHaveCount(2);
-  await expect(days.first()).toHaveAttribute('open', '');
-  await expect(days.first().locator('summary')).toContainText('1 Spiel');
-  await days.last().locator('summary').click();
-  const name = days.last().locator('.cl-match-day-row__name', { hasText: 'Club Andes' });
-  await expect(name).toBeVisible();
-  // Whole: the name is not cut short by its two-line clamp.
-  expect(await name.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
-});
-
-test('shows every match with venue and clock, and no standings tie-break or trace on a card', async ({
-  page,
-}) => {
-  await page.goto(cardsPath);
-
-  const schedule = page.locator('.cl-match-schedule');
-  const featured = page.getByRole('region', { name: 'Featured match' });
-  await expect(featured.getByText('Talleres', { exact: true })).toBeVisible();
-
-  // A single featured match keeps the width of a schedule card, and the section keeps its own
-  // space above, instead of stretching across the page.
-  const cardWidth = await featured
-    .locator('.cl-featured-match__card')
-    .evaluate((element) => element.getBoundingClientRect().width);
-  expect(cardWidth).toBeLessThanOrEqual(384);
-  const gap = await featured.evaluate((element) =>
-    Number.parseFloat(getComputedStyle(element).marginBlockStart),
-  );
-  expect(gap).toBeGreaterThan(0);
-  // The wide layout; a phone's day list beside it is hidden at this width.
-  const wide = schedule.locator('.cl-match-schedule__nested');
-  await expect(wide.getByText('Club Andes', { exact: true })).toBeVisible();
-  await expect(wide.getByText('Estadio Central')).toBeVisible();
-  await expect(wide.getByText(/Decided by/)).toHaveCount(0);
-
-  // The public card never carries the internal comparator trace lines.
-  await expect(page.getByText(/ahead by|behind by/)).toHaveCount(0);
-  await expect(page.locator('.cl-match-card__trace')).toHaveCount(0);
-});
-
-test('features the live match at 0–0 over an undecided final, titled by its group', async ({
+test('liveAtZero features 0–0 match, shows 0 – 0 in table, and matches stage time', async ({
   page,
 }) => {
   liveAtZero = true;
-  await page.goto(cardsPath);
 
-  const featured = page.getByRole('region', { name: 'Featured match' });
-  await expect(featured.getByText('Palmira', { exact: true })).toBeVisible();
-  await expect(featured.locator('.cl-match-card__heading')).toHaveText(/^Grupo B\s*Match 5$/);
-  await expect(featured.locator('.cl-match-card__side .cl-stat-tile__value')).toHaveText([
-    '0',
-    '0',
-  ]);
-  // The undecided final is listed by its round's name, and never featured.
-  const schedule = page.locator('.cl-match-schedule');
-  await expect(schedule.locator('.cl-match-card__heading', { hasText: /^Final/ })).toBeVisible();
-  await expect(featured.getByText('Final', { exact: true })).toHaveCount(0);
-});
+  await test.step('cards view features live 0–0 match over undecided final', async () => {
+    await page.goto(cardsPath);
+    const featured = page.getByRole('region', { name: 'Featured match' });
+    await expect(featured.getByText('Palmira', { exact: true })).toBeVisible();
+    await expect
+      .soft(featured.locator('.cl-match-card__heading'))
+      .toHaveText(/^Grupo B\s*Match 5$/);
+    await expect
+      .soft(featured.locator('.cl-match-card__side .cl-stat-tile__value'))
+      .toHaveText(['0', '0']);
+    const schedule = page.locator('.cl-match-schedule');
+    await expect
+      .soft(schedule.locator('.cl-match-card__heading', { hasText: /^Final/ }))
+      .toBeVisible();
+    await expect.soft(featured.getByText('Final', { exact: true })).toHaveCount(0);
+  });
 
-test('shows a live match at 0–0 in its schedule row as 0 – 0, not vs', async ({ page }) => {
-  liveAtZero = true;
-  await page.goto(matchesPath);
+  await test.step('table view shows 0 – 0 in score column and matches stage local time', async () => {
+    const instant = new Date(liveAtZeroMatch.scheduledAt);
+    const expectedTime = new Intl.DateTimeFormat('en', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone: 'America/Argentina/Buenos_Aires',
+    }).format(instant);
 
-  const row = page.locator('.cl-match-schedule tr', { hasText: 'Palmira' });
-  await expect(row.locator('td[data-column="score"]')).toHaveText('0 – 0');
-});
+    await page.goto(`/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}/stages/1`);
+    await expect
+      .soft(page.locator(`[data-match="${liveAtZeroMatch.matchId}"]`))
+      .toContainText(expectedTime);
 
-test('lists the matches as table rows by default, with the score linking to its match', async ({
-  page,
-}) => {
-  await page.goto(matchesPath);
-
-  // The two matches sit in different zones, so each zone lists its own table.
-  const table = page.getByRole('table').first();
-  await expect(table).toBeVisible();
-  await expect(table.getByRole('columnheader')).toHaveText([
-    'Kick-off',
-    'Home',
-    'Score',
-    'Away',
-    'State',
-    'Venue',
-  ]);
-  const finished = table.getByRole('row').filter({ hasText: 'Club Andes' });
-  await expect(finished.getByRole('cell').nth(3)).toHaveText('Deportivo Sur');
-  await expect(finished.getByRole('link', { name: /Club Andes vs Deportivo Sur/ })).toHaveAttribute(
-    'href',
-    /\/stages\/1\/matches\/3$/,
-  );
-  await expect(page.locator('.cl-match-schedule .cl-match-card')).toHaveCount(0);
-  await expect(
-    page.getByRole('region', { name: 'Featured match' }).locator('.cl-match-card'),
-  ).toHaveCount(1);
+    await page.goto(matchesPath);
+    const row = page.locator('.cl-match-schedule tr', { hasText: 'Palmira' });
+    await expect.soft(row.locator('td[data-column="score"]')).toHaveText('0 – 0');
+    await expect
+      .soft(page.getByRole('row').filter({ hasText: 'Palmira' }).getByRole('cell').first())
+      .toContainText(expectedTime);
+  });
 });
 
 test('formats schedule dates and times in English and German using the organization time zone @visible-identifier-lint', async ({
@@ -451,244 +441,154 @@ test('formats schedule dates and times in English and German using the organizat
   }
 });
 
-test('a stage page card shows the same local time as the matches page for the same match', async ({
-  page,
-}) => {
-  liveAtZero = true;
-  const instant = new Date(liveAtZeroMatch.scheduledAt);
-  const timeZone = 'America/Argentina/Buenos_Aires';
-  const expectedTime = new Intl.DateTimeFormat('en', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone,
-  }).format(instant);
-
-  await page.goto(`/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}/stages/1`);
-  await expect(page.locator(`[data-match="${liveAtZeroMatch.matchId}"]`)).toContainText(
-    expectedTime,
-  );
-
-  await page.goto(matchesPath);
-  await expect(
-    page.getByRole('row').filter({ hasText: 'Palmira' }).getByRole('cell').first(),
-  ).toContainText(expectedTime);
-});
-
-test('every filter row carries a visible title, and only the rows that apply appear', async ({
-  page,
-}) => {
-  await page.goto(matchesPath);
-  await page.locator('.cl-match-schedule-filters > summary').click();
-
-  await expect(page.locator('.cl-filter-row__title')).toHaveText(['Day', 'State', 'View']);
-  await expect(
-    page.getByRole('navigation', { name: 'Choose how matches are shown' }),
-  ).toBeVisible();
-});
-
-test('at 1440px the Day filter row filters to one calendar day, writes day= to the URL, and shows the time-zone note once', async ({
-  page,
-}) => {
-  multiDayMode = true;
-  const tomorrowKey = buenosAiresDayKey(1);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/es${matchesPath}`);
-
-  const note = page.locator('.cl-time-zone-note');
-  await expect(note).toHaveCount(1);
-  await expect(note).toContainText('Horarios:');
-  await expect(note).toContainText(/GMT-3|Argentina/);
-
-  await page.locator('.cl-match-schedule-filters > summary').click();
-  await expect(page.locator('.cl-filter-row__title')).toContainText(['Día']);
-
-  const dayNav = page.getByRole('navigation', { name: 'Día' });
-  await expect(dayNav).toBeVisible();
-  await dayNav.getByRole('link', { name: 'Mañana', exact: true }).click();
-
-  const url = new URL(page.url());
-  expect(url.searchParams.get('day')).toBe(tomorrowKey);
-
-  const wide = page.locator('.cl-match-schedule__nested');
-  await expect(wide.getByText('Equipo Mañana', { exact: true })).toBeVisible();
-  await expect(wide.getByText('Equipo Hoy', { exact: true })).toHaveCount(0);
-  await expect(wide.getByText('Equipo Futuro', { exact: true })).toHaveCount(0);
-});
-
-test('day filter works with JavaScript disabled, preserves day= across other filters, and shows the English time-zone note once', async ({
-  browser,
-}) => {
-  multiDayMode = true;
-  const tomorrowKey = buenosAiresDayKey(1);
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(matchesPath);
-
-  const note = page.locator('.cl-time-zone-note');
-  await expect(note).toHaveCount(1);
-  await expect(note).toContainText('Times:');
-  await expect(note).toContainText(/GMT-3|Argentina/);
-
-  await page.locator('.cl-match-schedule-filters > summary').click();
-  await page
-    .getByRole('navigation', { name: 'Day' })
-    .getByRole('link', { name: 'Tomorrow', exact: true })
-    .click();
-
-  const afterDay = new URL(page.url());
-  expect(afterDay.searchParams.get('day')).toBe(tomorrowKey);
-  const wide = page.locator('.cl-match-schedule__nested');
-  await expect(wide.getByText('Equipo Mañana', { exact: true })).toBeVisible();
-  await expect(wide.getByText('Equipo Hoy', { exact: true })).toHaveCount(0);
-  await expect(wide.getByText('Equipo Futuro', { exact: true })).toHaveCount(0);
-
-  // Combining day= with another filter (view=cards) keeps day= in the URL.
-  await page.getByRole('link', { name: 'Cards', exact: true }).click();
-  const afterCards = new URL(page.url());
-  expect(afterCards.searchParams.get('day')).toBe(tomorrowKey);
-  expect(afterCards.searchParams.get('view')).toBe('cards');
-  await expect(wide.getByText('Equipo Mañana', { exact: true })).toBeVisible();
-  await expect(wide.getByText('Equipo Hoy', { exact: true })).toHaveCount(0);
-
-  await context.close();
-});
-
-test('the view toggle switches between the table and the cards and keeps the filter', async ({
-  page,
-}) => {
-  await page.goto(`${matchesPath}?state=live`);
-  await expect(page.getByRole('table').first()).toBeVisible();
-
-  await page.getByRole('link', { name: 'Cards' }).click();
-  const url = new URL(page.url());
-  expect(url.searchParams.get('view')).toBe('cards');
-  expect(url.searchParams.get('state')).toBe('live');
-  await expect(page.locator('.cl-match-card').first()).toBeVisible();
-  await expect(page.getByRole('table')).toHaveCount(0);
-});
-
-test('the Live filter link narrows the server-rendered list with scripting off', async ({
+test('filter rows, view toggle, active density, and scriptless state/density filters', async ({
   page,
   context,
 }) => {
-  await context.route('**/*.js', (route) => route.abort());
-  await page.goto(matchesPath);
+  await test.step('filter row titles and view toggle preserving state=live', async () => {
+    await page.goto(matchesPath);
+    await page.locator('.cl-match-schedule-filters > summary').click();
+    await expect.soft(page.locator('.cl-filter-row__title')).toHaveText(['Day', 'State', 'View']);
+    await expect
+      .soft(page.getByRole('navigation', { name: 'Choose how matches are shown' }))
+      .toBeVisible();
 
-  const schedule = page.locator('.cl-match-schedule .cl-match-schedule__nested');
-  await expect(schedule.getByText('Club Andes', { exact: true })).toBeVisible();
-  await page.locator('.cl-match-schedule-filters > summary').click();
-  await page
-    .getByRole('navigation', { name: 'Filter by match state' })
-    .getByRole('link', { name: 'Live' })
-    .click();
-
-  await expect(schedule.getByText('Talleres', { exact: true })).toBeVisible();
-  await expect(
-    page.locator('.cl-match-schedule').getByText('Club Andes', { exact: true }),
-  ).toHaveCount(0);
-});
-
-test('the state filter renders as discrete pills with a visible active state', async ({
-  page,
-  context,
-}) => {
-  // Scripting off: the treatment is server-rendered, like the filter itself.
-  await context.route('**/*.js', (route) => route.abort());
-  await page.goto(matchesPath);
-  await page.locator('.cl-match-schedule-filters > summary').click();
-
-  // Scoped by its own aria-label (the compact match card added a second
-  // `nav.cl-pill-group` for the density toggle): a bare `nav.cl-pill-group`
-  // locator now matches two navs and Playwright's strict mode refuses to
-  // resolve either.
-  const group = page.locator('nav.cl-pill-group[aria-label="Filter by match state"]');
-  await expect(group).toBeVisible();
-
-  const pills = group.locator('a.cl-pill');
-  await expect(pills).toHaveCount(4);
-
-  // The defect this replaces: four anchors rendering as one run-on string.
-  // Discrete controls have real gaps between their boxes.
-  const first = await pills.nth(0).boundingBox();
-  const second = await pills.nth(1).boundingBox();
-  if (first === null || second === null) {
-    throw new Error('a rendered filter pill should have a layout box');
-  }
-  expect(second.x).toBeGreaterThan(first.x + first.width);
-
-  // Each pill is its own bounded control, not inline text.
-  expect(first.height).toBeGreaterThanOrEqual(40);
-
-  await page
-    .getByRole('navigation', { name: 'Filter by match state' })
-    .getByRole('link', { name: 'Live' })
-    .click();
-  // Scoped to this nav (the density toggle is its own
-  // `cl-pill` group with its own always-current selection, so a bare,
-  // page-wide `a.cl-pill[aria-current]` now matches two elements).
-  await expect(group.locator('a.cl-pill[aria-current]')).toHaveText('Live');
-});
-
-test.describe('density toggle', () => {
-  test('the Compact link switches to the ticker card and sets ?compact=true, with scripting off', async ({
-    page,
-    context,
-  }) => {
-    await context.route('**/*.js', (route) => route.abort());
-    await page.goto(cardsPath);
-
-    await expect(page.locator('.cl-match-card--compact')).toHaveCount(0);
-    await page.getByRole('link', { name: 'Compact' }).click();
-
-    expect(new URL(page.url()).searchParams.get('compact')).toBe('true');
-    await expect(page.locator('.cl-match-card--compact').first()).toBeVisible();
-    await expect(page.locator('.cl-matches-view__grid--compact').first()).toBeVisible();
-    // The full card's own structure is gone, not just visually collapsed.
-    await expect(page.locator('.cl-matches-view__grid--compact .cl-match-card__sides')).toHaveCount(
-      0,
-    );
+    await page.goto(`${matchesPath}?state=live`);
+    await expect(page.getByRole('table').first()).toBeVisible();
+    await page.getByRole('link', { name: 'Cards' }).click();
+    const url = new URL(page.url());
+    expect.soft(url.searchParams.get('view')).toBe('cards');
+    expect.soft(url.searchParams.get('state')).toBe('live');
+    await expect.soft(page.locator('.cl-match-card').first()).toBeVisible();
+    await expect.soft(page.getByRole('table')).toHaveCount(0);
   });
 
-  test('preserves the active state filter when toggling density, and vice versa', async ({
-    page,
-    context,
-  }) => {
-    await context.route('**/*.js', (route) => route.abort());
-    await page.goto(cardsPath);
+  await test.step('compact=true marks active density with aria-current', async () => {
+    await page.goto(`${cardsPath}&compact=true`);
+    const toggle = page.locator('nav.cl-pill-group[aria-label="Switch view density"]');
+    await expect
+      .soft(toggle.getByRole('link', { name: 'Compact' }))
+      .toHaveAttribute('aria-current', 'true');
+    await expect
+      .soft(toggle.getByRole('link', { name: 'Detailed' }))
+      .not.toHaveAttribute('aria-current', 'true');
+  });
 
+  await test.step('with scripting off, state pills and density toggle work and keep parameters', async () => {
+    await context.route('**/*.js', (route) => route.abort());
+    await page.goto(matchesPath);
+
+    const schedule = page.locator('.cl-match-schedule .cl-match-schedule__nested');
+    await expect(schedule.getByText('Club Andes', { exact: true })).toBeVisible();
+    await page.locator('.cl-match-schedule-filters > summary').click();
+
+    const group = page.locator('nav.cl-pill-group[aria-label="Filter by match state"]');
+    await expect(group).toBeVisible();
+    const pills = group.locator('a.cl-pill');
+    await expect(pills).toHaveCount(4);
+    const first = await pills.nth(0).boundingBox();
+    const second = await pills.nth(1).boundingBox();
+    if (first === null || second === null) {
+      throw new Error('a rendered filter pill should have a layout box');
+    }
+    expect.soft(second.x).toBeGreaterThan(first.x + first.width);
+    expect.soft(first.height).toBeGreaterThanOrEqual(40);
+
+    await group.getByRole('link', { name: 'Live' }).click();
+    await expect.soft(schedule.getByText('Talleres', { exact: true })).toBeVisible();
+    await expect
+      .soft(page.locator('.cl-match-schedule').getByText('Club Andes', { exact: true }))
+      .toHaveCount(0);
+    await expect.soft(group.locator('a.cl-pill[aria-current]')).toHaveText('Live');
+
+    await page.goto(cardsPath);
+    await expect(page.locator('.cl-match-card--compact')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Compact' }).click();
+    expect.soft(new URL(page.url()).searchParams.get('compact')).toBe('true');
+    await expect.soft(page.locator('.cl-match-card--compact').first()).toBeVisible();
+    await expect.soft(page.locator('.cl-matches-view__grid--compact').first()).toBeVisible();
+    await expect
+      .soft(page.locator('.cl-matches-view__grid--compact .cl-match-card__sides'))
+      .toHaveCount(0);
+
+    await page.goto(cardsPath);
     await page
       .getByRole('navigation', { name: 'Filter by match state' })
       .getByRole('link', { name: 'Live' })
       .click();
-    expect(new URL(page.url()).searchParams.get('state')).toBe('live');
+    expect.soft(new URL(page.url()).searchParams.get('state')).toBe('live');
 
     await page.getByRole('link', { name: 'Compact' }).click();
     const afterCompact = new URL(page.url());
-    expect(afterCompact.searchParams.get('compact')).toBe('true');
-    expect(afterCompact.searchParams.get('state')).toBe('live');
+    expect.soft(afterCompact.searchParams.get('compact')).toBe('true');
+    expect.soft(afterCompact.searchParams.get('state')).toBe('live');
 
     await page.getByRole('link', { name: 'Detailed' }).click();
     const afterDetailed = new URL(page.url());
-    expect(afterDetailed.searchParams.get('compact')).toBeNull();
-    expect(afterDetailed.searchParams.get('state')).toBe('live');
-    await expect(page.locator('.cl-match-card--compact')).toHaveCount(0);
+    expect.soft(afterDetailed.searchParams.get('compact')).toBeNull();
+    expect.soft(afterDetailed.searchParams.get('state')).toBe('live');
+    await expect.soft(page.locator('.cl-match-card--compact')).toHaveCount(0);
+  });
+});
+
+test('multi-day Day filter works in Spanish and without JS in English across view toggles', async ({
+  browser,
+  page,
+}) => {
+  multiDayMode = true;
+  const tomorrowKey = buenosAiresDayKey(1);
+
+  await test.step('Spanish 1440px Day filter writes day= and shows time-zone note once', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/es${matchesPath}`);
+    const note = page.locator('.cl-time-zone-note');
+    await expect.soft(note).toHaveCount(1);
+    await expect.soft(note).toContainText('Horarios:');
+    await expect.soft(note).toContainText(/GMT-3|Argentina/);
+
+    await page.locator('.cl-match-schedule-filters > summary').click();
+    await expect(page.locator('.cl-filter-row__title')).toContainText(['Día']);
+    const dayNav = page.getByRole('navigation', { name: 'Día' });
+    await expect(dayNav).toBeVisible();
+    await dayNav.getByRole('link', { name: 'Mañana', exact: true }).click();
+
+    expect.soft(new URL(page.url()).searchParams.get('day')).toBe(tomorrowKey);
+    const wide = page.locator('.cl-match-schedule__nested');
+    await expect.soft(wide.getByText('Equipo Mañana', { exact: true })).toBeVisible();
+    await expect.soft(wide.getByText('Equipo Hoy', { exact: true })).toHaveCount(0);
+    await expect.soft(wide.getByText('Equipo Futuro', { exact: true })).toHaveCount(0);
   });
 
-  test('marks the active density with aria-current', async ({ page }) => {
-    await page.goto(`${cardsPath}&compact=true`);
+  await test.step('JS-disabled English Day filter preserves day= across view=cards', async () => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const noJsPage = await context.newPage();
+    await noJsPage.setViewportSize({ width: 1440, height: 900 });
+    await noJsPage.goto(matchesPath);
 
-    const toggle = page.locator('nav.cl-pill-group[aria-label="Switch view density"]');
-    await expect(toggle.getByRole('link', { name: 'Compact' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
-    await expect(toggle.getByRole('link', { name: 'Detailed' })).not.toHaveAttribute(
-      'aria-current',
-      'true',
-    );
+    const note = noJsPage.locator('.cl-time-zone-note');
+    await expect.soft(note).toHaveCount(1);
+    await expect.soft(note).toContainText('Times:');
+    await expect.soft(note).toContainText(/GMT-3|Argentina/);
+
+    await noJsPage.locator('.cl-match-schedule-filters > summary').click();
+    await noJsPage
+      .getByRole('navigation', { name: 'Day' })
+      .getByRole('link', { name: 'Tomorrow', exact: true })
+      .click();
+    expect.soft(new URL(noJsPage.url()).searchParams.get('day')).toBe(tomorrowKey);
+    const wide = noJsPage.locator('.cl-match-schedule__nested');
+    await expect.soft(wide.getByText('Equipo Mañana', { exact: true })).toBeVisible();
+    await expect.soft(wide.getByText('Equipo Hoy', { exact: true })).toHaveCount(0);
+    await expect.soft(wide.getByText('Equipo Futuro', { exact: true })).toHaveCount(0);
+
+    await noJsPage.getByRole('link', { name: 'Cards', exact: true }).click();
+    const afterCards = new URL(noJsPage.url());
+    expect.soft(afterCards.searchParams.get('day')).toBe(tomorrowKey);
+    expect.soft(afterCards.searchParams.get('view')).toBe('cards');
+    await expect.soft(wide.getByText('Equipo Mañana', { exact: true })).toBeVisible();
+    await expect.soft(wide.getByText('Equipo Hoy', { exact: true })).toHaveCount(0);
+
+    await context.close();
   });
 });
 
@@ -700,38 +600,33 @@ test.describe('cup zones in the schedule filter', () => {
     cupMode = false;
   });
 
-  test('a cup-zone scope shows no Vista or density control', async ({ page }) => {
-    await page.goto(
-      `/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}/matches?stageNumber=2&zone=Copa%20Oro`,
-    );
-    await expect(page.getByRole('link', { name: 'Cards' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Compact' })).toHaveCount(0);
-  });
+  test('cup-zone scope hides Vista/density and choosing a zone selects its stage', async ({
+    page,
+  }) => {
+    await test.step('cup-zone scope hides Vista and density controls', async () => {
+      await page.goto(
+        `/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}/matches?stageNumber=2&zone=Copa%20Oro`,
+      );
+      await expect.soft(page.getByRole('link', { name: 'Cards' })).toHaveCount(0);
+      await expect.soft(page.getByRole('link', { name: 'Compact' })).toHaveCount(0);
+    });
 
-  test('choosing a zone selects its stage in the stage row', async ({ page }) => {
-    await page.goto(`/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}/matches`);
-    await page.locator('details.cl-match-schedule-filters > summary').click();
-    await page.locator('a.cl-pill', { hasText: /^Copa Oro$/ }).click();
-    await expect(page).toHaveURL(/stageNumber=2/);
-    await expect(page).toHaveURL(/zone=Copa(%20|\+)Oro/);
-    await expect(page.locator('a.cl-pill', { hasText: /^Stage 2$/ }).first()).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
+    await test.step('choosing a zone selects its stage in the stage row', async () => {
+      await page.goto(`/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}/matches`);
+      await page.locator('details.cl-match-schedule-filters > summary').click();
+      await page.locator('a.cl-pill', { hasText: /^Copa Oro$/ }).click();
+      await expect(page).toHaveURL(/stageNumber=2/);
+      await expect(page).toHaveURL(/zone=Copa(%20|\+)Oro/);
+      await expect
+        .soft(page.locator('a.cl-pill', { hasText: /^Stage 2$/ }).first())
+        .toHaveAttribute('aria-current', 'true');
+    });
   });
 });
 
 test.describe('match card timestamp locale', () => {
   // A browser locale deliberately different from the page's own /es/ route
-  // and from any plausible server ICU default. Before the fix,
-  // ResponsiveTimestamp resolved its own locale from `navigator` — real on
-  // the client, but Node's minimal `navigator.language` (undefined) on the
-  // server, silently falling back to the process's own default ICU locale
-  // instead. A French browser proves neither side is reading `navigator`
-  // any more: both the server-only render (scripting off) and the
-  // post-hydration render (scripting on) must render in Spanish — the
-  // locale the /es/ route actually resolved — never in French, and must be
-  // byte-identical to each other (no hydration-time re-render).
+  // and from any plausible server ICU default.
   test.use({ locale: 'fr-FR' });
 
   test('renders and hydrates in the route locale, not the browser locale', async ({
@@ -761,8 +656,6 @@ test.describe('match card timestamp locale', () => {
     await scriptless.close();
 
     await page.goto(`/es${cardsPath}`);
-    // Astro removes `ssr` as each island hydrates. A production React build
-    // reports a mismatch as an uncaught numbered error, not a console message.
     await expect(page.locator('astro-island').first()).toBeAttached();
     await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -781,41 +674,33 @@ test.describe('match card timestamp locale', () => {
   });
 });
 
-test('the club filter narrows the schedule to one club by alias with JavaScript disabled', async ({
+test('club filter narrows the schedule by URL alias and select+Apply with JavaScript disabled', async ({
   browser,
 }) => {
   clubMode = true;
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${matchesPath}?club=andes-talleres`);
 
-  const body = page.locator('.cl-match-schedule__nested');
-  await expect(body).toContainText('Palmira');
-  await expect(body).toContainText('Club Andes');
-  await expect(body).not.toContainText('Huracán');
+  await test.step('club query parameter filters schedule', async () => {
+    await page.goto(`${matchesPath}?club=andes-talleres`);
+    const body = page.locator('.cl-match-schedule__nested');
+    await expect.soft(body).toContainText('Palmira');
+    await expect.soft(body).toContainText('Club Andes');
+    await expect.soft(body).not.toContainText('Huracán');
+  });
 
-  await context.close();
-});
+  await test.step('club select with Apply submits and narrows schedule', async () => {
+    await page.goto(matchesPath);
+    await page.locator('.cl-match-schedule-filters > summary').click();
+    await page.locator('select[name="club"]').selectOption('andes-talleres');
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
 
-test('the club select with the Apply button narrows the schedule with JavaScript disabled', async ({
-  browser,
-}) => {
-  clubMode = true;
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(matchesPath);
-  await page.locator('.cl-match-schedule-filters > summary').click();
-  await page.locator('select[name="club"]').selectOption('andes-talleres');
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
-
-  await expect(page).toHaveURL(/club=andes-talleres/);
-  const body = page.locator('.cl-match-schedule__nested');
-  await expect(body).toContainText('Palmira');
-  await expect(body).not.toContainText('Huracán');
+    await expect(page).toHaveURL(/club=andes-talleres/);
+    const body = page.locator('.cl-match-schedule__nested');
+    await expect.soft(body).toContainText('Palmira');
+    await expect.soft(body).not.toContainText('Huracán');
+  });
 
   await context.close();
 });

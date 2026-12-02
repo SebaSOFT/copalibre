@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import type { PublicMatchReportResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicMatchReportResponse } from '@copalibre/contracts';
 import {
   buildMatchReport,
   formatElapsed,

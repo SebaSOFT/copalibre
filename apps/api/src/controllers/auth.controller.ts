@@ -1,6 +1,6 @@
 import { hashPassword, passwordNeedsRehash, verifyPassword } from '../auth/password-hashing.js';
-import { createHash, randomUUID } from 'node:crypto';
-import { decodeJwt, importPKCS8, SignJWT } from 'jose';
+import { createHash } from 'node:crypto';
+import { decodeJwt } from 'jose';
 import {
   Body,
   Controller,
@@ -18,6 +18,7 @@ import {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
   UnauthorizedException,
@@ -46,8 +47,9 @@ import {
   type SessionCookieConfig,
 } from '@copalibre/auth';
 import {
+  EmailDispatchSecretRepository,
   IdentityPrincipalRepository,
-  InstallationRoleRepository,
+  lockRowsForMutation,
   OrganizationAccessRepository,
   PersonalAccessTokenRepository,
   AuthVerificationTokenRepository,
@@ -55,7 +57,7 @@ import {
   SYSTEM_ORGANIZATION,
   type Database,
 } from '@copalibre/persistence';
-import { PRIVILEGED_SCOPES, RequireSelf, SUPER_ADMIN_SCOPE } from '../auth/access-requirement.js';
+import { PRIVILEGED_SCOPES, RequireSelf } from '../auth/access-requirement.js';
 import type { RequestWithSubject } from '../auth/request-context.js';
 import { SecurityPlaneTag } from '../auth/security-plane.js';
 import { SharedThrottle } from '../auth/shared-throttle.decorator.js';
@@ -64,6 +66,8 @@ export { REFRESH_COOKIE_NAME } from '../auth/refresh-cookie.js';
 import { SESSION_COOKIE_CONFIG } from '../auth/session-cookie-config.js';
 import { mintCsrfToken } from '../auth/csrf.js';
 import { getLocalKeys } from '../auth/local-signing-keys.js';
+import { issueLocalJwt, nativeIssuer } from '../auth/local-jwt.js';
+export { issueLocalJwt } from '../auth/local-jwt.js';
 import { Throttle } from '@nestjs/throttler';
 import { DATABASE } from '../database.token.js';
 import {
@@ -101,10 +105,6 @@ export const REFRESH_THROTTLE_LIMIT = 30;
  * the cookies a session carries.
  */
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-
-function nativeIssuer(): string {
-  return process.env.COPALIBRE_NATIVE_JWT_ISSUER ?? 'http://localhost:8080';
-}
 
 type SessionMethod = SessionResponse['method'];
 
@@ -334,23 +334,33 @@ export class NativeAuthController {
       });
     }
 
-    const passwordHash = await hashPassword(body.password);
     const email = invitation.recipient_email.toLowerCase().trim();
 
     const principal = await withTransaction(this.db, async (uow) => {
-      let p = await new IdentityPrincipalRepository(this.db).findByEmail(email);
+      const identities = new IdentityPrincipalRepository(this.db);
+      let p = await identities.findByEmail(email, uow);
       if (!p) {
-        p = await new IdentityPrincipalRepository(this.db).create(uow, {
+        const passwordHash = await hashPassword(body.password);
+        p = await identities.create(uow, {
           email,
           passwordHash,
           name: body.name,
         });
       } else {
-        await uow.tx
-          .updateTable('identity_principals')
-          .set({ password_hash: passwordHash, updated_at: new Date() })
-          .where('principal_id', '=', p.principalId)
-          .execute();
+        const stored = await lockRowsForMutation(
+          this.db,
+          uow.tx
+            .selectFrom('identity_principals')
+            .select('password_hash')
+            .where('principal_id', '=', p.principalId),
+        ).executeTakeFirst();
+        const verified = await verifyPassword(stored?.password_hash, body.password);
+        if (!stored?.password_hash || !verified) {
+          throw new ConflictException(
+            'An account with this email already exists. Sign in with your existing password to accept this invitation.',
+            { errorCode: 'invitation-existing-account-signin-required' },
+          );
+        }
       }
 
       await new OrganizationAccessRepository(this.db).acceptInvitation(uow, {
@@ -471,6 +481,11 @@ export class NativeAuthController {
         kind: 'password-reset',
         ttlMs: 60 * 60 * 1000, // 1 hour
       });
+      const dispatchId = await new EmailDispatchSecretRepository(this.db).store(uow, {
+        kind: 'password-reset',
+        secretToken: created.rawToken,
+        expiresAt: created.expiresAt,
+      });
       // Delivered by apps/worker's passwordResetEmailHandler (password-reset-requested),
       // the same outbox pattern organization.invite.requested already uses.
       // Password resets are principal-scoped, not organization-scoped, so this
@@ -484,7 +499,7 @@ export class NativeAuthController {
         payload: {
           verificationId: created.verificationId,
           recipientEmail: email,
-          token: created.rawToken,
+          dispatchId,
           expiresAt: created.expiresAt,
         },
       });
@@ -743,56 +758,4 @@ function toPatResponse(pat: {
     createdAt: pat.createdAt,
     ...(pat.lastUsedAt === undefined ? {} : { lastUsedAt: pat.lastUsedAt }),
   };
-}
-
-/**
- * Issues a short-lived local JWT for native authentication using RS256.
- */
-export async function issueLocalJwt(
-  db: Kysely<Database>,
-  principalId: string,
-  email: string,
-  organizationId?: string,
-): Promise<string> {
-  const { privateKey, jwks } = getLocalKeys();
-  const firstKey = jwks.keys[0];
-  const kid =
-    (firstKey && typeof firstKey.kid === 'string' ? firstKey.kid : undefined) ??
-    'copalibre-local-key-1';
-
-  const isSuperAdmin = await new InstallationRoleRepository(db).findActiveByPrincipal(principalId);
-  const scopes = ['copalibre.control', 'copalibre.participant'];
-  if (isSuperAdmin) scopes.push(SUPER_ADMIN_SCOPE);
-
-  const privateKeyObj = await importPKCS8(privateKey, 'RS256');
-
-  const payload: Record<string, unknown> = {
-    sub: principalId,
-    email,
-    scp: scopes.join(' '),
-  };
-
-  if (organizationId) {
-    payload.org = organizationId;
-  } else {
-    const memberships = await new OrganizationAccessRepository(db).listOrganizationsForPrincipal(
-      principalId,
-    );
-    const firstMembership = memberships[0];
-    if (firstMembership) {
-      payload.org = firstMembership.organizationId;
-    }
-  }
-
-  return (
-    new SignJWT(payload)
-      .setProtectedHeader({ alg: 'RS256', kid })
-      .setIssuedAt()
-      .setExpirationTime('1h')
-      // A unique id binds the CSRF cookie to this one token and correlates audit records.
-      .setJti(randomUUID())
-      .setIssuer(nativeIssuer())
-      .setAudience(process.env.COPALIBRE_JWT_AUDIENCE ?? 'copalibre')
-      .sign(privateKeyObj)
-  );
 }

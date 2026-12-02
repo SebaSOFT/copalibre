@@ -1029,4 +1029,309 @@ describe('org-admin match authority without prior match assignment', () => {
       `capability:match.finalize via role:admin:${organizationId}`,
     );
   });
+
+  it('rejects cross-organization and cross-tournament matchId with 404 across all match-control routes', async () => {
+    const db = scratch.db;
+    const descriptor = footballDescriptor();
+    const { foreignOrgMatchId, sameOrgOtherTourMatchId } = await withTransaction(
+      db,
+      async (uow) => {
+        const organizations = new OrganizationRepository(db);
+        const tournaments = new TournamentRepository(db);
+        const competition = new CompetitionRepository(db);
+
+        const otherOrg = await organizations.create(uow, {
+          alias: 'liga-vecina',
+          name: 'Liga Vecina',
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        });
+        await tournaments.saveDescriptor(uow, descriptor, {
+          organizationId: otherOrg.organizationId,
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        });
+        const otherOrgTour = await tournaments.create(uow, {
+          organizationId: otherOrg.organizationId,
+          alias: 'copa-vecina',
+          name: 'Copa Vecina',
+          descriptor,
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        });
+        const otherOrgStage = await competition.createStageInTournament(uow, {
+          tournamentId: otherOrgTour.tournamentId,
+          number: 1,
+          name: 'Regular',
+          format: 'round-robin',
+          organizationId: otherOrg.organizationId,
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        });
+        const [otherOrgFixture] = await competition.createFixtures(uow, {
+          stageId: otherOrgStage.stageId,
+          fixtures: [{ round: 1 }],
+          organizationId: otherOrg.organizationId,
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        });
+        const foreignMatch = await competition.createMatch(uow, {
+          fixtureId: otherOrgFixture?.fixtureId ?? '',
+          number: 1,
+          organizationId: otherOrg.organizationId,
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        });
+
+        const otherTour = await tournaments.create(uow, {
+          organizationId,
+          alias: 'clausura',
+          name: 'Clausura',
+          descriptor,
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        });
+        const otherStage = await competition.createStageInTournament(uow, {
+          tournamentId: otherTour.tournamentId,
+          number: 1,
+          name: 'Regular',
+          format: 'round-robin',
+          organizationId,
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        });
+        const [otherFixture] = await competition.createFixtures(uow, {
+          stageId: otherStage.stageId,
+          fixtures: [{ round: 1 }],
+          organizationId,
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        });
+        const siblingMatch = await competition.createMatch(uow, {
+          fixtureId: otherFixture?.fixtureId ?? '',
+          number: 1,
+          organizationId,
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        });
+
+        return {
+          foreignOrgMatchId: foreignMatch.matchId,
+          sameOrgOtherTourMatchId: siblingMatch.matchId,
+        };
+      },
+    );
+
+    for (const targetMatchId of [foreignOrgMatchId, sameOrgOtherTourMatchId]) {
+      const targetBase = `/api/organizations/liga-admin/tournaments/apertura/matches/${targetMatchId}`;
+
+      expect((await request('GET', targetBase)).statusCode).toBe(404);
+      expect((await request('GET', `${targetBase}/console`, 'admin')).statusCode).toBe(404);
+      expect((await request('POST', `${targetBase}/commands/start`, 'admin')).statusCode).toBe(404);
+      expect(
+        (await request('POST', `${targetBase}/segments`, 'admin', { type: 'half' })).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await request('POST', `${targetBase}/clock`, 'admin', {
+            segmentId,
+            elapsedSeconds: 10,
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await request('POST', `${targetBase}/segments/${segmentId}/reopen`, 'admin', {
+            reason: 'cross-tenant probe',
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (await request('POST', `${targetBase}/timers/${segmentId}/resolve`, 'admin')).statusCode,
+      ).toBe(404);
+      expect((await request('GET', `${targetBase}/rosters`, 'admin')).statusCode).toBe(404);
+      expect(
+        (await request('GET', `${targetBase}/rosters/${entrantIds[0]}/candidates`, 'admin'))
+          .statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await request('PUT', `${targetBase}/rosters/${entrantIds[0]}`, 'admin', {
+            members: [],
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await request('POST', `${targetBase}/events`, 'admin', {
+            definitionCode: 'goal',
+            segmentId,
+            occurredAt: Date.now(),
+            side: entrantIds[0],
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await request('POST', `${targetBase}/bulk-load`, 'admin', {
+            rosters: [],
+            segments: [{ type: 'half', elapsedSeconds: 0 }],
+            events: [],
+            result: { sides: [] },
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await request('POST', `${targetBase}/corrections/preview`, 'admin', {
+            reason: 'probe',
+            sides: [],
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await request('POST', `${targetBase}/corrections`, 'admin', {
+            reason: 'probe',
+            sides: [],
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect((await request('GET', `${targetBase}/corrections`, 'admin')).statusCode).toBe(404);
+    }
+
+    expect((await new CompetitionRepository(db).findMatch(foreignOrgMatchId))?.status).toBe(
+      'scheduled',
+    );
+    expect((await new CompetitionRepository(db).findMatch(sameOrgOtherTourMatchId))?.status).toBe(
+      'scheduled',
+    );
+  });
+
+  it('returns 403 before idempotency replay when an unauthorized caller reuses an existing Idempotency-Key', async () => {
+    // Seed an unassigned referee in this organization so OrganizationAccessGuard passes
+    // org capability, while MatchAssignmentRepository denies match-level authority.
+    const outsiderPrincipalId = newId();
+    await scratch.db
+      .insertInto('identity_principals')
+      .values({
+        principal_id: outsiderPrincipalId,
+        email: 'unassigned-cmd@test',
+        oidc_subject_id: 'unassigned-cmd',
+        name: null,
+        picture: null,
+        created_at: new Date(),
+        updated_at: new Date(),
+      })
+      .execute();
+    await scratch.db
+      .insertInto('organization_role_assignments')
+      .values({
+        assignment_id: newId(),
+        organization_id: organizationId,
+        principal_id: outsiderPrincipalId,
+        email: 'unassigned-cmd@test',
+        role: 'referee',
+        status: 'active',
+        created_at: new Date(),
+        updated_at: new Date(),
+        deleted_at: null,
+      })
+      .execute();
+
+    // Create a fresh in-progress match and record a valid idempotency key as admin.
+    const competition = new CompetitionRepository(scratch.db);
+    const { freshMatchId, freshSegmentId } = await withTransaction(scratch.db, async (uow) => {
+      const stages = await competition.listStagesOfTournament(
+        (await new TournamentRepository(scratch.db).findByScopedAlias('liga-admin', 'apertura'))
+          ?.tournamentId ?? '',
+      );
+      const st = stages[0];
+      if (!st) throw new Error('Expected stage');
+      const [fx] = await competition.createFixtures(uow, {
+        stageId: st.stageId,
+        fixtures: [{ round: 2, homeEntrantId: entrantIds[0], awayEntrantId: entrantIds[1] }],
+        organizationId,
+        actor: 'user:seed',
+        authorizationContext: 'seed',
+      });
+      const m = await competition.createMatch(uow, {
+        fixtureId: fx?.fixtureId ?? '',
+        number: 1,
+        organizationId,
+        actor: 'user:seed',
+        authorizationContext: 'seed',
+      });
+      const seg = await competition.createSegment(uow, {
+        matchId: m.matchId,
+        type: 'half',
+        number: 1,
+        organizationId,
+        actor: 'user:seed',
+        authorizationContext: 'seed',
+      });
+      await competition.setSegmentState(uow, {
+        segmentId: seg.segmentId,
+        state: 'active',
+        organizationId,
+        actor: 'user:seed',
+        authorizationContext: 'seed',
+      });
+      await competition.applyCommand(uow, {
+        matchId: m.matchId,
+        command: 'start',
+        status: 'in-progress',
+        grantedBy: 'seed',
+        organizationId,
+        actor: 'user:seed',
+        authorizationContext: 'seed',
+      });
+      return { freshMatchId: m.matchId, freshSegmentId: seg.segmentId };
+    });
+
+    const freshBase = `/api/organizations/liga-admin/tournaments/apertura/matches/${freshMatchId}`;
+    const cmdKey = crypto.randomUUID();
+    const clockKey = crypto.randomUUID();
+
+    const adminPause = await request('POST', `${freshBase}/commands/pause`, 'admin', {}, cmdKey);
+    expect(adminPause.statusCode).toBe(201);
+
+    const adminClock = await request(
+      'POST',
+      `${freshBase}/clock`,
+      'admin',
+      { segmentId: freshSegmentId, elapsedSeconds: 30 },
+      clockKey,
+    );
+    expect(adminClock.statusCode).toBe(201);
+
+    // Now have an unauthorized referee replay the exact same Idempotency-Keys.
+    const unauthorizedSubjects = subjects;
+    unauthorizedSubjects['unassigned-cmd'] = {
+      subjectId: 'unassigned-cmd',
+      scopes: ['copalibre.control'],
+    };
+
+    try {
+      const replayPause = await request(
+        'POST',
+        `${freshBase}/commands/pause`,
+        'unassigned-cmd',
+        {},
+        cmdKey,
+      );
+      expect(replayPause.statusCode).toBe(403);
+
+      const replayClock = await request(
+        'POST',
+        `${freshBase}/clock`,
+        'unassigned-cmd',
+        { segmentId: freshSegmentId, elapsedSeconds: 30 },
+        clockKey,
+      );
+      expect(replayClock.statusCode).toBe(403);
+    } finally {
+      delete unauthorizedSubjects['unassigned-cmd'];
+    }
+  });
 });

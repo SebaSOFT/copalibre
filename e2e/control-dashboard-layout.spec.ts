@@ -12,10 +12,6 @@ import { expectNoVisibleIdentifiers } from './support/visible-identifiers.js';
 const ORG_ALIAS = 'liga-mendocina';
 const DESKTOP = { width: 1440, height: 900 } as const;
 const MOBILE = { width: 375, height: 667 } as const;
-const REVIEW_VIEWPORTS = [
-  ['mobile', MOBILE],
-  ['desktop', DESKTOP],
-] as const;
 
 /** Enough tournaments and activity that the mobile page is taller than its viewport. */
 const TOURNAMENT_COUNT = 6;
@@ -204,93 +200,120 @@ test('summary tiles sit in a row on desktop, stack on mobile, and keep a page gu
   expect(mobileGutter).toBeGreaterThan(0);
 });
 
-test('the dashboard scrolls to its last section at a mobile viewport', async ({ page }) => {
-  await page.setViewportSize(MOBILE);
-  await openDashboard(page);
-
-  await expect(page.locator('.cl-control__mobile-header')).toBeVisible();
-  await expect(page.locator('.cl-control__nav')).toBeHidden();
-
-  const scroll = await page.evaluate(() => {
-    const element = document.scrollingElement ?? document.documentElement;
-    return { height: element.scrollHeight, viewport: element.clientHeight };
-  });
-  expect(scroll.height).toBeGreaterThan(scroll.viewport);
-
-  const activityFeed = page.locator('.cl-activity-feed');
-  await activityFeed.scrollIntoViewIfNeeded();
-  await expect(activityFeed).toBeInViewport();
-
-  const scrolled = await page.evaluate(
-    () => (document.scrollingElement ?? document.documentElement).scrollTop,
-  );
-  expect(scrolled).toBeGreaterThan(0);
-});
-
-test('the list and TV rail stack below the container width threshold', async ({ page }) => {
+test('dashboard layout, scroll, rail stacking, filter bar, and section cards in es', async ({
+  page,
+}) => {
   await page.setViewportSize(DESKTOP);
-  await openDashboard(page);
+  await openDashboard(page, 'es');
 
-  const template = page.locator('.cl-list-with-rail-template');
-  const listing = page.locator('.cl-list-with-rail-template__list');
-  const rail = page.locator('.cl-list-with-rail-template__rail');
-  const placeTemplate = (width: number) =>
-    template.evaluate((element, nextWidth) => {
-      (element as HTMLElement).style.width = `${nextWidth}px`;
-    }, width);
-
-  await placeTemplate(1000);
-  const stacked = await Promise.all([
-    listing.evaluate((element) => element.getBoundingClientRect().top),
-    rail.evaluate((element) => element.getBoundingClientRect().top),
-  ]);
-  expect(stacked[1]).toBeGreaterThan(stacked[0]);
-
-  await placeTemplate(1024);
-  const columns = await Promise.all([
-    listing.evaluate((element) => element.getBoundingClientRect()),
-    rail.evaluate((element) => element.getBoundingClientRect()),
-  ]);
-  expect(columns[0].y).toBe(columns[1].y);
-  expect(columns[1].x).toBeGreaterThan(columns[0].x);
-});
-
-for (const language of ['es', 'de'] as const) {
-  for (const [viewportName, viewport] of REVIEW_VIEWPORTS) {
-    test(`dashboard has no horizontal overflow and passes axe in ${language} at ${viewportName}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(viewport);
-      await openDashboard(page, language);
-
-      await expect(page.getByRole('heading', { level: 1 })).toHaveCSS(
-        'text-transform',
-        'uppercase',
-      );
-
-      const scrollWidth = await page.evaluate(() =>
-        Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
-      );
-      expect(scrollWidth).toBeLessThanOrEqual(viewport.width);
-
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      expect(
+  await test.step('desktop overflow, heading casing, and axe scan', async () => {
+    await expect
+      .soft(page.getByRole('heading', { level: 1 }))
+      .toHaveCSS('text-transform', 'uppercase');
+    const scrollWidth = await page.evaluate(() =>
+      Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    );
+    expect.soft(scrollWidth).toBeLessThanOrEqual(DESKTOP.width);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect
+      .soft(
         violations.map(({ id, impact, nodes }) => ({
           id,
           impact,
           targets: nodes.map(({ target }) => target),
         })),
-      ).toEqual([]);
-    });
-  }
+      )
+      .toEqual([]);
+  });
 
-  test(`dashboard filter search keeps its own row at tablet width in ${language}`, async ({
-    page,
-  }) => {
+  await test.step('active dashboard filter reads as a cyan well', async () => {
+    const activeFilter = page.locator('.cl-filter-bar__option[aria-pressed="true"]');
+    const primaryAction = page.locator('.cl-control__nav .cl-btn--primary').first();
+    await expect(activeFilter).toHaveCount(1);
+    await expect.soft(activeFilter).toHaveClass(/cl-btn--secondary/);
+    const [filterColors, actionColors] = await Promise.all([
+      activeFilter.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { background: style.backgroundColor, color: style.color };
+      }),
+      primaryAction.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { background: style.backgroundColor, color: style.color };
+      }),
+    ]);
+    expect.soft(filterColors.background).not.toBe(actionColors.background);
+    expect.soft(filterColors.color).not.toBe(actionColors.color);
+
+    const activeNav = page.locator('.cl-control__nav-link--active').first();
+    const navBackground = await activeNav.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
+    expect.soft(navBackground).not.toBe(actionColors.background);
+
+    const openTournamentBtn = page.getByRole('link', { name: 'Abrir torneo' }).first();
+    const stagesBtn = page.getByRole('link', { name: 'Fases' }).first();
+    const [openBox, stagesBox, whiteSpace] = await Promise.all([
+      openTournamentBtn.boundingBox(),
+      stagesBtn.boundingBox(),
+      openTournamentBtn.evaluate((el) => getComputedStyle(el).whiteSpace),
+    ]);
+    expect.soft(whiteSpace).toBe('nowrap');
+    if (openBox && stagesBox) {
+      expect.soft(Math.abs(openBox.height - stagesBox.height)).toBeLessThanOrEqual(2);
+    }
+
+    const searchInput = page.getByPlaceholder('Buscar torneo...');
+    await expect.soft(searchInput).toBeVisible();
+  });
+
+  await test.step('list and TV rail stack below the container width threshold', async () => {
+    const template = page.locator('.cl-list-with-rail-template');
+    const listing = page.locator('.cl-list-with-rail-template__list');
+    const rail = page.locator('.cl-list-with-rail-template__rail');
+    const placeTemplate = (width: string) =>
+      template.evaluate((element, nextWidth) => {
+        (element as HTMLElement).style.width = nextWidth;
+      }, width);
+    try {
+      await placeTemplate('1000px');
+      const stacked = await Promise.all([
+        listing.evaluate((element) => element.getBoundingClientRect().top),
+        rail.evaluate((element) => element.getBoundingClientRect().top),
+      ]);
+      expect.soft(stacked[1]).toBeGreaterThan(stacked[0]);
+
+      await placeTemplate('1024px');
+      const columns = await Promise.all([
+        listing.evaluate((element) => element.getBoundingClientRect()),
+        rail.evaluate((element) => element.getBoundingClientRect()),
+      ]);
+      expect.soft(columns[0].y).toBe(columns[1].y);
+      expect.soft(columns[1].x).toBeGreaterThan(columns[0].x);
+    } finally {
+      await placeTemplate('');
+    }
+  });
+
+  await test.step('tournament cards share rows on desktop and stack on mobile', async () => {
+    await expect(page.getByRole('heading', { level: 2, name: 'Torneos' })).toBeVisible();
+    const cards = page.locator('.cl-entity-card-grid > .cl-card');
+    await expect(cards).toHaveCount(TOURNAMENT_COUNT);
+
+    const desktopRows = await cards.evaluateAll((elements) =>
+      elements.map((element) => Math.round(element.getBoundingClientRect().y)),
+    );
+    expect.soft(new Set(desktopRows).size).toBeLessThan(TOURNAMENT_COUNT);
+
+    await page.setViewportSize(MOBILE);
+    const mobileRows = await cards.evaluateAll((elements) =>
+      elements.map((element) => Math.round(element.getBoundingClientRect().y)),
+    );
+    expect.soft(new Set(mobileRows).size).toBe(TOURNAMENT_COUNT);
+  });
+
+  await test.step('tablet 768px filter search keeps its own row', async () => {
     const tablet = { width: 768, height: 900 };
     await page.setViewportSize(tablet);
-    await openDashboard(page, language);
-
     const filterBar = page.locator('.cl-filter-bar');
     const search = page.locator('.cl-filter-bar > .cl-form-field');
     const filters = page.locator('.cl-filter-bar__filters');
@@ -301,246 +324,259 @@ for (const language of ['es', 'de'] as const) {
       filters.boundingBox(),
       resultCount.boundingBox(),
     ]);
-
-    expect(barBox).not.toBeNull();
-    expect(searchBox).not.toBeNull();
-    expect(filtersBox).not.toBeNull();
-    expect(countBox).not.toBeNull();
     if (!barBox || !searchBox || !filtersBox || !countBox) {
       throw new Error('Dashboard filter controls must have measurable bounds');
     }
-    expect(searchBox.width).toBeGreaterThanOrEqual(barBox.width * 0.95);
-    expect(filtersBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
-    expect(countBox.x).toBeGreaterThanOrEqual(filtersBox.x + filtersBox.width);
-    expect(
-      Math.abs(countBox.y + countBox.height - (filtersBox.y + filtersBox.height)),
-    ).toBeLessThanOrEqual(1);
+    expect.soft(searchBox.width).toBeGreaterThanOrEqual(barBox.width * 0.95);
+    expect.soft(filtersBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
+    expect.soft(countBox.x).toBeGreaterThanOrEqual(filtersBox.x + filtersBox.width);
+    expect
+      .soft(Math.abs(countBox.y + countBox.height - (filtersBox.y + filtersBox.height)))
+      .toBeLessThanOrEqual(1);
+    const scrollWidth = await page.evaluate(() =>
+      Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    );
+    expect.soft(scrollWidth).toBeLessThanOrEqual(tablet.width);
+  });
+
+  await test.step('mobile overflow, axe scan, tournament actions, and scroll to activity feed', async () => {
+    await page.setViewportSize(MOBILE);
+    await expect.soft(page.locator('.cl-control__mobile-header')).toBeVisible();
+    await expect.soft(page.locator('.cl-control__nav')).toBeHidden();
 
     const scrollWidth = await page.evaluate(() =>
       Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
     );
-    expect(scrollWidth).toBeLessThanOrEqual(tablet.width);
-  });
-}
+    expect.soft(scrollWidth).toBeLessThanOrEqual(MOBILE.width);
 
-test('the active dashboard filter reads as a cyan well', async ({ page }) => {
-  await page.setViewportSize(DESKTOP);
-  await openDashboard(page);
+    const footer = page.locator('.cl-entity-card-actions').first();
+    await expect(footer).toBeVisible();
+    const rows = await footer.evaluate((element) => {
+      const tops = [...element.children].map((child) =>
+        Math.round(child.getBoundingClientRect().top),
+      );
+      return new Set(tops).size;
+    });
+    expect.soft(rows).toBeLessThanOrEqual(2);
+    await expect
+      .soft(footer.getByRole('link', { name: 'Público' }))
+      .toHaveAttribute('href', '/liga-mendocina/tournaments/torneo-1');
+    await expect
+      .soft(footer.getByRole('link', { name: 'Pantalla TV' }))
+      .toHaveAttribute('href', '/tv/liga-mendocina/tournaments/torneo-1');
+    await expect.soft(page.getByRole('button', { name: 'Participantes CSV' })).toHaveCount(0);
 
-  const activeFilter = page.locator('.cl-filter-bar__option[aria-pressed="true"]');
-  const primaryAction = page.locator('.cl-control__nav .cl-btn--primary').first();
-  await expect(activeFilter).toHaveCount(1);
-  await expect(activeFilter).toHaveClass(/cl-btn--secondary/);
-  const [filterColors, actionColors] = await Promise.all([
-    activeFilter.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return { background: style.backgroundColor, color: style.color };
-    }),
-    primaryAction.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return { background: style.backgroundColor, color: style.color };
-    }),
-  ]);
-  expect(filterColors.background).not.toBe(actionColors.background);
-  expect(filterColors.color).not.toBe(actionColors.color);
-});
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect
+      .soft(
+        violations.map(({ id, impact, nodes }) => ({
+          id,
+          impact,
+          targets: nodes.map(({ target }) => target),
+        })),
+      )
+      .toEqual([]);
 
-/**
- * The tournament section.
- *
- * Its cards used to be a hand-rolled article with the exports sitting beside it
- * in a `<p>` styled as a flex row — five equal-weight buttons that at 375px
- * wrapped into four ragged rows per tournament, pushing the rest of the
- * dashboard a full screen down.
- */
-test('the section is titled, its cards share rows on desktop and stack on mobile', async ({
-  page,
-}) => {
-  await page.setViewportSize(DESKTOP);
-  await openDashboard(page);
+    const scroll = await page.evaluate(() => {
+      const element = document.scrollingElement ?? document.documentElement;
+      return { height: element.scrollHeight, viewport: element.clientHeight };
+    });
+    expect.soft(scroll.height).toBeGreaterThan(scroll.viewport);
 
-  // A visible heading, as the activity feed and the device panel already have.
-  await expect(page.getByRole('heading', { level: 2, name: 'Torneos' })).toBeVisible();
-
-  const cards = page.locator('.cl-entity-card-grid > .cl-card');
-  await expect(cards).toHaveCount(TOURNAMENT_COUNT);
-
-  const desktopRows = await cards.evaluateAll((elements) =>
-    elements.map((element) => Math.round(element.getBoundingClientRect().y)),
-  );
-  // More than one card per row: fewer distinct top edges than there are cards.
-  expect(new Set(desktopRows).size).toBeLessThan(TOURNAMENT_COUNT);
-
-  await page.setViewportSize(MOBILE);
-  const mobileRows = await cards.evaluateAll((elements) =>
-    elements.map((element) => Math.round(element.getBoundingClientRect().y)),
-  );
-  expect(new Set(mobileRows).size).toBe(TOURNAMENT_COUNT);
-});
-
-test('tournament actions stay within two rows at 375px with public and TV shortcuts', async ({
-  page,
-}) => {
-  await page.setViewportSize(MOBILE);
-  await openDashboard(page);
-
-  const footer = page.locator('.cl-entity-card-actions').first();
-  await expect(footer).toBeVisible();
-
-  const rows = await footer.evaluate((element) => {
-    const tops = [...element.children].map((child) =>
-      Math.round(child.getBoundingClientRect().top),
+    const activityFeed = page.locator('.cl-activity-feed');
+    await activityFeed.scrollIntoViewIfNeeded();
+    await expect.soft(activityFeed).toBeInViewport();
+    const scrolled = await page.evaluate(
+      () => (document.scrollingElement ?? document.documentElement).scrollTop,
     );
-    return new Set(tops).size;
+    expect.soft(scrolled).toBeGreaterThan(0);
   });
-  expect(rows).toBeLessThanOrEqual(2);
-
-  await expect(footer.getByRole('link', { name: 'Público' })).toHaveAttribute(
-    'href',
-    '/liga-mendocina/tournaments/torneo-1',
-  );
-  await expect(footer.getByRole('link', { name: 'Pantalla TV' })).toHaveAttribute(
-    'href',
-    '/tv/liga-mendocina/tournaments/torneo-1',
-  );
-
-  // And the exports are not buttons of their own any more.
-  await expect(page.getByRole('button', { name: 'Participantes CSV' })).toHaveCount(0);
 });
 
-test('the export menu works from the keyboard and gives focus back to its trigger', async ({
-  page,
-}) => {
-  await openDashboard(page);
-
-  const trigger = page.getByRole('button', { name: 'Más acciones' }).first();
-  await trigger.focus();
-  await page.keyboard.press('Enter');
-
-  const menu = page.getByRole('menu').first();
-  await expect(menu).toBeVisible();
-
-  await page.keyboard.press('Home');
-  await page.keyboard.press('Enter');
-
-  const columnsDialog = page.getByRole('dialog');
-  await expect(columnsDialog).toBeVisible();
-  await expect(columnsDialog.getByRole('checkbox').nth(0)).toBeChecked();
-  await expect(columnsDialog.getByRole('checkbox').nth(1)).not.toBeChecked();
-  const download = columnsDialog.getByRole('button').last();
-  await download.focus();
-  await page.keyboard.press('Enter');
-
-  await expect
-    .poll(() =>
-      page.evaluate(() => (window as unknown as { __exports?: string[] }).__exports ?? []),
-    )
-    .not.toHaveLength(0);
-  await expect(menu).toBeHidden();
-  await expect(trigger).toBeFocused();
-});
-
-test('the skip link is the first Tab stop and moves focus past the rail', async ({ page }) => {
+test('dashboard layout, tablet filter bar, and mobile activity feed in de', async ({ page }) => {
   await page.setViewportSize(DESKTOP);
-  await openDashboard(page);
-  const skipLink = page.getByRole('link', { name: 'Saltar al contenido' });
-
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press('Tab');
-  await expect(skipLink).toBeFocused();
-  await expect(skipLink).toBeInViewport();
-
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('main')).toBeFocused();
-  await expect(skipLink).not.toBeInViewport();
-  expect(new URL(page.url()).hash).toBe('');
-
-  await page.keyboard.press('Tab');
-  const nextStopIsInMain = await page.evaluate(
-    () => document.activeElement?.closest('main') !== null,
-  );
-  expect(nextStopIsInMain).toBe(true);
-});
-
-test('the rail follows organization and tournament scope as navigation changes', async ({
-  page,
-}) => {
-  await openDashboard(page);
-
-  const organizationScope = page.locator('.cl-context-rail-header[data-scope="organization"]');
-  await expect(organizationScope).toBeVisible();
-  await expect(organizationScope.getByText('Liga Mendocina')).toBeVisible();
-
-  await page.getByRole('link', { name: 'Torneo Apertura 1' }).click();
-
-  await page.waitForURL(`**/control/${ORG_ALIAS}/tournaments/torneo-1/matches-view`);
-  expect(new URL(page.url()).pathname).toBe(
-    `/control/${ORG_ALIAS}/tournaments/torneo-1/matches-view`,
-  );
-  const tournamentScope = page.locator('.cl-context-rail-header[data-scope="tournament"]');
-  await expect(tournamentScope).toBeVisible();
-  await expect(tournamentScope.getByText('Torneo Apertura 1')).toBeVisible();
-});
-
-test('clicking "Crear torneo" from the dashboard arrives at the tournament setup wizard', async ({
-  page,
-}) => {
-  await openDashboard(page);
-
-  await page.getByRole('link', { name: 'Crear torneo' }).click();
-
-  await page.waitForURL(`**/control/${ORG_ALIAS}/tournaments/new`);
-  expect(new URL(page.url()).pathname).toBe(`/control/${ORG_ALIAS}/tournaments/new`);
-  await expect(page.getByLabel('Nombre')).toBeVisible();
-});
-
-test('recent activity stacks into labelled cards on a phone in German, with nothing cut off', async ({
-  page,
-}) => {
-  await page.setViewportSize(MOBILE);
   await openDashboard(page, 'de');
 
-  const feed = page.locator('.cl-activity-feed');
-  await expect(feed.getByRole('table')).toBeVisible();
-  await expectTablesFitTheirFrame(page, 'stacked');
-  await expectNoBrokenWords(page, '.cl-activity-feed');
+  await test.step('desktop overflow and axe scan', async () => {
+    await expect
+      .soft(page.getByRole('heading', { level: 1 }))
+      .toHaveCSS('text-transform', 'uppercase');
+    const scrollWidth = await page.evaluate(() =>
+      Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    );
+    expect.soft(scrollWidth).toBeLessThanOrEqual(DESKTOP.width);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect
+      .soft(
+        violations.map(({ id, impact, nodes }) => ({
+          id,
+          impact,
+          targets: nodes.map(({ target }) => target),
+        })),
+      )
+      .toEqual([]);
+  });
 
-  // Each event reads as action, actor and time, each beside its label.
-  const firstCard = feed.getByRole('row').nth(1);
-  const labels = await firstCard
-    .getByRole('cell')
-    .evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-label')));
-  expect(labels).toEqual(['Aktion', 'Wer', 'Wann']);
+  await test.step('tablet 768px filter search keeps its own row', async () => {
+    const tablet = { width: 768, height: 900 };
+    await page.setViewportSize(tablet);
+    const filterBar = page.locator('.cl-filter-bar');
+    const search = page.locator('.cl-filter-bar > .cl-form-field');
+    const filters = page.locator('.cl-filter-bar__filters');
+    const resultCount = page.locator('.cl-filter-bar__result-count');
+    const [barBox, searchBox, filtersBox, countBox] = await Promise.all([
+      filterBar.boundingBox(),
+      search.boundingBox(),
+      filters.boundingBox(),
+      resultCount.boundingBox(),
+    ]);
+    if (!barBox || !searchBox || !filtersBox || !countBox) {
+      throw new Error('Dashboard filter controls must have measurable bounds');
+    }
+    expect.soft(searchBox.width).toBeGreaterThanOrEqual(barBox.width * 0.95);
+    expect.soft(filtersBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
+    expect.soft(countBox.x).toBeGreaterThanOrEqual(filtersBox.x + filtersBox.width);
+    expect
+      .soft(Math.abs(countBox.y + countBox.height - (filtersBox.y + filtersBox.height)))
+      .toBeLessThanOrEqual(1);
+    const scrollWidth = await page.evaluate(() =>
+      Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    );
+    expect.soft(scrollWidth).toBeLessThanOrEqual(tablet.width);
+  });
 
-  const { violations } = await new AxeBuilder({ page })
-    .withRules(['th-has-data-cells', 'scope-attr-valid'])
-    .analyze();
-  expect(violations).toEqual([]);
+  await test.step('mobile overflow, axe scan, and stacked German activity cards', async () => {
+    await page.setViewportSize(MOBILE);
+    const scrollWidth = await page.evaluate(() =>
+      Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    );
+    expect.soft(scrollWidth).toBeLessThanOrEqual(MOBILE.width);
+
+    const feed = page.locator('.cl-activity-feed');
+    await expect(feed.getByRole('table')).toBeVisible();
+    await expectTablesFitTheirFrame(page, 'stacked');
+    await expectNoBrokenWords(page, '.cl-activity-feed');
+
+    const firstCard = feed.getByRole('row').nth(1);
+    const labels = await firstCard
+      .getByRole('cell')
+      .evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-label')));
+    expect.soft(labels).toEqual(['Aktion', 'Wer', 'Wann']);
+
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect
+      .soft(
+        violations.map(({ id, impact, nodes }) => ({
+          id,
+          impact,
+          targets: nodes.map(({ target }) => target),
+        })),
+      )
+      .toEqual([]);
+  });
 });
 
-for (const colorScheme of ['dark', 'light'] as const) {
-  test(`the scope rail meets AA contrast in the ${colorScheme} theme`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme });
-    await openDashboard(page);
-    await expect(page.locator('.cl-context-rail-header__scope')).toBeVisible();
+test('dashboard keyboard skip link, export menu, and scope navigation flows', async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await openDashboard(page);
 
-    const { violations } = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
-    expect(violations.map(({ nodes }) => nodes.map(({ target }) => target))).toEqual([]);
+  await test.step('skip link is first Tab stop and moves focus past the rail', async () => {
+    const skipLink = page.getByRole('link', { name: 'Saltar al contenido' });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Tab');
+    await expect(skipLink).toBeFocused();
+    await expect(skipLink).toBeInViewport();
+
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
+    await expect(skipLink).not.toBeInViewport();
+    expect(new URL(page.url()).hash).toBe('');
+
+    await page.keyboard.press('Tab');
+    const nextStopIsInMain = await page.evaluate(
+      () => document.activeElement?.closest('main') !== null,
+    );
+    expect(nextStopIsInMain).toBe(true);
   });
-}
 
-for (const colorScheme of ['dark', 'light'] as const) {
-  test(`the scope rail status meets AA contrast in the ${colorScheme} theme`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme });
-    await openDashboard(page);
-    await page.getByRole('link', { name: 'Torneo Apertura 1' }).first().click();
-    const status = page.locator('.cl-context-rail-header__status');
-    await expect(status).toBeVisible();
+  await test.step('export menu works from keyboard and returns focus to trigger', async () => {
+    const trigger = page.getByRole('button', { name: 'Más acciones' }).first();
+    await trigger.focus();
+    await page.keyboard.press('Enter');
 
-    const { violations } = await new AxeBuilder({ page })
-      .include('.cl-context-rail-header')
-      .withRules(['color-contrast'])
-      .analyze();
-    expect(violations.map(({ nodes }) => nodes.map(({ target }) => target))).toEqual([]);
+    const menu = page.getByRole('menu').first();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Enter');
+
+    const columnsDialog = page.getByRole('dialog');
+    await expect(columnsDialog).toBeVisible();
+    await expect(columnsDialog.getByRole('checkbox').nth(0)).toBeChecked();
+    await expect(columnsDialog.getByRole('checkbox').nth(1)).not.toBeChecked();
+    const download = columnsDialog.getByRole('button').last();
+    await download.focus();
+    await page.keyboard.press('Enter');
+
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as { __exports?: string[] }).__exports ?? []),
+      )
+      .not.toHaveLength(0);
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
   });
-}
+
+  await test.step('scope rail tracks organization and tournament navigation and wizard shortcut', async () => {
+    const organizationScope = page.locator('.cl-context-rail-header[data-scope="organization"]');
+    await expect(organizationScope).toBeVisible();
+    await expect(organizationScope.getByText('Liga Mendocina')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Torneo Apertura 1' }).click();
+    await page.waitForURL(`**/control/${ORG_ALIAS}/tournaments/torneo-1/matches-view`);
+    expect(new URL(page.url()).pathname).toBe(
+      `/control/${ORG_ALIAS}/tournaments/torneo-1/matches-view`,
+    );
+    const tournamentScope = page.locator('.cl-context-rail-header[data-scope="tournament"]');
+    await expect(tournamentScope).toBeVisible();
+    await expect(tournamentScope.getByText('Torneo Apertura 1')).toBeVisible();
+
+    await page.goBack();
+    await page.waitForURL(`**/control/${ORG_ALIAS}`);
+    await page.getByRole('link', { name: 'Crear torneo' }).click();
+    await page.waitForURL(`**/control/${ORG_ALIAS}/tournaments/new`);
+    expect(new URL(page.url()).pathname).toBe(`/control/${ORG_ALIAS}/tournaments/new`);
+    await expect(page.getByRole('heading', { name: 'Disciplina y plantilla' })).toBeVisible();
+  });
+});
+
+test('the scope rail and tournament status meet AA contrast in dark and light themes', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openDashboard(page);
+
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await test.step(`organization scope rail (${colorScheme})`, async () => {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator('.cl-context-rail-header__scope')).toBeVisible();
+      const { violations } = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+      expect.soft(violations.map(({ nodes }) => nodes.map(({ target }) => target))).toEqual([]);
+    });
+  }
+
+  await page.getByRole('link', { name: 'Torneo Apertura 1' }).first().click();
+  const status = page.locator('.cl-context-rail-header__status');
+  await expect(status).toBeVisible();
+
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await test.step(`tournament scope rail status (${colorScheme})`, async () => {
+      await page.emulateMedia({ colorScheme });
+      const { violations } = await new AxeBuilder({ page })
+        .include('.cl-context-rail-header')
+        .withRules(['color-contrast'])
+        .analyze();
+      expect.soft(violations.map(({ nodes }) => nodes.map(({ target }) => target))).toEqual([]);
+    });
+  }
+});

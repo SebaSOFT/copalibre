@@ -2,7 +2,7 @@ import type {
   PublicTournamentEntrantPodiumResponse,
   PublicTournamentListingItemResponse,
   PublicTournamentWinnerZoneResponse,
-} from '@copalibre/api/src/dto/public-tournament.dto.js';
+} from '@copalibre/contracts';
 import { clubEmblemUrl } from './public-api-client.ts';
 
 /** A placing with the same-origin URL of its club's emblem, resolved by the page tier. */

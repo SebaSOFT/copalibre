@@ -19,22 +19,15 @@ import {
   type DisciplineOption,
   type TournamentProfileOption,
   type WizardState,
+  type WizardStepId,
 } from '../lib/wizard.js';
 import { initialStages } from '../lib/stage-authoring.js';
 import type { HookScriptVocabulary } from '../lib/api-client.js';
 import { messages } from '../i18n/messages.en.js';
-import {
-  NameStep,
-  PrivacyStep,
-  DisciplineStep,
-} from './tournament-setup/TournamentSetupBasicsSteps.js';
-import {
-  FormatStep,
-  RulesetStep,
-  WindowStep,
-} from './tournament-setup/TournamentSetupFormatSteps.js';
-import { RulesStep } from './tournament-setup/TournamentSetupRulesStep.js';
-import { SummaryStep } from './tournament-setup/TournamentSetupSummaryStep.js';
+import { DisciplineAndTemplateStep } from './tournament-setup/DisciplineAndTemplateStep.js';
+import { IdentityCapacityStep } from './tournament-setup/IdentityCapacityStep.js';
+import { StructureAndRulesStep } from './tournament-setup/StructureAndRulesStep.js';
+import { RegistrationAndReviewStep } from './tournament-setup/RegistrationAndReviewStep.js';
 
 const EMPTY_PROFILES: readonly TournamentProfileOption[] = [];
 const EMPTY_VOCABULARY: HookScriptVocabulary = { hooks: [], entries: [] };
@@ -65,7 +58,7 @@ export function TournamentSetupWizard({
   const intl = useIntl();
   const firstDiscipline = disciplines[0];
   const [asyncProfiles, setAsyncProfiles] = useState<readonly TournamentProfileOption[]>([]);
-  const [privacyReturnToSummary, setPrivacyReturnToSummary] = useState(false);
+  const [returnToSummary, setReturnToSummary] = useState(false);
   const [showValidation, setShowValidation] = useState(false);
   const [emblem, setEmblem] = useState<WizardEmblem | undefined>(undefined);
   const [state, setState] = useState<WizardState>(() => ({
@@ -78,15 +71,15 @@ export function TournamentSetupWizard({
           stages: initialStages(firstDiscipline.supportedFormats[0]),
         }),
     ...initialState,
+    aliasTouched: initialState?.aliasTouched ?? initialState?.alias !== undefined,
   }));
-  const firstStageFormat = state.stages[0]?.format;
 
   useEffect(() => {
     if (!loadProfiles || !state.descriptorId || !state.descriptorVersion) {
       return;
     }
     let live = true;
-    loadProfiles(state.descriptorId, state.descriptorVersion, firstStageFormat)
+    loadProfiles(state.descriptorId, state.descriptorVersion)
       .then((loaded) => {
         if (live) setAsyncProfiles(loaded);
       })
@@ -94,7 +87,7 @@ export function TournamentSetupWizard({
     return () => {
       live = false;
     };
-  }, [loadProfiles, state.descriptorId, state.descriptorVersion, firstStageFormat]);
+  }, [loadProfiles, state.descriptorId, state.descriptorVersion]);
 
   const profiles = loadProfiles ? asyncProfiles : initialProfiles;
 
@@ -102,12 +95,6 @@ export function TournamentSetupWizard({
   const activeStepIndex = WIZARD_STEPS.findIndex((step) => step.id === state.step);
   const activeStep = WIZARD_STEPS[activeStepIndex];
   const activeStepNumber = activeStepIndex + 1;
-  const conditions = vocabulary.entries.filter((entry) => entry.kind === 'condition');
-  const actions = vocabulary.entries.filter((entry) => entry.kind === 'action');
-  const selectedCondition = conditions.find(
-    (entry) => entry.type === state.customRuleConditionType,
-  );
-  const selectedAction = actions.find((entry) => entry.type === state.customRuleActionType);
   const formats = useMemo(
     () => formatsFor(disciplines, state.descriptorId),
     [disciplines, state.descriptorId],
@@ -120,13 +107,6 @@ export function TournamentSetupWizard({
     setState((current) => ({ ...current, ...next }));
   }
 
-  /**
-   * A decision's persistent hint text: the platform-catalogued description,
-   * with the reversibility sentence appended when the field's own
-   * `ConfigFieldPolicies` entry says a change becomes hard to reverse. The
-   * sentence is never authored per field — it is derived from the same policy
-   * a mutation attempt is later evaluated against, so the two can never drift.
-   */
   function decisionHintText(
     dotPath: string,
     catalogue: (typeof messages)['wizardDecisionFormat'],
@@ -151,6 +131,37 @@ export function TournamentSetupWizard({
     else onSubmit?.(request, { emblem });
   }
 
+  function jumpToStepFromReview(step: WizardStepId): void {
+    setShowValidation(false);
+    setReturnToSummary(true);
+    patch({ step });
+  }
+
+  const isReviewStep = state.step === 'registration-and-review';
+  const returningFromEdit = !isReviewStep && returnToSummary;
+
+  const primaryAction = isReviewStep
+    ? {
+        label: intl.formatMessage(messages.wizardCreate),
+        disabled: !canContinue(state, disciplines, vocabulary),
+        onClick: submit,
+      }
+    : {
+        label: intl.formatMessage(
+          returningFromEdit ? messages.wizardReturnToSummary : messages.wizardContinue,
+        ),
+        disabled: !canContinue(state, disciplines, vocabulary),
+        onClick: () => {
+          setShowValidation(false);
+          if (returningFromEdit) {
+            setReturnToSummary(false);
+            patch({ step: 'registration-and-review' });
+            return;
+          }
+          patch({ step: nextStep(state) });
+        },
+      };
+
   return (
     <WizardShell
       ariaLabel={intl.formatMessage(messages.wizardTitle)}
@@ -160,39 +171,14 @@ export function TournamentSetupWizard({
       nextStepCaption={(step) => intl.formatMessage(messages.wizardNextStep, { step })}
       onBack={() => {
         setShowValidation(false);
-        if (state.step === 'privacy' && privacyReturnToSummary) {
-          setPrivacyReturnToSummary(false);
-          patch({ step: 'summary' });
+        if (returningFromEdit) {
+          setReturnToSummary(false);
+          patch({ step: 'registration-and-review' });
           return;
         }
         patch({ step: previousStep(state) });
       }}
-      primaryAction={
-        state.step === 'summary'
-          ? {
-              label: intl.formatMessage(messages.wizardCreate),
-              disabled: !canContinue(state, disciplines, vocabulary),
-              onClick: submit,
-            }
-          : {
-              label: intl.formatMessage(
-                state.step === 'privacy' && privacyReturnToSummary
-                  ? messages.wizardReturnToSummary
-                  : messages.wizardContinue,
-              ),
-              disabled: !canContinue(state, disciplines, vocabulary),
-              onClick: () => {
-                if (state.step === 'privacy' && privacyReturnToSummary) {
-                  setShowValidation(false);
-                  setPrivacyReturnToSummary(false);
-                  patch({ step: 'summary' });
-                  return;
-                }
-                setShowValidation(false);
-                patch({ step: nextStep(state) });
-              },
-            }
-      }
+      primaryAction={primaryAction}
       problems={showValidation ? problems.map((problem) => intl.formatMessage(problem)) : []}
       progress={progress(state, problems.length === 0)}
       progressCaption={` ${intl.formatMessage(messages.wizardConfigured)}`}
@@ -202,11 +188,6 @@ export function TournamentSetupWizard({
       stepsAriaLabel={intl.formatMessage(messages.wizardSteps)}
       title={intl.formatMessage(messages.wizardTitle)}
     >
-      {/*
-        The strip above says where the operator is in the sequence; this says
-        what they are doing. Until now the panel carried no heading at all, so
-        a screen reader moving by heading arrived at a form with no subject.
-      */}
       <div onBlurCapture={() => setShowValidation(true)}>
         {activeStep !== undefined && (
           <StepHeading
@@ -216,25 +197,10 @@ export function TournamentSetupWizard({
             title={intl.formatMessage(activeStep.label)}
           />
         )}
-        {state.step === 'name' && (
-          <NameStep
-            emblem={emblem}
-            intl={intl}
-            onEmblemChange={setEmblem}
-            patch={patch}
-            state={state}
-          />
-        )}
-
-        {state.step === 'privacy' && <PrivacyStep intl={intl} patch={patch} state={state} />}
 
         {state.step === 'discipline' && (
-          <DisciplineStep disciplines={disciplines} intl={intl} patch={patch} state={state} />
-        )}
-
-        {state.step === 'format' && (
-          <FormatStep
-            formatHintText={decisionHintText('format', messages.wizardDecisionFormat)}
+          <DisciplineAndTemplateStep
+            disciplines={disciplines}
             formats={formats}
             intl={intl}
             patch={patch}
@@ -243,39 +209,39 @@ export function TournamentSetupWizard({
           />
         )}
 
-        {state.step === 'ruleset' && (
-          <RulesetStep
+        {state.step === 'identity' && (
+          <IdentityCapacityStep
+            decisionHintText={decisionHintText}
+            emblem={emblem}
             intl={intl}
+            onEmblemChange={setEmblem}
             patch={patch}
-            selectedDiscipline={selectedDiscipline}
             state={state}
           />
         )}
 
-        {state.step === 'window' && (
-          <WindowStep decisionHintText={decisionHintText} intl={intl} patch={patch} state={state} />
-        )}
-
-        {state.step === 'rules' && (
-          <RulesStep
-            actions={actions}
-            conditions={conditions}
+        {state.step === 'structure-and-rules' && (
+          <StructureAndRulesStep
+            formatHintText={decisionHintText('format', messages.wizardDecisionFormat)}
+            formats={formats}
             intl={intl}
             patch={patch}
-            selectedAction={selectedAction}
-            selectedCondition={selectedCondition}
-            setState={setState}
+            profiles={profiles}
+            selectedDiscipline={selectedDiscipline}
+            showValidation={showValidation}
             state={state}
             vocabulary={vocabulary}
           />
         )}
 
-        {state.step === 'summary' && (
-          <SummaryStep
-            onReviewPrivacy={() => {
-              setPrivacyReturnToSummary(true);
-              patch({ step: 'privacy' });
-            }}
+        {state.step === 'registration-and-review' && (
+          <RegistrationAndReviewStep
+            decisionHintText={decisionHintText}
+            emblem={emblem}
+            intl={intl}
+            onJumpToStep={jumpToStepFromReview}
+            patch={patch}
+            profiles={profiles}
             selectedDiscipline={selectedDiscipline}
             state={state}
           />

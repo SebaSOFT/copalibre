@@ -82,14 +82,24 @@ describe('MatchCard', () => {
     ).toBe('Grupo A');
   });
 
-  it.each([
-    ['won', 'cl-badge--positive', 'Won'],
-    ['drawn', 'cl-badge--muted', 'Drawn'],
-    ['lost', 'cl-badge--negative', 'Lost'],
-  ] as const)(
-    'renders a %s outcome as a labelled badge with its tone',
-    (kind, toneClass, label) => {
-      const { container } = render(
+  it('renders outcomes with matching tone classes and omits badge when absent', () => {
+    const cases = [
+      ['won', 'cl-badge--positive', 'Won'],
+      ['drawn', 'cl-badge--muted', 'Drawn'],
+      ['lost', 'cl-badge--negative', 'Lost'],
+    ] as const;
+
+    const { container, rerender } = render(
+      <MatchCard
+        match={baseMatch({ state: 'final', homeScore: 2, awayScore: 1 })}
+        labels={labels}
+        locale="en"
+      />,
+    );
+    expect(container.querySelector('.cl-match-card__outcome')).toBeNull();
+
+    for (const [kind, toneClass, label] of cases) {
+      rerender(
         <MatchCard
           match={baseMatch({ state: 'final', homeScore: 2, awayScore: 1 })}
           labels={labels}
@@ -97,29 +107,10 @@ describe('MatchCard', () => {
           outcome={{ kind, label }}
         />,
       );
-
       const badge = container.querySelector('.cl-match-card__outcome');
       expect(badge?.textContent).toBe(label);
       expect(badge?.classList.contains(toneClass)).toBe(true);
-    },
-  );
-
-  it('renders no outcome badge when no outcome is given', () => {
-    const { container } = render(
-      <MatchCard
-        match={baseMatch({ state: 'final', homeScore: 2, awayScore: 1 })}
-        labels={labels}
-        locale="en"
-      />,
-    );
-
-    expect(container.querySelector('.cl-match-card__outcome')).toBeNull();
-  });
-
-  it('uses the match number as its card heading at the requested depth', () => {
-    render(<MatchCard headingLevel={3} match={baseMatch()} labels={labels} locale="en" />);
-
-    expect(screen.getByRole('heading', { level: 3, name: 'Match 1' })).toBeDefined();
+    }
   });
 
   it('uses the requested opaque surface band while leaving other cards at their default', () => {
@@ -146,8 +137,15 @@ describe('MatchCard', () => {
     );
   });
 
-  it('shows a clock only while live', () => {
-    const { rerender } = render(
+  it('shows heading depth, clock, live dot, tabular scores, and omits dashes when upcoming', () => {
+    const { container, rerender } = render(
+      <MatchCard headingLevel={3} match={baseMatch()} labels={labels} locale="en" />,
+    );
+    expect(screen.getByRole('heading', { level: 3, name: 'Match 1' })).toBeDefined();
+    expect(container.querySelectorAll('.cl-match-card__side .cl-stat-tile__value')).toHaveLength(0);
+    expect(screen.queryByTitle(/Elapsed time/)).toBeNull();
+
+    rerender(
       <MatchCard
         match={baseMatch({ state: 'live', clockSeconds: 4726 })}
         labels={labels}
@@ -155,13 +153,16 @@ describe('MatchCard', () => {
       />,
     );
     expect(screen.getByTitle('Elapsed time: 78:46').textContent).toBe('78:46');
+    const badge = container.querySelector('.cl-match-card__header .cl-badge');
+    expect(badge?.querySelectorAll('.cl-live-dot')).toHaveLength(1);
+    expect(badge?.textContent).toContain('LIVE');
+    expect(
+      [...container.querySelectorAll('.cl-match-card__side .cl-stat-tile__value')].map(
+        (score) => score.textContent,
+      ),
+    ).toEqual(['0', '0']);
 
-    rerender(<MatchCard match={baseMatch({ state: 'upcoming' })} labels={labels} locale="en" />);
-    expect(screen.queryByTitle(/Elapsed time/)).toBeNull();
-  });
-
-  it('marks both fixture scores for tabular figures', () => {
-    const { container } = render(
+    rerender(
       <MatchCard match={baseMatch({ homeScore: 10, awayScore: 8 })} labels={labels} locale="en" />,
     );
     expect(
@@ -169,24 +170,10 @@ describe('MatchCard', () => {
         (score) => score.textContent,
       ),
     ).toEqual(['10', '8']);
-  });
 
-  it('does not show placeholder dashes for an upcoming match without a score', () => {
-    const { container } = render(<MatchCard match={baseMatch()} labels={labels} locale="en" />);
-
-    expect(container.querySelectorAll('.cl-match-card__side .cl-stat-tile__value')).toHaveLength(0);
-  });
-
-  it('shows 0 and 0 for a live match with no recorded score, in full and compact cards', () => {
-    const live = baseMatch({ state: 'live' });
-    const { container, rerender } = render(<MatchCard match={live} labels={labels} locale="en" />);
-    expect(
-      [...container.querySelectorAll('.cl-match-card__side .cl-stat-tile__value')].map(
-        (score) => score.textContent,
-      ),
-    ).toEqual(['0', '0']);
-
-    rerender(<MatchCard compact match={live} labels={labels} locale="en" />);
+    rerender(
+      <MatchCard compact match={baseMatch({ state: 'live' })} labels={labels} locale="en" />,
+    );
     expect(container.querySelector('.cl-match-card__compact-content')?.textContent).toContain(
       'Norte 0',
     );
@@ -195,11 +182,16 @@ describe('MatchCard', () => {
     );
   });
 
-  it('titles a group match by its group, with the match number as secondary text', () => {
-    render(
+  it('titles group and knockout matches appropriately and shows or omits venue line', () => {
+    const { rerender } = render(
       <MatchCard
         headingLevel={3}
-        match={baseMatch({ matchNumber: 14, zoneName: 'Zona 1', groupName: 'Grupo A' })}
+        match={baseMatch({
+          matchNumber: 14,
+          zoneName: 'Zona 1',
+          groupName: 'Grupo A',
+          venueName: 'Cancha 1',
+        })}
         labels={{ ...labels, roundHeading: 'Round {round}' }}
         locale="en"
         reportUrl="/report"
@@ -212,10 +204,9 @@ describe('MatchCard', () => {
     expect(screen.getByText('Match 14').classList.contains('cl-match-card__number')).toBe(true);
     // The scope line keeps the zone and does not repeat the group the title names.
     expect(screen.getByTitle('Zone/group: Zona 1').textContent).toBe('Zona 1');
-  });
+    expect(screen.getByTitle('Venue: Cancha 1').textContent).toBe('Cancha 1');
 
-  it('titles a knockout match by its round name', () => {
-    render(
+    rerender(
       <MatchCard
         headingLevel={3}
         match={baseMatch({ matchNumber: 33, nodeKey: 'SE-R2-M1', round: 2, sourceFinalRound: 3 })}
@@ -223,22 +214,12 @@ describe('MatchCard', () => {
         locale="en"
       />,
     );
-
     expect(screen.getByRole('heading', { level: 3, name: 'Semi-final 1 Match 33' })).toBeDefined();
-  });
-
-  it('omits the venue line when no venue is assigned', () => {
-    const { rerender } = render(
-      <MatchCard match={baseMatch({ venueName: 'Cancha 1' })} labels={labels} locale="en" />,
-    );
-    expect(screen.getByTitle('Venue: Cancha 1').textContent).toBe('Cancha 1');
-
-    rerender(<MatchCard match={baseMatch()} labels={labels} locale="en" />);
     expect(screen.queryByTitle(/^Venue:/)).toBeNull();
   });
 
-  it('shows a zone match with zone and position, and no series indication', () => {
-    render(
+  it('shows zone and position on played matches, omits rankings while upcoming, and renders series cross', () => {
+    const { rerender } = render(
       <MatchCard
         match={baseMatch({
           state: 'final',
@@ -254,10 +235,8 @@ describe('MatchCard', () => {
     expect(screen.getByTitle('Position #1')).toBeDefined();
     expect(screen.getByTitle('Position #2')).toBeDefined();
     expect(screen.queryByText(/Series undecided|won the series/)).toBeNull();
-  });
 
-  it('omits rankings before an upcoming match has been played', () => {
-    render(
+    rerender(
       <MatchCard
         match={baseMatch({ homePosition: 1, awayPosition: 2 })}
         labels={labels}
@@ -265,10 +244,8 @@ describe('MatchCard', () => {
       />,
     );
     expect(screen.queryByTitle(/^Position/)).toBeNull();
-  });
 
-  it('renders a series cross via the series summary, with no position shown', () => {
-    render(
+    rerender(
       <MatchCard
         match={baseMatch({
           series: {
@@ -289,27 +266,20 @@ describe('MatchCard', () => {
     expect(screen.queryByTitle(/^Position/)).toBeNull();
   });
 
-  it('never states a standings tie-break on a match card, even when the match row carries one', () => {
+  it('omits standings tie-break and controls comparator trace panel visibility', () => {
     const esLabels = matchCardLabels(publicIntl('es'));
-    const { container } = render(
+    const { container, rerender } = render(
       <MatchCard
         match={baseMatch({ state: 'final', decidingFactorCode: 'goal-average' })}
         labels={esLabels}
         locale="es"
       />,
     );
-
     expect(container.textContent).not.toContain('Promedio de goles');
     expect(container.querySelector('.cl-match-card__deciding-factor')).toBeNull();
-  });
-
-  it('never renders a trace panel when the response carries no trace (the public shape)', () => {
-    render(<MatchCard match={baseMatch({ state: 'final' })} labels={labels} locale="en" />);
     expect(screen.queryByText('Full standings comparator trace')).toBeNull();
-  });
 
-  it('renders the full trace panel when the response carries one (the control-web shape)', () => {
-    render(
+    rerender(
       <MatchCard
         match={baseMatch({
           state: 'final',
@@ -343,75 +313,54 @@ describe('MatchCard', () => {
     expect(container.querySelector('.cl-match-card')?.closest('a')).toBeNull();
   });
 
-  it('shows a labelled state badge and a localized timestamp', () => {
+  it('renders badge and scheduled timestamps across locales and organization time zones', () => {
     const instant = '2025-05-18T15:30:00.000Z';
-    const { container } = render(
+    const { container, rerender } = render(
       <MatchCard
         match={baseMatch({ state: 'final', scheduledAt: instant })}
         labels={labels}
         locale="es-AR"
       />,
     );
-
     expect(
       screen.getByText('FINAL').closest('.cl-badge')?.classList.contains('cl-state--positive'),
     ).toBe(true);
     const timestamp = container.querySelector('time.cl-responsive-timestamp');
     expect(timestamp?.getAttribute('datetime')).toBe(instant);
     expect(timestamp?.textContent).not.toContain('2025-05-18T');
-  });
-
-  it('uses exactly one live dot beside the live label', () => {
-    const { container } = render(
-      <MatchCard match={baseMatch({ state: 'live' })} labels={labels} locale="en" />,
-    );
-    const badge = container.querySelector('.cl-match-card__header .cl-badge');
-    expect(badge?.querySelectorAll('.cl-live-dot')).toHaveLength(1);
-    expect(badge?.textContent).toContain('LIVE');
-  });
-
-  it('renders the scheduled timestamp in the locale it is given, not a fixed one', () => {
-    const instant = '2025-05-18T15:30:00.000Z';
-    const { container } = render(
-      <MatchCard match={baseMatch({ scheduledAt: instant })} labels={labels} locale="es-AR" />,
-    );
     const expectedMonth = new Intl.DateTimeFormat('es-AR', { month: 'short' }).format(
       new Date(instant),
     );
-    const timestamp = container.querySelector('time.cl-responsive-timestamp');
     expect(timestamp?.textContent).toContain(expectedMonth);
-  });
 
-  it("renders scheduled timestamps in the organization's time zone", () => {
-    const instant = '2025-05-18T03:30:00.000Z';
+    const nightInstant = '2025-05-18T03:30:00.000Z';
     const timeZone = 'America/Argentina/Buenos_Aires';
-    const { container } = render(
+    rerender(
       <MatchCard
-        match={baseMatch({ scheduledAt: instant })}
+        match={baseMatch({ scheduledAt: nightInstant })}
         labels={labels}
         locale="en"
         timeZone={timeZone}
       />,
     );
-    const timestamp = container.querySelector('time.cl-responsive-timestamp');
     const expected = new Intl.DateTimeFormat('en', {
       dateStyle: 'full',
       timeStyle: 'short',
       timeZone,
-    }).format(new Date(instant));
-    expect(timestamp?.getAttribute('title')).toBe(expected);
-  });
+    }).format(new Date(nightInstant));
+    expect(container.querySelector('time.cl-responsive-timestamp')?.getAttribute('title')).toBe(
+      expected,
+    );
 
-  it('keeps the organization day when a UTC instant crosses midnight', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-11-20T12:00:00.000Z'));
     try {
-      const { container } = render(
+      rerender(
         <MatchCard
           match={baseMatch({ scheduledAt: '2026-11-19T00:15:00.000Z' })}
           labels={labels}
           locale="es"
-          timeZone="America/Argentina/Buenos_Aires"
+          timeZone={timeZone}
         />,
       );
       const text = container.querySelector('time.cl-responsive-timestamp')?.textContent ?? '';
@@ -438,28 +387,23 @@ describe('MatchCard undecided sides', () => {
     awaySource: { kind: 'winner-of', nodeKey: 'SE-R2-M2', round: 2, position: 2 },
   });
 
-  it('names each undecided side by its source, marked beyond colour', () => {
+  it('names undecided sides, partial decided side, placement labels, and compact ticker source', () => {
     const [, , card] = withSourceDepth([semi(1), semi(2), final]);
     if (!card) throw new Error('missing final');
-    const { container } = render(<MatchCard match={card} labels={labels} locale="en" />);
+    const { container, rerender } = render(<MatchCard match={card} labels={labels} locale="en" />);
 
     expect(screen.getByText('Winner of Semi-final 1')).toBeDefined();
     expect(screen.getByText('Winner of Semi-final 2')).toBeDefined();
     expect(container.querySelectorAll('.cl-entrant-name--pending')).toHaveLength(2);
     expect(screen.queryByText('TBD')).toBeNull();
-  });
 
-  it('shows the entrant on a decided side while the other still names its source', () => {
-    const [, , card] = withSourceDepth([semi(1), semi(2), { ...final, homeName: 'Norte' }]);
-    if (!card) throw new Error('missing final');
-    const { container } = render(<MatchCard match={card} labels={labels} locale="en" />);
-
+    const [, , partialCard] = withSourceDepth([semi(1), semi(2), { ...final, homeName: 'Norte' }]);
+    if (!partialCard) throw new Error('missing partial final');
+    rerender(<MatchCard match={partialCard} labels={labels} locale="en" />);
     expect(screen.getByText('Norte')).toBeDefined();
     expect(screen.getByText('Winner of Semi-final 2')).toBeDefined();
     expect(container.querySelectorAll('.cl-entrant-name--pending')).toHaveLength(1);
-  });
 
-  it('labels a placement game by the places it settles', () => {
     const [, , third] = withSourceDepth([
       semi(1),
       semi(2),
@@ -473,18 +417,12 @@ describe('MatchCard undecided sides', () => {
       }),
     ]);
     if (!third) throw new Error('missing third-place game');
-    render(<MatchCard match={{ ...third, sourceFinalRound: 3 }} labels={labels} locale="en" />);
-
+    rerender(<MatchCard match={{ ...third, sourceFinalRound: 3 }} labels={labels} locale="en" />);
     expect(screen.getByText('3rd place')).toBeDefined();
     expect(screen.getByText('Loser of Semi-final 1')).toBeDefined();
     expect(screen.getByText('Loser of Semi-final 2')).toBeDefined();
-  });
 
-  it('uses the compact source form in the ticker presentation', () => {
-    const [, , card] = withSourceDepth([semi(1), semi(2), final]);
-    if (!card) throw new Error('missing final');
-    render(<MatchCard compact match={card} labels={labels} locale="en" />);
-
+    rerender(<MatchCard compact match={card} labels={labels} locale="en" />);
     expect(
       document
         .querySelector('.cl-match-card__compact-content')
@@ -621,33 +559,24 @@ describe('MatchCard undecided sides', () => {
 });
 
 describe('resolveCompactEntrant', () => {
-  it('prefers a persisted abbreviation, trimmed, over any derivation', () => {
+  it('prefers persisted abbreviation, preserves full display names, and falls back when empty', () => {
     expect(resolveCompactEntrant('A definir', '  CAI  ', 'Club Atlético Independiente')).toBe(
       'CAI',
     );
-  });
-
-  it('uses the full display name when no abbreviation is stored', () => {
     expect(resolveCompactEntrant('A definir', undefined, 'San Juan')).toBe('San Juan');
     expect(resolveCompactEntrant('A definir', undefined, 'Club Atlético Independiente')).toBe(
       'Club Atlético Independiente',
     );
-  });
-
-  it('does not truncate or change the case of a display name', () => {
     expect(resolveCompactEntrant('A definir', undefined, 'River')).toBe('River');
     expect(resolveCompactEntrant('A definir', undefined, 'Huracán')).toBe('Huracán');
-  });
-
-  it('falls back to the undecided text with neither an abbreviation nor a name', () => {
     expect(resolveCompactEntrant('A definir', undefined, undefined)).toBe('A definir');
     expect(resolveCompactEntrant('A definir', '', '')).toBe('A definir');
   });
 });
 
 describe('MatchCard compact presentation', () => {
-  it('keeps full club names in overview summaries when requested', () => {
-    const { container } = render(
+  it('supports compact live, upcoming, delayed, final, full-names, and overlay-link states', () => {
+    const { container, rerender } = render(
       <MatchCard
         compact
         compactNames="full"
@@ -664,22 +593,16 @@ describe('MatchCard compact presentation', () => {
     );
 
     expect(container.querySelector('.cl-match-card--compact-full-names')).not.toBeNull();
-    expect(container.querySelector('.cl-match-card__compact-content')?.textContent).toContain(
-      'Club Universitario de Buenos Aires',
-    );
-    expect(container.querySelector('.cl-match-card__compact-content')?.textContent).toContain(
-      'Andes Talleres',
-    );
+    expect(container.querySelector('.cl-match-card__sides')).toBeNull();
+    expect(container.querySelector('.cl-match-card__header')).toBeNull();
     const displayedNames = Array.from(
       container.querySelectorAll('.cl-match-card__compact-side > span'),
       (name) => name.textContent,
     );
     expect(displayedNames).toContain('Club Universitario de Buenos Aires');
     expect(displayedNames).toContain('Andes Talleres');
-  });
 
-  it('renders a color-coded state dot, full entrant names, and score in ticker order while live', () => {
-    const { container } = render(
+    rerender(
       <MatchCard
         compact
         match={baseMatch({
@@ -693,7 +616,6 @@ describe('MatchCard compact presentation', () => {
         locale="en"
       />,
     );
-
     expect(container.querySelector('.cl-match-card--compact')).not.toBeNull();
     const dot = container.querySelector('.cl-match-card__compact-dot');
     expect(dot?.classList.contains('cl-state--live')).toBe(true);
@@ -703,56 +625,49 @@ describe('MatchCard compact presentation', () => {
     expect(container.querySelector('.cl-match-card__compact-content')?.textContent).toBe(
       'Club Atlético Independiente 4 vs 3 Unión Vecinal Talcahuano',
     );
-  });
 
-  it('renders full entrant names, versus, and the short dynamic scheduled timestamp for an upcoming match', () => {
-    const referenceDate = Date.parse('2026-07-20T12:00:00.000Z');
-    const scheduledAt = '2026-08-01T18:30:00.000Z';
-    const { container } = render(
+    const refFuture = Date.parse('2026-07-20T12:00:00.000Z');
+    const scheduledFuture = '2026-08-01T18:30:00.000Z';
+    rerender(
       <MatchCard
         compact
         match={baseMatch({
           state: 'upcoming',
           homeName: 'Norte',
           awayName: 'Sur',
-          scheduledAt,
+          scheduledAt: scheduledFuture,
         })}
         labels={labels}
         locale="en-GB"
-        referenceDate={referenceDate}
+        referenceDate={refFuture}
         timeZone="UTC"
       />,
     );
-
-    const expectedTime = formatTimestamp(scheduledAt, {
+    const expectedTime = formatTimestamp(scheduledFuture, {
       locale: 'en-GB',
-      referenceDate,
+      referenceDate: refFuture,
       timeZone: 'UTC',
     });
     expect(container.querySelector('.cl-match-card__compact-content')?.textContent).toBe(
       `Norte vs Sur ${expectedTime}`,
     );
-  });
 
-  it('uses relative-day words in compact mode and shows a visible delayed badge when past kickoff', () => {
-    const referenceDate = Date.parse('2026-08-01T18:50:00.000Z');
-    const scheduledAt = '2026-08-01T18:30:00.000Z';
-    const { container } = render(
+    const refDelayed = Date.parse('2026-08-01T18:50:00.000Z');
+    rerender(
       <MatchCard
         compact
         match={baseMatch({
           state: 'upcoming',
           homeName: 'Norte',
           awayName: 'Sur',
-          scheduledAt,
+          scheduledAt: scheduledFuture,
         })}
         labels={{ ...labels, delayed: 'Delayed' }}
         locale="en"
-        referenceDate={referenceDate}
+        referenceDate={refDelayed}
         timeZone="UTC"
       />,
     );
-
     expect(container.querySelector('.cl-match-card__compact-dot.cl-state--delayed')).not.toBeNull();
     expect(
       container.querySelector('.cl-match-card__compact-state.cl-state--delayed')?.textContent,
@@ -760,29 +675,24 @@ describe('MatchCard compact presentation', () => {
     expect(container.querySelector('.cl-match-card__compact-time')?.textContent?.trim()).toBe(
       'Today 18:30',
     );
-  });
 
-  it('renders the delayed badge in full mode once more than 15 minutes have elapsed', () => {
-    const referenceDate = Date.parse('2026-08-01T18:50:00.000Z');
-    render(
+    rerender(
       <MatchCard
         match={baseMatch({
           state: 'upcoming',
-          scheduledAt: '2026-08-01T18:30:00.000Z',
+          scheduledAt: scheduledFuture,
         })}
         labels={{ ...labels, delayed: 'Delayed' }}
         locale="en"
-        referenceDate={referenceDate}
+        referenceDate={refDelayed}
         timeZone="UTC"
       />,
     );
+    expect(
+      screen.getByText('Delayed').closest('.cl-badge')?.classList.contains('cl-state--delayed'),
+    ).toBe(true);
 
-    const badge = screen.getByText('Delayed').closest('.cl-badge');
-    expect(badge?.classList.contains('cl-state--delayed')).toBe(true);
-  });
-
-  it('renders the decided score with a positive-state dot for a final match', () => {
-    const { container } = render(
+    rerender(
       <MatchCard
         compact
         match={baseMatch({
@@ -796,16 +706,16 @@ describe('MatchCard compact presentation', () => {
         locale="en"
       />,
     );
-
-    const dot = container.querySelector('.cl-match-card__compact-dot');
-    expect(dot?.classList.contains('cl-state--positive')).toBe(true);
+    expect(
+      container
+        .querySelector('.cl-match-card__compact-dot')
+        ?.classList.contains('cl-state--positive'),
+    ).toBe(true);
     expect(container.querySelector('.cl-match-card__compact-content')?.textContent).toBe(
       'Norte 2 vs 1 Sur',
     );
-  });
 
-  it('gives compact cards an accessible overlay link without wrapping the card', () => {
-    const { container } = render(
+    rerender(
       <MatchCard
         compact
         match={baseMatch()}
@@ -820,14 +730,6 @@ describe('MatchCard compact presentation', () => {
     expect(screen.getByRole('link').getAttribute('aria-label')).toBe('Norte vs Sur');
     expect(screen.getByRole('link').classList.contains('cl-match-card__hit-area')).toBe(true);
     expect(container.querySelector('.cl-match-card--compact')?.closest('a')).toBeNull();
-  });
-
-  it('never renders the full card structure while compact', () => {
-    const { container } = render(
-      <MatchCard compact match={baseMatch()} labels={labels} locale="en" />,
-    );
-    expect(container.querySelector('.cl-match-card__sides')).toBeNull();
-    expect(container.querySelector('.cl-match-card__header')).toBeNull();
   });
 
   it('renders LiveMatchScoreboard with active segment label and paused indicator when clock is provided', () => {

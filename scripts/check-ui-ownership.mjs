@@ -147,8 +147,6 @@ export const KNOWN_RAW_ELEMENTS = new Map([
   ['control/components/NativeAuthRoutes.tsx', 3],
   ['control/components/RosterSelectionStep.tsx', 3],
   ['control/components/screens/ScheduleBuilderTemplate.tsx', 3],
-  ['control/components/tournament-setup/TournamentSetupFormatSteps.tsx', 2],
-  ['control/components/tournament-setup/TournamentSetupRulesStep.tsx', 3],
 ]);
 
 /**
@@ -235,7 +233,7 @@ export const KNOWN_HANDWRITTEN_CLASSES = new Map([
   ['control/components/BracketCanvas.tsx', 2],
   ['control/components/screens/LiveConsoleTemplate.tsx', 2],
   ['control/components/screens/LoadMatchDataTemplate.tsx', 1],
-  ['control/components/screens/RegistrationReviewTemplate.tsx', 2],
+  ['control/components/screens/RegistrationReviewTemplate.tsx', 1],
   ['control/components/RosterRoleSelector.tsx', 2],
   // cl-card was replaced with Card in SeedingBuilderTemplate.tsx.
   // `StageSettingsSection`'s hand-written `cl-card` moved to

@@ -1,6 +1,6 @@
 {
   "name": "@copalibre/copalibre",
-  "version": "2.0.1",
+  "version": "2.0.5",
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
@@ -28,7 +28,7 @@
     "jose": "^6",
     "kysely": "^0.29.9",
     "semver": "^7.8.6",
-    "tar": "^7.5.24",
+    "tar": "^7.5.21",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

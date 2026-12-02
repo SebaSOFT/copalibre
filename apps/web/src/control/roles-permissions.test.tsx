@@ -353,8 +353,47 @@ describe('roles and permissions control', () => {
     await waitFor(() => expect(screen.getByText('viewer@example.test')).toBeDefined());
   });
 
-  it('summarises operators and pending invitations from the loaded lists', () => {
-    render(
+  it('summarises operators and pending invitations conditionally and configures assignable/grantable roles', () => {
+    const { rerender } = render(
+      withIntl(
+        <RolesPermissionsTemplate
+          loading={false}
+          onChange={async () => undefined}
+          onDelete={async () => undefined}
+          onInvite={async () => undefined}
+          rows={rows}
+        />,
+      ),
+    );
+    const summary = () => within(screen.getByRole('group', { name: 'Operators summary' }));
+    expect(summary().queryByText('Pending invitations')).toBeNull();
+    expect(screen.queryByText('Pending invitations')).toBeNull();
+    expect(
+      (screen.getByLabelText('Role of referee@example.test') as HTMLSelectElement).innerHTML,
+    ).toContain('Club admin');
+
+    rerender(
+      withIntl(
+        <RolesPermissionsTemplate
+          grantableRoles={['admin', 'club-admin', 'referee']}
+          loading={false}
+          onChange={async () => undefined}
+          onDelete={async () => undefined}
+          onInvite={async () => undefined}
+          pendingInvitations={[]}
+          rows={rows}
+        />,
+      ),
+    );
+    expect(screen.getByText('No pending invitations.')).toBeDefined();
+    const select = screen.getByLabelText('Role of referee@example.test') as HTMLSelectElement;
+    expect(Array.from(select.options).map((option) => option.value)).toEqual([
+      'admin',
+      'club-admin',
+      'referee',
+    ]);
+
+    rerender(
       withIntl(
         <RolesPermissionsTemplate
           loading={false}
@@ -374,27 +413,14 @@ describe('roles and permissions control', () => {
         />,
       ),
     );
-
-    const summary = within(screen.getByRole('group', { name: 'Operators summary' }));
-    expect(summary.getByText('Operators')).toBeTruthy();
-    expect(summary.getByText('Pending invitations')).toBeTruthy();
-  });
-
-  it('omits the pending-invitations figure until that list has loaded', () => {
-    render(
-      withIntl(
-        <RolesPermissionsTemplate
-          loading={false}
-          onChange={async () => undefined}
-          onDelete={async () => undefined}
-          onInvite={async () => undefined}
-          rows={rows}
-        />,
-      ),
-    );
-
-    const summary = within(screen.getByRole('group', { name: 'Operators summary' }));
-    expect(summary.queryByText('Pending invitations')).toBeNull();
+    expect(summary().getByText('Operators')).toBeTruthy();
+    expect(summary().getByText('Pending invitations')).toBeTruthy();
+    const disabledRescind = screen.getByLabelText(
+      'Rescind invitation for nuevo@example.test',
+    ) as HTMLButtonElement;
+    expect(disabledRescind.disabled).toBe(true);
+    fireEvent.click(disabledRescind);
+    expect(screen.getByText('nuevo@example.test')).toBeDefined();
   });
 
   it('filters operators by role and by email, and names each role’s scope', () => {
@@ -443,41 +469,6 @@ describe('roles and permissions control', () => {
 
     fireEvent.change(screen.getByLabelText('Search operators'), { target: { value: 'nobody' } });
     expect(screen.getByText('No operators match this filter.')).toBeTruthy();
-  });
-
-  it('offers club-admin as an assignable role', () => {
-    render(
-      withIntl(
-        <RolesPermissionsTemplate
-          loading={false}
-          onChange={async () => undefined}
-          onDelete={async () => undefined}
-          onInvite={async () => undefined}
-          rows={rows}
-        />,
-      ),
-    );
-    expect(
-      (screen.getByLabelText('Role of referee@example.test') as HTMLSelectElement).innerHTML,
-    ).toContain('Club admin');
-  });
-
-  it('filters the role picker to the caller-supplied grantable roles', () => {
-    render(
-      withIntl(
-        <RolesPermissionsTemplate
-          grantableRoles={['admin', 'club-admin', 'referee']}
-          loading={false}
-          onChange={async () => undefined}
-          onDelete={async () => undefined}
-          onInvite={async () => undefined}
-          rows={rows}
-        />,
-      ),
-    );
-    const select = screen.getByLabelText('Role of referee@example.test') as HTMLSelectElement;
-    const options = Array.from(select.options).map((option) => option.value);
-    expect(options).toEqual(['admin', 'club-admin', 'referee']);
   });
 
   it('disables the last active admin row to protect the floor invariant', () => {
@@ -576,66 +567,6 @@ describe('roles and permissions control', () => {
     expect(rescinded).toEqual(['invite-1']);
   });
 
-  it('disables rescind when no handler is supplied, and does nothing on click', () => {
-    render(
-      withIntl(
-        <RolesPermissionsTemplate
-          loading={false}
-          onChange={async () => undefined}
-          onDelete={async () => undefined}
-          onInvite={async () => undefined}
-          pendingInvitations={[
-            {
-              invitationId: 'invite-1',
-              recipientEmail: 'nuevo@example.test',
-              role: 'viewer',
-              status: 'active',
-              expiresAt: '2099-01-01T00:00:00.000Z',
-            },
-          ]}
-          rows={rows}
-        />,
-      ),
-    );
-    const button = screen.getByLabelText(
-      'Rescind invitation for nuevo@example.test',
-    ) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    fireEvent.click(button);
-    expect(screen.getByText('nuevo@example.test')).toBeDefined();
-  });
-
-  it('shows an empty message when there are no pending invitations', () => {
-    render(
-      withIntl(
-        <RolesPermissionsTemplate
-          loading={false}
-          onChange={async () => undefined}
-          onDelete={async () => undefined}
-          onInvite={async () => undefined}
-          pendingInvitations={[]}
-          rows={rows}
-        />,
-      ),
-    );
-    expect(screen.getByText('No pending invitations.')).toBeDefined();
-  });
-
-  it('hides the pending-invitations section entirely until it has loaded', () => {
-    render(
-      withIntl(
-        <RolesPermissionsTemplate
-          loading={false}
-          onChange={async () => undefined}
-          onDelete={async () => undefined}
-          onInvite={async () => undefined}
-          rows={rows}
-        />,
-      ),
-    );
-    expect(screen.queryByText('Pending invitations')).toBeNull();
-  });
-
   it('loads and rescinds a pending invitation through the route', async () => {
     const rescindInvitation = jest.fn(async () => ({
       invitationId: 'invite-1',
@@ -716,35 +647,54 @@ describe('roles and permissions control', () => {
   });
 
   it('links "learn more" to each role’s own help page, opening in a new tab', () => {
-    const rolesToPaths: Record<string, string> = {
-      admin: '/help/roles/admin/',
-      'club-admin': '/help/roles/club-admin/',
-      'tournament-admin': '/help/roles/tournament-admin/',
-      referee: '/help/roles/referee/',
-      broadcaster: '/help/roles/broadcaster/',
-      viewer: '/help/roles/viewer/',
-    };
+    const entries: readonly [
+      (
+        | (typeof rows)[0]['role']
+        | 'admin'
+        | 'club-admin'
+        | 'tournament-admin'
+        | 'broadcaster'
+        | 'viewer'
+      ),
+      string,
+    ][] = [
+      ['admin', '/help/roles/admin/'],
+      ['club-admin', '/help/roles/club-admin/'],
+      ['tournament-admin', '/help/roles/tournament-admin/'],
+      ['referee', '/help/roles/referee/'],
+      ['broadcaster', '/help/roles/broadcaster/'],
+      ['viewer', '/help/roles/viewer/'],
+    ];
 
-    for (const [role, path] of Object.entries(rolesToPaths)) {
-      const { unmount } = render(
-        withIntl(
-          <RolesPermissionsTemplate
-            loading={false}
-            onChange={async () => undefined}
-            onDelete={async () => undefined}
-            onInvite={async () => undefined}
-            rows={[{ ...rows[0], role: role as (typeof rows)[0]['role'] }]}
-          />,
-        ),
+    const renderTemplate = (role: (typeof entries)[number][0]) =>
+      withIntl(
+        <RolesPermissionsTemplate
+          loading={false}
+          onChange={async () => undefined}
+          onDelete={async () => undefined}
+          onInvite={async () => undefined}
+          rows={[{ ...rows[0], role: role as (typeof rows)[0]['role'] }]}
+        />,
       );
 
+    const firstEntry = entries[0];
+    if (!firstEntry) throw new Error('expected at least one role entry');
+    const [firstRole, firstPath] = firstEntry;
+    const { rerender } = render(renderTemplate(firstRole));
+
+    const assertLink = (path: string) => {
       const link = within(screen.getByRole('table'))
         .getByText('Learn more')
         .closest('a') as HTMLAnchorElement;
       expect(link.getAttribute('href')).toBe(path);
       expect(link.getAttribute('target')).toBe('_blank');
       expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-      unmount();
+    };
+    assertLink(firstPath);
+
+    for (const [role, path] of entries.slice(1)) {
+      rerender(renderTemplate(role));
+      assertLink(path);
     }
   });
 

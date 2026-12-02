@@ -7,7 +7,7 @@ import {
   standingsStageNameOf,
   TvDashboard,
 } from './TvDashboard.js';
-import type { TableProjectionResponse } from '@copalibre/api/src/dto/table-projections.dto.js';
+import type { TableProjectionResponse } from '@copalibre/contracts';
 import type { LiveDashboard } from '../../lib/live-state.js';
 import type { StandingsRowView } from '../../lib/overview.js';
 import { publicIntl, tvDashboardLabels, tvStatisticsLabels } from '../../lib/i18n/public-intl.js';

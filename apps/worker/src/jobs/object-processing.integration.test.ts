@@ -37,13 +37,23 @@ describe('object processing through the relay, against real clamd (integration)'
   let scratch: ScratchDatabase;
   let storageRoot: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     scratch = await createMigratedDatabase('worker-object-processing');
+  });
+
+  afterAll(async () => {
+    await scratch?.drop();
+  });
+
+  beforeEach(async () => {
     storageRoot = await mkdtemp(join(tmpdir(), 'copalibre-object-processing-'));
+    await scratch.db.deleteFrom('processed_markers').execute();
+    await scratch.db.deleteFrom('outbox_events').execute();
+    await scratch.db.deleteFrom('audit_log').execute();
+    await scratch.db.deleteFrom('object_metadata').execute();
   });
 
   afterEach(async () => {
-    await scratch?.drop();
     await rm(storageRoot, { recursive: true, force: true });
   });
 

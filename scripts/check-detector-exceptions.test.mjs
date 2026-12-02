@@ -28,9 +28,56 @@ test('a wildcard with no files turns the rule off everywhere', () => {
   assert.deepEqual(problemsWith(entry({ value: 'Inter', files: [] }), 0), []);
 });
 
-test('an entry with no date or no rule is named', () => {
+test('an entry with no date, malformed date, or no rule is named', () => {
   assert.match(problemsWith(entry({ createdAt: '' }), 0)[0], /no createdAt/);
+  assert.match(problemsWith(entry({ createdAt: '2026-09-12T05-41-08Z' }), 0)[0], /no createdAt/);
   assert.match(problemsWith(entry({ rule: '' }), 0)[0], /names no rule/);
+});
+
+test('ignoreFiles requires a rationale record with reason and valid createdAt', () => {
+  const missing = configProblems({
+    detector: { ignoreFiles: ['apps/web/src/Foo.tsx'] },
+  });
+  assert.equal(missing.length, 1);
+  assert.match(missing[0], /ignoreFiles\[0\].*no rationale record/);
+
+  const shortReason = configProblems({
+    detector: {
+      ignoreFiles: ['apps/web/src/Foo.tsx'],
+      ignoreFileReasons: {
+        'apps/web/src/Foo.tsx': { reason: 'too short', createdAt: 'not-a-date' },
+      },
+    },
+  });
+  assert.equal(shortReason.length, 2);
+
+  const valid = configProblems({
+    detector: {
+      ignoreFiles: ['apps/web/src/Foo.tsx'],
+      ignoreFileReasons: {
+        'apps/web/src/Foo.tsx': { reason: REASON, createdAt: '2026-11-16T20:00:00.000Z' },
+      },
+    },
+  });
+  assert.deepEqual(valid, []);
+});
+
+test('ignoreRules requires a rationale record with reason and valid createdAt', () => {
+  const missing = configProblems({
+    detector: { ignoreRules: ['side-tab'] },
+  });
+  assert.equal(missing.length, 1);
+  assert.match(missing[0], /ignoreRules\[0\].*no rationale record/);
+
+  const valid = configProblems({
+    detector: {
+      ignoreRules: ['side-tab'],
+      ignoreRuleReasons: {
+        'side-tab': { reason: REASON, createdAt: '2026-11-16T20:00:00.000Z' },
+      },
+    },
+  });
+  assert.deepEqual(valid, []);
 });
 
 test('every problem of every entry is reported, with its position', () => {

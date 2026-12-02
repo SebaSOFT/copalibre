@@ -149,10 +149,7 @@
 }
 
 .cl-wizard-template .cl-wizard-shell__actions {
-  position: sticky;
-  z-index: 1;
-  inset-block-end: 0;
-  padding-block: var(--cl-space-3);
+  padding-top: var(--cl-space-4);
   border-top: 1px solid var(--cl-border-muted);
   background: var(--cl-surface-panel);
 }
@@ -395,4 +392,95 @@
   .cl-control > main {
     padding: var(--cl-space-3);
   }
+}
+
+/* Match Console control-table ergonomics */
+.cl-match-console__inline-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--cl-space-3);
+}
+
+.cl-match-console__inline-field-row > .cl-form-field {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.cl-match-console__inline-field-row .cl-form-field__message:empty {
+  display: none;
+}
+
+.cl-match-console__event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cl-space-2);
+}
+
+.cl-match-console__event-btn {
+  min-height: var(--cl-touch-target);
+}
+
+.cl-match-console__event-btn--primary {
+  border-color: var(--cl-primary);
+  color: var(--cl-text-accent);
+  background: var(--cl-surface-raised);
+}
+
+.cl-match-console__shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cl-space-3);
+  font-family: var(--cl-font-mono);
+  font-size: var(--cl-font-size-xs);
+  color: var(--cl-text-muted);
+}
+
+.cl-match-console__shortcut-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cl-space-1);
+}
+
+.cl-match-console__keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--cl-space-1);
+  border: 1px solid var(--cl-border-muted);
+  background: var(--cl-surface-chrome);
+  color: var(--cl-text-secondary);
+  font-family: var(--cl-font-mono);
+  font-size: var(--cl-font-size-xs);
+  line-height: 1.4;
+}
+
+.cl-broadcaster-studio__url-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--cl-space-3);
+}
+
+.cl-broadcaster-studio__url-row > .cl-form-field {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.cl-broadcaster-studio__url-row .cl-form-field__message:empty {
+  display: none;
+}
+
+.cl-broadcaster-studio__url-row > .cl-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.cl-schedule-builder__list {
+  display: grid;
+  gap: var(--cl-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

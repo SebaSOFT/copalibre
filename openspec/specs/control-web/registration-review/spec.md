@@ -255,3 +255,10 @@ The registration review screen SHALL maintain the tournament title and breadcrum
 #### Scenario: Header crowns the registration review screen
 - **WHEN** an operator accesses the registration review screen
 - **THEN** the tournament breadcrumb and `<h1>` title appear at the top of the viewport ahead of any tables, toolbars, or modal triggers
+
+### Requirement: Registration statuses render as semantic badges and disabled destructive actions remain legible
+`RegistrationReviewTemplate` SHALL render `pending`, `approved`, and `rejected` statuses using the owned badge primitive (distinct semantic tone paired with text label per the Never-Colour-Alone rule), and disabled `RECHAZAR` controls SHALL maintain readable foreground/background contrast in dark mode.
+
+#### Scenario: Registration list displays semantic status badges
+- **WHEN** `RegistrationReviewPage` renders pending and accepted registrations in dark mode
+- **THEN** each row's status cell renders an owned status badge component with tone-specific visual cue and localized text label

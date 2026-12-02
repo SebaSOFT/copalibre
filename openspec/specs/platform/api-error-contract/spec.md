@@ -29,3 +29,14 @@ regardless of what properties it happens to carry.
 - **WHEN** the scenario above occurs in a production deployment or in local development
 - **THEN** the response is identical — the generic message is used in both, not gated by
   `NODE_ENV` or any other environment signal
+
+### Requirement: Unexpected 500 exceptions are logged server-side and refusal audit paths strip query strings
+`ApiExceptionFilter.catch()` SHALL log unexpected non-`HttpException` failures with structured error/stack diagnostics via NestJS `Logger` before returning the generic `500` response. Audit refusal entries recorded by `refusalEntryFor()` SHALL strip any `?query` component from `request.url` before persisting `previous_state.path`.
+
+#### Scenario: Unexpected error logged without leaking to client
+- **WHEN** a controller throws an unrecognized `Error`
+- **THEN** `ApiExceptionFilter` logs the error stack server-side and returns HTTP `500` with generic `"Internal server error"`
+
+#### Scenario: Query string omitted from audit_log refusal path
+- **WHEN** an unauthorized request to `/api/v1/organizations/org-a/tournaments?token=secret` triggers a refusal audit entry
+- **THEN** the persisted `audit_log.previous_state.path` stores `/api/v1/organizations/org-a/tournaments` with no query parameters

@@ -171,6 +171,37 @@ export class MatchRepository {
     return findMatchIn(uow?.tx ?? this.db, matchId);
   }
 
+  async findMatchInTournament(
+    tournamentId: string,
+    matchId: string,
+    uow?: UnitOfWork,
+  ): Promise<
+    | {
+        readonly match: Match;
+        readonly stageId: string;
+        readonly fixtureId: string;
+      }
+    | undefined
+  > {
+    const handle = uow?.tx ?? this.db;
+    const row = await handle
+      .selectFrom('matches')
+      .innerJoin('fixtures', 'fixtures.fixture_id', 'matches.fixture_id')
+      .innerJoin('stages', 'stages.stage_id', 'fixtures.stage_id')
+      .innerJoin('seasons', 'seasons.season_id', 'stages.season_id')
+      .selectAll('matches')
+      .select(['stages.stage_id as stage_id'])
+      .where('matches.match_id', '=', matchId)
+      .where('seasons.tournament_id', '=', tournamentId)
+      .executeTakeFirst();
+    if (!row) return undefined;
+    return {
+      match: toMatch(row),
+      stageId: row.stage_id,
+      fixtureId: row.fixture_id,
+    };
+  }
+
   /**
    * Every finalized match in scope for a statistics rebuild:
    * organization-wide, or narrowed to one tournament. Ordered so a rebuild's

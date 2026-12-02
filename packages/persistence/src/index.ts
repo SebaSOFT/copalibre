@@ -10,6 +10,8 @@ export {
   createDatabase,
   databaseConfigFromEnv,
   databasePoolMetrics,
+  destroyDatabase,
+  isDatabasePoolEnded,
   migrationDatabaseConfigFromEnv,
   type DatabaseConfig,
 } from './database.js';
@@ -127,6 +129,11 @@ export {
   type CreateVerificationTokenInput,
   type VerificationKind,
 } from './repositories/auth-verification-token-repository.js';
+export {
+  EmailDispatchSecretRepository,
+  type EmailDispatchSecretKind,
+  type StoreEmailDispatchSecretInput,
+} from './repositories/email-dispatch-secret-repository.js';
 export {
   ParticipantReportRepository,
   EVIDENCE_VALIDATION_REQUESTED_EVENT,

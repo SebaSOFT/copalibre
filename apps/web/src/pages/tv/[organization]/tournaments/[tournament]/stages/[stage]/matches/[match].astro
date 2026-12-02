@@ -11,6 +11,7 @@ import { TvDashboard } from '../../../../../../../../components/tv/TvDashboard.t
 import { tvStreamPath } from '@copalibre/routing';
 import { sampleDashboard } from '../../../../../../../../lib/live-sample.ts';
 import {
+  PublicApiUnavailableError,
   fetchLive,
   fetchMatchReport,
   fetchMatchesView,
@@ -31,7 +32,7 @@ import {
   type TvMatchEvent,
 } from '../../../../../../../../lib/tv-match-events.ts';
 import type { PublicObjectReference } from '../../../../../../../../lib/discipline-background.ts';
-import type { PublicMatchReportResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicMatchReportResponse } from '@copalibre/contracts';
 import type { PublicSeriesState } from '../../../../../../../../lib/series.ts';
 import type { LiveDashboard } from '../../../../../../../../lib/live-state.ts';
 import {
@@ -154,7 +155,10 @@ try {
   } else if (organizationAlias === 'liga-mendocina') {
     dashboard = sampleDashboard();
   }
-} catch {
+} catch (error) {
+  if (error instanceof PublicApiUnavailableError && organizationAlias !== 'liga-mendocina') {
+    throw error;
+  }
   dashboard = sampleDashboard();
 }
 

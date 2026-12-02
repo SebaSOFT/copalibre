@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Module, type INestApplication } from '@nestjs/common';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -98,6 +99,11 @@ class FakeTokenVerifier {
         organizationId: ORG_PLACEHOLDER,
         scopes: ['copalibre.control'],
       },
+      'tournament-admin-a': {
+        subjectId: 'tournament-admin-a',
+        organizationId: ORG_PLACEHOLDER,
+        scopes: ['copalibre.control'],
+      },
     };
     const subject = subjects[token];
     if (!subject) return Promise.reject(new Error('unknown token'));
@@ -112,6 +118,7 @@ class FakeTokenVerifier {
 class RecordingStorage implements ObjectStorageAdapter {
   readonly profile = 'filesystem' as const;
   readonly writes: string[] = [];
+  readonly deletes: string[] = [];
   constructor(private readonly inner: ObjectStorageAdapter) {}
 
   put(key: string, body: Uint8Array, contentType: string): Promise<ObjectReference> {
@@ -122,6 +129,7 @@ class RecordingStorage implements ObjectStorageAdapter {
     return this.inner.get(reference);
   }
   delete(reference: ObjectReference): Promise<void> {
+    this.deletes.push(reference.key);
     return this.inner.delete(reference);
   }
 }
@@ -989,6 +997,268 @@ describe('person photo / club emblem upload and public serve (integration)', () 
       expect(blueChannel?.mean).toBeGreaterThan(150);
       expect(redChannel?.mean).toBeLessThan(80);
       expect(blue.storageKey).not.toBe(red.storageKey);
+    });
+  });
+
+  describe('tenant and tournament media scoping', () => {
+    it('returns 404 for a minor photo requested through an unrelated public adult tournament', async () => {
+      const bytes = await conformingPng();
+      const minor = await withTransaction(db, (uow) =>
+        new PersonRepository(db).register(uow, {
+          organizationId: currentOrganizationId,
+          displayName: 'Jugador Menor',
+          ...AUDIT,
+        }),
+      );
+      const minorId = minor.person.personId;
+
+      const upload = await inject({
+        method: 'POST',
+        url: `/api/organizations/${organizationAlias}/persons/${minorId}/photo`,
+        headers: { authorization: 'Bearer organizer-2' },
+        payload: {
+          filename: 'minor.png',
+          contentType: 'image/png',
+          contentBase64: bytes.toString('base64'),
+        },
+      });
+      expect(upload.statusCode).toBe(201);
+      const { objectId } = upload.json() as { objectId: string };
+      await new ObjectMetadataRepository(db).markPassed(objectId);
+
+      const d = descriptor();
+      const { adult, youth } = await withTransaction(db, async (uow) => {
+        const tournaments = new TournamentRepository(db);
+        const adultCreated = await tournaments.create(uow, {
+          organizationId: currentOrganizationId,
+          alias: 'adult-open-media',
+          name: 'Adult Open',
+          descriptor: d,
+          ...AUDIT,
+        });
+        const youthCreated = await tournaments.create(uow, {
+          organizationId: currentOrganizationId,
+          alias: 'youth-closed-media',
+          name: 'Youth Closed',
+          descriptor: d,
+          ...AUDIT,
+        });
+        await new EnrollmentRepository(db).registerEntrant(uow, {
+          organizationId: currentOrganizationId,
+          tournamentId: youthCreated.tournamentId,
+          entrantRef: { kind: 'person', personId: minorId },
+          ...AUDIT,
+        });
+        return { adult: adultCreated, youth: youthCreated };
+      });
+      await withTransaction(db, async (uow) => {
+        const tournaments = new TournamentRepository(db);
+        await tournaments.publish(uow, {
+          tournamentId: adult.tournamentId,
+          organizationId: currentOrganizationId,
+          ...AUDIT,
+        });
+        await tournaments.publish(uow, {
+          tournamentId: youth.tournamentId,
+          organizationId: currentOrganizationId,
+          ...AUDIT,
+        });
+        await tournaments.setPublicationPrivacy(uow, {
+          tournamentId: youth.tournamentId,
+          organizationId: currentOrganizationId,
+          includesMinors: true,
+          showYouthProfiles: false,
+          ...AUDIT,
+        });
+      });
+      const adultAlias = adult.alias;
+      const youthAlias = youth.alias;
+
+      const youthRes = await inject({
+        method: 'GET',
+        url: `/api/organizations/${organizationAlias}/tournaments/${youthAlias}/persons/${minorId}/photo`,
+      });
+      expect(youthRes.statusCode).toBe(404);
+
+      const crossTournamentRes = await inject({
+        method: 'GET',
+        url: `/api/organizations/${organizationAlias}/tournaments/${adultAlias}/persons/${minorId}/photo`,
+      });
+      expect(crossTournamentRes.statusCode).toBe(404);
+    });
+
+    it('refuses a tournament-scoped admin mutating another tournament emblem with 403', async () => {
+      const bytes = await conformingPng();
+      const d = descriptor();
+      const tourB = await withTransaction(db, async (uow) => {
+        const t = await new TournamentRepository(db).create(uow, {
+          organizationId: currentOrganizationId,
+          alias: 'tour-b-emblem',
+          name: 'Tour B',
+          descriptor: d,
+          ...AUDIT,
+        });
+        const access = new OrganizationAccessRepository(db);
+        const scopedToken = 'tournament-admin-a-invite';
+        await access.createInvitation(uow, {
+          organizationId: currentOrganizationId,
+          recipientEmail: 'tour-admin-a@example.test',
+          role: 'tournament-admin',
+          status: 'active',
+          tournamentId,
+          token: scopedToken,
+          tokenHash: hash(scopedToken),
+          expiresAt: '2099-01-01T00:00:00.000Z',
+          ...AUDIT,
+        });
+        await access.acceptInvitation(uow, {
+          tokenHash: hash(scopedToken),
+          subjectId: 'tournament-admin-a',
+          verifiedEmail: 'tour-admin-a@example.test',
+          ...AUDIT,
+        });
+        return t;
+      });
+
+      const uploadOther = await inject({
+        method: 'POST',
+        url: `/api/organizations/${organizationAlias}/tournaments/${tourB.alias}/emblem`,
+        headers: { authorization: 'Bearer tournament-admin-a' },
+        payload: {
+          filename: 'emblem.png',
+          contentType: 'image/png',
+          contentBase64: bytes.toString('base64'),
+        },
+      });
+      expect(uploadOther.statusCode).toBe(403);
+
+      const deleteOther = await inject({
+        method: 'DELETE',
+        url: `/api/organizations/${organizationAlias}/tournaments/${tourB.alias}/emblem`,
+        headers: { authorization: 'Bearer tournament-admin-a' },
+      });
+      expect(deleteOther.statusCode).toBe(403);
+    });
+
+    it('returns 404 when serving a club emblem under a mismatched organizationAlias', async () => {
+      const otherOrg = await withTransaction(db, (uow) =>
+        new OrganizationRepository(db).create(uow, {
+          alias: 'other-org-media',
+          name: 'Other Org',
+          ...AUDIT,
+        }),
+      );
+
+      const res = await inject({
+        method: 'GET',
+        url: `/api/organizations/${otherOrg.alias}/clubs/${clubId}/emblem`,
+      });
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('deletes original and rendition blobs on deleteEmblem', async () => {
+      const bytes = await solidPng({ r: 30, g: 120, b: 200 });
+      const upload = await inject({
+        method: 'POST',
+        url: `/api/organizations/${organizationAlias}/tournaments/${tournamentAlias}/emblem`,
+        headers: { authorization: 'Bearer organizer' },
+        payload: {
+          filename: 'cleanup-emblem.png',
+          contentType: 'image/png',
+          contentBase64: bytes.toString('base64'),
+        },
+      });
+      expect(upload.statusCode).toBe(201);
+      const { objectId } = upload.json() as { objectId: string };
+      const metadata = await new ObjectMetadataRepository(db).findById(objectId);
+      if (!metadata) throw new Error('Expected object metadata');
+      const storageKey = metadata.storageKey;
+      await new ObjectMetadataRepository(db).markPassed(objectId);
+
+      // Materialize a rendition before deleting
+      const renditionRes = await inject({
+        method: 'GET',
+        url: `/api/organizations/${organizationAlias}/tournaments/${tournamentAlias}/emblem?width=64`,
+      });
+      expect(renditionRes.statusCode).toBe(200);
+      const renditionKey = emblemRenditionKey(storageKey, 64);
+      await expect(storage.get({ key: storageKey })).resolves.toBeDefined();
+      await expect(storage.get({ key: renditionKey })).resolves.toBeDefined();
+
+      storage.deletes.length = 0;
+      const deleteRes = await inject({
+        method: 'DELETE',
+        url: `/api/organizations/${organizationAlias}/tournaments/${tournamentAlias}/emblem`,
+        headers: { authorization: 'Bearer organizer' },
+      });
+      expect(deleteRes.statusCode).toBe(200);
+      expect(storage.deletes).toContain(storageKey);
+      expect(storage.deletes).toContain(renditionKey);
+      await expect(storage.get({ key: storageKey })).rejects.toThrow();
+      await expect(storage.get({ key: renditionKey })).rejects.toThrow();
+    });
+
+    it('removes superseded blobs post-commit when replacing an emblem and deletes orphan blobs on DB rollback', async () => {
+      const firstBytes = await solidPng({ r: 200, g: 50, b: 50 });
+      const firstUpload = await inject({
+        method: 'POST',
+        url: `/api/organizations/${organizationAlias}/tournaments/${tournamentAlias}/emblem`,
+        headers: { authorization: 'Bearer organizer' },
+        payload: {
+          filename: 'first-emblem.png',
+          contentType: 'image/png',
+          contentBase64: firstBytes.toString('base64'),
+        },
+      });
+      expect(firstUpload.statusCode).toBe(201);
+      const firstId = (firstUpload.json() as { objectId: string }).objectId;
+      const firstMeta = await new ObjectMetadataRepository(db).findById(firstId);
+      if (!firstMeta) throw new Error('Expected first emblem metadata');
+      const firstKey = firstMeta.storageKey;
+
+      const secondBytes = await solidPng({ r: 50, g: 200, b: 50 });
+      storage.deletes.length = 0;
+      const secondUpload = await inject({
+        method: 'POST',
+        url: `/api/organizations/${organizationAlias}/tournaments/${tournamentAlias}/emblem`,
+        headers: { authorization: 'Bearer organizer' },
+        payload: {
+          filename: 'second-emblem.png',
+          contentType: 'image/png',
+          contentBase64: secondBytes.toString('base64'),
+        },
+      });
+      expect(secondUpload.statusCode).toBe(201);
+      expect(storage.deletes).toContain(firstKey);
+      await expect(storage.get({ key: firstKey })).rejects.toThrow();
+      expect(await new ObjectMetadataRepository(db).findById(firstId)).toBeUndefined();
+
+      // Now simulate a DB transaction failure after storage.put
+      storage.writes.length = 0;
+      storage.deletes.length = 0;
+      const saveSpy = vi
+        .spyOn(ObjectMetadataRepository.prototype, 'save')
+        .mockRejectedValueOnce(new Error('simulated db failure'));
+
+      try {
+        const failedUpload = await inject({
+          method: 'POST',
+          url: `/api/organizations/${organizationAlias}/tournaments/${tournamentAlias}/emblem`,
+          headers: { authorization: 'Bearer organizer' },
+          payload: {
+            filename: 'rollback-emblem.png',
+            contentType: 'image/png',
+            contentBase64: secondBytes.toString('base64'),
+          },
+        });
+        expect(failedUpload.statusCode).toBe(500);
+        expect(storage.writes).toHaveLength(1);
+        const orphanKey = storage.writes[0] ?? '';
+        expect(storage.deletes).toContain(orphanKey);
+        await expect(storage.get({ key: orphanKey })).rejects.toThrow();
+      } finally {
+        saveSpy.mockRestore();
+      }
     });
   });
 });

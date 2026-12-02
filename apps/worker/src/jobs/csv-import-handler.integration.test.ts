@@ -19,7 +19,7 @@ const DESCRIPTOR = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 describe('CSV import validation through the relay (integration)', () => {
   let scratch: ScratchDatabase;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     scratch = await createMigratedDatabase('worker-csv-import');
     await scratch.db
       .insertInto('organizations')
@@ -61,8 +61,19 @@ describe('CSV import validation through the relay (integration)', () => {
       .execute();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await scratch?.drop();
+  });
+
+  beforeEach(async () => {
+    await scratch.db.deleteFrom('processed_markers').execute();
+    await scratch.db.deleteFrom('outbox_events').execute();
+    await scratch.db.deleteFrom('audit_log').execute();
+    await scratch.db.deleteFrom('csv_import_sessions').execute();
+    await scratch.db.deleteFrom('entrant_attributes').execute();
+    await scratch.db.deleteFrom('entrants').execute();
+    await scratch.db.deleteFrom('teams').execute();
+    await scratch.db.deleteFrom('clubs').execute();
   });
 
   it('validates persisted source in the worker without publishing its contents', async () => {

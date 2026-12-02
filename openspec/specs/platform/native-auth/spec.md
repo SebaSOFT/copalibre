@@ -298,3 +298,21 @@ After accepting an invitation, a person SHALL reach the same destination as afte
 
 - **WHEN** a person opens `/control/app` with no session
 - **THEN** they are sent to login, and after signing in they reach the same destination
+
+### Requirement: Verification and invitation secrets are never stored in plaintext in outbox_events
+Password-reset and organization-invitation dispatch flows SHALL NOT write plaintext `rawToken` or invitation `token` values into `outbox_events.payload`. Worker delivery SHALL retrieve one-time secret delivery material from a dedicated non-streamed store and scrub it upon delivery or expiry.
+
+#### Scenario: Password reset outbox event contains no raw token
+- **WHEN** `POST /auth/forgot-password` creates a password-reset verification
+- **THEN** the emitted `outbox_events` row references only the verification identifier (`verificationId`) and contains no plaintext reset token
+
+#### Scenario: Organization invitation outbox event contains no raw token
+- **WHEN** an administrator invites a user to an organization
+- **THEN** the emitted `outbox_events` row references only the invitation identifier (`invitationId`) and contains no plaintext invitation token
+
+### Requirement: Invitation acceptance does not silently overwrite an existing principal password
+`POST /auth/invitations/accept` SHALL execute principal lookup and membership assignment inside a single database transaction and SHALL NOT overwrite `password_hash` of an existing `identity_principals` record without verifying existing credentials (or requiring the existing principal to sign in to claim the invitation). Whenever an existing principal's password changes through an authorized flow, active refresh tokens SHALL be revoked.
+
+#### Scenario: Existing principal password remains unchanged on invitation acceptance
+- **WHEN** an invitation is accepted for an email that already has a registered `identity_principals` account
+- **THEN** the handler refuses silent password replacement (`409 Conflict` directing existing-account sign-in, or authenticates existing credentials before granting org membership) and never overwrites `password_hash` from an unverified invitation payload

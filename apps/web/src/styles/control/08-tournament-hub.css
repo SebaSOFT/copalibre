@@ -1,0 +1,156 @@
+.cl-tournament-hub {
+  min-width: 0;
+}
+
+.cl-tournament-hub__quick-links {
+  min-width: 0;
+}
+
+.cl-tournament-hub__quick-link,
+.cl-tournament-hub__attention-cta,
+.cl-tournament-hub__primary-cta,
+.cl-tournament-hub__tool-link {
+  min-height: var(--cl-touch-target);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cl-tournament-hub__attention-list {
+  display: grid;
+  gap: var(--cl-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.cl-tournament-hub__attention-card {
+  min-width: 0;
+}
+
+.cl-tournament-hub__attention-card--live {
+  border-left: 4px solid var(--cl-state-live);
+}
+
+.cl-tournament-hub__attention-card--attention {
+  border-left: 4px solid var(--cl-state-upcoming);
+}
+
+.cl-tournament-hub__attention-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cl-space-3) var(--cl-space-4);
+  min-width: 0;
+}
+
+.cl-tournament-hub__attention-copy {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.cl-tournament-hub__attention-title {
+  color: var(--cl-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.cl-tournament-hub__attention-detail {
+  overflow-wrap: anywhere;
+}
+
+.cl-tournament-hub__all-clear {
+  border-left: 4px solid var(--cl-state-positive);
+}
+
+.cl-tournament-hub__all-clear-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cl-space-3);
+}
+
+.cl-tournament-hub__stage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--cl-space-4);
+  min-width: 0;
+}
+
+@media (width >= 768px) {
+  .cl-tournament-hub__stage-grid:not(.cl-tournament-hub__stage-grid--single) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cl-tournament-hub__stage-card {
+  display: grid;
+  gap: var(--cl-space-3);
+  min-width: 0;
+  align-content: space-between;
+}
+
+.cl-tournament-hub__stage-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--cl-space-3);
+  min-width: 0;
+}
+
+.cl-tournament-hub__stage-heading {
+  min-width: 0;
+}
+
+.cl-tournament-hub__stage-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cl-tournament-hub__stage-title-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cl-touch-target);
+  color: inherit;
+  text-decoration: none;
+}
+
+.cl-tournament-hub__stage-title-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.cl-tournament-hub__stage-body {
+  display: grid;
+  gap: var(--cl-space-2);
+  min-width: 0;
+}
+
+.cl-tournament-hub__stage-meta {
+  font-family: var(--cl-font-mono);
+  font-size: var(--cl-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.cl-tournament-hub__stage-footer {
+  display: grid;
+  gap: var(--cl-space-3);
+  min-width: 0;
+}
+
+.cl-tournament-hub__primary-cta {
+  justify-self: start;
+}
+
+.cl-tournament-hub__tool-links {
+  min-width: 0;
+}
+
+@media (width < 375px) {
+  .cl-tournament-hub__quick-link,
+  .cl-tournament-hub__attention-cta,
+  .cl-tournament-hub__primary-cta,
+  .cl-tournament-hub__tool-link {
+    white-space: normal;
+  }
+}

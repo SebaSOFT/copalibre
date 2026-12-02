@@ -1457,3 +1457,10 @@ Doctor SHALL offer to replace a placeholder bootstrap token with a random value,
 
 - **WHEN** `POSTGRES_PASSWORD` still holds the shipped placeholder
 - **THEN** doctor fails the check, explains how to change the password in the database and in `.env` together, and leaves `.env` unchanged
+
+### Requirement: NestJS runtime processes execute graceful shutdown hooks on SIGTERM and SIGINT
+`apps/api`, `apps/events`, `apps/worker`, and `apps/scheduler` SHALL call `app.enableShutdownHooks()` during bootstrap, SHALL await asynchronous cleanup (including scheduler lease release, realtime replica deregistration, and worker poll loop termination), and SHALL close Kysely database pools before process exit.
+
+#### Scenario: Scheduler releases lease cleanly on SIGTERM
+- **WHEN** `apps/scheduler` receives `SIGTERM` while holding an active lease
+- **THEN** `onApplicationShutdown` awaits lease release, clears pending timers, and closes the database pool without unhandled promise rejections

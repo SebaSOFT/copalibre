@@ -9,7 +9,9 @@ import {
   CompetitionRepository,
   EnrollmentRepository,
   OrganizationRepository,
+  ScheduleRepository,
   TournamentRepository,
+  newId,
   withTransaction,
 } from '@copalibre/persistence';
 import { createMigratedDatabase } from '../../../../packages/persistence/src/test-support/scratch-database.js';
@@ -419,6 +421,240 @@ describe('stage creation routes (integration)', () => {
       expect.arrayContaining(['round-robin', 'free-for-all', 'swiss', 'single-elimination']),
     );
     expect(unseededStage?.formatDescriptions).toBeUndefined();
+  });
+
+  it('computes grouped resolvedMatches, totalMatches, unscheduledMatches, and qualificationPending across multi-stage tournaments', async () => {
+    const opsTournamentAlias = 'apertura-0066-ops';
+    const opsBase = `/api/organizations/${organizationAlias}/tournaments/${opsTournamentAlias}/stages`;
+    const competition = new CompetitionRepository(scratch.db);
+    const enrollments = new EnrollmentRepository(scratch.db);
+
+    const setup = await withTransaction(scratch.db, async (uow) => {
+      const tournament = await new TournamentRepository(scratch.db).create(uow, {
+        organizationId,
+        alias: opsTournamentAlias,
+        name: 'Apertura Ops',
+        descriptor: descriptor(),
+        ...AUDIT,
+      });
+      await new TournamentRepository(scratch.db).createRuleset(uow, {
+        tournamentId: tournament.tournamentId,
+        organizationId,
+        descriptor: descriptor(),
+        overrides: { format: 'round-robin' },
+        ...AUDIT,
+      });
+      const season = await competition.createSeason(uow, {
+        tournamentId: tournament.tournamentId,
+        organizationId,
+        name: '2026',
+        ordinal: 1,
+        ...AUDIT,
+      });
+      const stage1 = await competition.createStage(uow, {
+        seasonId: season.seasonId,
+        organizationId,
+        number: 1,
+        name: 'Grupos',
+        format: 'round-robin',
+        ...AUDIT,
+      });
+      const stage2 = await competition.createStage(uow, {
+        seasonId: season.seasonId,
+        organizationId,
+        number: 2,
+        name: 'Playoffs',
+        format: 'single-elimination',
+        ...AUDIT,
+      });
+      const zone1 = await competition.createZone(uow, {
+        stageId: stage1.stageId,
+        organizationId,
+        number: 1,
+        name: 'Zona A',
+        ...AUDIT,
+      });
+      const teamAEntity = await enrollments.createTeam(uow, {
+        organizationId,
+        name: 'Ops Team A',
+        ...AUDIT,
+      });
+      const teamBEntity = await enrollments.createTeam(uow, {
+        organizationId,
+        name: 'Ops Team B',
+        ...AUDIT,
+      });
+      const teamA = await enrollments.registerEntrant(uow, {
+        tournamentId: tournament.tournamentId,
+        entrantRef: { kind: 'team', teamId: teamAEntity.teamId },
+        organizationId,
+        ...AUDIT,
+      });
+      const teamB = await enrollments.registerEntrant(uow, {
+        tournamentId: tournament.tournamentId,
+        entrantRef: { kind: 'team', teamId: teamBEntity.teamId },
+        organizationId,
+        ...AUDIT,
+      });
+      const promotionPlan = await competition.createPromotionPlan(uow, {
+        zoneId: zone1.zoneId,
+        nextStageId: stage2.stageId,
+        plan: { bands: [{ count: 1, label: 'Final' }] },
+        ...AUDIT,
+        organizationId,
+      });
+      const [fixture] = await competition.createFixtures(uow, {
+        stageId: stage1.stageId,
+        organizationId,
+        fixtures: [
+          {
+            round: 1,
+            zoneId: zone1.zoneId,
+            homeEntrantId: teamA.entrantId,
+            awayEntrantId: teamB.entrantId,
+          },
+        ],
+        ...AUDIT,
+      });
+      const matches = await competition.listMatchesForStage(stage1.stageId, uow);
+      const matchId = matches[0]?.matchId;
+      if (!matchId) throw new Error('Expected stage 1 match');
+      return {
+        stage1Id: stage1.stageId,
+        stage2Id: stage2.stageId,
+        teamAId: teamA.entrantId,
+        teamBId: teamB.entrantId,
+        fixtureId: fixture?.fixtureId,
+        matchId,
+        promotionPlanId: promotionPlan.promotionPlanId,
+      };
+    });
+
+    // 1. Seeded stage 1 with 1 unscheduled unresolved match; unseeded stage 2 waiting on stage 1.
+    const beforeSchedule = await request({ method: 'GET', url: opsBase, token: 'organizer' });
+    expect(beforeSchedule.statusCode).toBe(200);
+    expect(beforeSchedule.json()).toMatchObject([
+      {
+        number: 1,
+        seeded: true,
+        resolvedMatches: 0,
+        totalMatches: 1,
+        unscheduledMatches: 1,
+        qualificationPending: false,
+      },
+      {
+        number: 2,
+        seeded: false,
+        resolvedMatches: 0,
+        totalMatches: 0,
+        unscheduledMatches: 0,
+        qualificationPending: false,
+      },
+    ]);
+
+    // 2. Assign and publish schedule slot -> unscheduledMatches drops to 0.
+    const venue = await withTransaction(scratch.db, (uow) =>
+      new ScheduleRepository(scratch.db).createVenue(uow, {
+        organizationId,
+        alias: `cancha-ops-${newId()}`,
+        name: 'Cancha Ops',
+        concurrentCapacity: 1,
+        ...AUDIT,
+      }),
+    );
+    const scheduleId = newId();
+    await scratch.db
+      .insertInto('schedules')
+      .values({
+        schedule_id: scheduleId,
+        organization_id: organizationId,
+        name: 'Jornada Ops',
+        starts_at: String(Date.now()),
+        ends_at: String(Date.now() + 3_600_000),
+        slot_minutes: 60,
+        turnaround_minutes: 15,
+        created_at: new Date(),
+      })
+      .execute();
+    const slotId = newId();
+    await scratch.db
+      .insertInto('schedule_slots')
+      .values({
+        slot_id: slotId,
+        schedule_id: scheduleId,
+        venue_id: venue.venueId,
+        starts_at: String(Date.now()),
+        created_at: new Date(),
+      })
+      .execute();
+    await scratch.db
+      .insertInto('match_schedule_assignments')
+      .values({ match_id: setup.matchId, slot_id: slotId, published: true, created_at: new Date() })
+      .execute();
+
+    const afterSchedule = await request({ method: 'GET', url: opsBase, token: 'organizer' });
+    expect(afterSchedule.statusCode).toBe(200);
+    expect(afterSchedule.json()[0]).toMatchObject({
+      number: 1,
+      resolvedMatches: 0,
+      totalMatches: 1,
+      unscheduledMatches: 0,
+    });
+
+    // 3. Finalize stage 1 match -> stage 1 resolved 1/1 and stage 2 qualificationPending becomes true.
+    await withTransaction(scratch.db, (uow) =>
+      competition.recordResult(uow, {
+        matchId: setup.matchId,
+        result: {
+          sides: [
+            { entrantId: setup.teamAId, statistics: { points: 3 } },
+            { entrantId: setup.teamBId, statistics: { points: 1 } },
+          ],
+          winnerEntrantId: setup.teamAId,
+          recordedAt: new Date().toISOString(),
+        },
+        organizationId,
+        ...AUDIT,
+      }),
+    );
+
+    const afterFinalize = await request({ method: 'GET', url: opsBase, token: 'organizer' });
+    expect(afterFinalize.statusCode).toBe(200);
+    expect(afterFinalize.json()).toMatchObject([
+      {
+        number: 1,
+        seeded: true,
+        resolvedMatches: 1,
+        totalMatches: 1,
+        unscheduledMatches: 0,
+        qualificationPending: false,
+      },
+      {
+        number: 2,
+        seeded: false,
+        resolvedMatches: 0,
+        totalMatches: 0,
+        unscheduledMatches: 0,
+        qualificationPending: true,
+      },
+    ]);
+
+    // 4. Confirm promotion plan -> stage 2 qualificationPending clears to false.
+    await withTransaction(scratch.db, (uow) =>
+      competition.confirmPromotionPlan(uow, {
+        promotionPlanId: setup.promotionPlanId,
+        resolution: { '1': setup.teamAId },
+        organizationId,
+        ...AUDIT,
+      }),
+    );
+
+    const afterConfirm = await request({ method: 'GET', url: opsBase, token: 'organizer' });
+    expect(afterConfirm.statusCode).toBe(200);
+    expect(afterConfirm.json()[1]).toMatchObject({
+      number: 2,
+      qualificationPending: false,
+    });
   });
 
   it("exposes the tournament discipline's per-format descriptions, both plain string and localized", async () => {

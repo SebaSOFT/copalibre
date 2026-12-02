@@ -1100,3 +1100,31 @@ The TV scorebug, the lower third and the pinned-match screen SHALL show each eff
 #### Scenario: A recorded event updates the counter without a reload
 - **WHEN** an event counted by a counter is recorded while the overlay is open
 - **THEN** the counter updates from a projection refresh within the poll interval, without a reload
+
+### Requirement: Broadcast TV live badges use Signal Cyan and never dispute red
+Every `LIVE` status badge across `/tv/**` surfaces (`TvScorebug`, `TvFocalPanel`, `TvLowerThird`, `TvOverlayBug`, `TvPresentationLayout`, `TvMultiMatchDashboard`) SHALL render using Signal Cyan (`--cl-state-live` / `--cl-primary`) on an opaque dark or cyan-well surface with WCAG AA text contrast (>= 4.5:1), paired with the localized text label and live indicator dot. TV stylesheets SHALL NOT map `--cl-state-destructive` red onto live status badges.
+
+#### Scenario: Live badges across TvDashboard share Signal Cyan styling
+- **WHEN** `TvDashboard`, `TvScorebug`, `TvLowerThird`, or `TvOverlayBug` renders a match in `live` state
+- **THEN** `.tv-scorebug__badge--live` resolves border and foreground accent from Signal Cyan (`--cl-state-live` / `--cl-primary`) with zero `--cl-state-destructive` red styling
+
+### Requirement: Broadcast TV final badges use Confirm Green rather than Signal Cyan
+`.tv-scorebug__badge--final` SHALL render with `--cl-state-positive` (Confirm Green) matching `.cl-badge--final` so Signal Cyan remains exclusively reserved for live, active, and focus cues per the One Signal Rule.
+
+#### Scenario: Finished match on TV uses positive green tone
+- **WHEN** `TvStatusBadge` renders with `tone="final"`
+- **THEN** `.tv-scorebug__badge--final` uses `--cl-state-positive` and does not consume `--cl-primary` or `--tv-live-cyan`
+
+### Requirement: Broadcast typography tokens resolve outside .tv-root-container
+Minimum distance-legibility custom properties (`--tv-min-score-size`, `--tv-min-clock-size`, `--tv-min-team-name-size`, `--tv-min-table-body-size`) SHALL be defined at `:root` / `[data-surface="broadcast"]` and referenced with CSS fallback values inside `max(...)` expressions so `TvPresentationLayout`, `TvMultiMatchDashboard`, and standalone TV embeds never collapse to `16px`.
+
+#### Scenario: TvPresentationLayout renders distance-legible score without .tv-root-container
+- **WHEN** `TvPresentationLayout` is rendered inside `[data-surface="broadcast"]` at `1440×900` without an ancestor `.tv-root-container`
+- **THEN** computed `font-size` of `.tv-score-center__digits` is at least `56px` (`3.5rem`) and never falls back to `16px`
+
+### Requirement: TV dashboard displays one authoritative live clock
+`TvDashboard` SHALL NOT duplicate the active match clock simultaneously in both `TvScorebug` and `TvFocalPanel`.
+
+#### Scenario: Single live clock on TvDashboard
+- **WHEN** `TvDashboard` renders a live featured match at `1440×900`
+- **THEN** the match clock appears in one authoritative location rather than repeating in both `TvScorebug` and `TvFocalPanel`

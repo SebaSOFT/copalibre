@@ -1,4 +1,4 @@
-import type { PlayerStatisticsDrilldownResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PlayerStatisticsDrilldownResponse } from '@copalibre/contracts';
 import {
   buildPlayerDialogContent,
   extractDialogTournamentTotals,

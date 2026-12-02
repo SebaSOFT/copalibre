@@ -466,4 +466,55 @@ describe('report/dispute submission and review (integration)', () => {
     });
     expect(response.statusCode).toBe(403);
   });
+
+  it('returns 404 when submitting a report or dispute for a match in another tournament', async () => {
+    const otherMatchId = await withTransaction(db, async (uow) => {
+      const tournaments = new TournamentRepository(db);
+      const competition = new CompetitionRepository(db);
+      const otherTour = await tournaments.create(uow, {
+        organizationId: currentOrganizationId,
+        alias: 'other-reports-tour',
+        name: 'Other Tournament',
+        descriptor: descriptor(),
+        ...AUDIT,
+      });
+      const otherStage = await competition.createStageInTournament(uow, {
+        tournamentId: otherTour.tournamentId,
+        number: 1,
+        name: 'Stage 1',
+        format: 'round-robin',
+        organizationId: currentOrganizationId,
+        ...AUDIT,
+      });
+      const [otherFixture] = await competition.createFixtures(uow, {
+        stageId: otherStage.stageId,
+        fixtures: [{ round: 1 }],
+        organizationId: currentOrganizationId,
+        ...AUDIT,
+      });
+      const otherMatch = await competition.createMatch(uow, {
+        fixtureId: otherFixture?.fixtureId ?? '',
+        number: 1,
+        organizationId: currentOrganizationId,
+        ...AUDIT,
+      });
+      return otherMatch.matchId;
+    });
+
+    const reportRes = await inject({
+      method: 'POST',
+      url: `/api/organizations/${organizationAlias}/tournaments/${tournamentAlias}/matches/${otherMatchId}/reports`,
+      headers: { authorization: 'Bearer participant-a' },
+      payload: { proposedResult: { sides: [{ entrantId: 'x', statistics: { goals: 1 } }] } },
+    });
+    expect(reportRes.statusCode).toBe(404);
+
+    const disputeRes = await inject({
+      method: 'POST',
+      url: `/api/organizations/${organizationAlias}/tournaments/${tournamentAlias}/matches/${otherMatchId}/disputes`,
+      headers: { authorization: 'Bearer participant-a' },
+      payload: { reason: 'Cross-tournament match reference' },
+    });
+    expect(disputeRes.statusCode).toBe(404);
+  });
 });

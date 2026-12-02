@@ -22,15 +22,18 @@ import {
 import { enforceMatchCommand } from '../policy/resource-policy.js';
 import { refuseIfAnulledBySeries } from '../controllers/stage-series.js';
 import {
+  authorizeMatchInTournament,
+  resolveMatchInTournament,
   resolveTournament,
   descriptorFor,
   withIdempotency,
+  type AuthorizedMatchCommand,
   type IdempotencyClaim,
   fingerprintOf,
   replayCommand,
   publishClockChanged,
 } from './context.js';
-import { consoleProjection, stageOf, matchStateOf } from './console-projection.js';
+import { consoleProjection, matchStateOf } from './console-projection.js';
 
 export async function handleAddSegment(
   db: Kysely<Database>,
@@ -43,29 +46,8 @@ export async function handleAddSegment(
 ): Promise<MatchStateResponse> {
   const tournament = await resolveTournament(db, organizationAlias, tournamentAlias);
   const competition = new CompetitionRepository(db);
-  const match = await competition.findMatch(matchId);
-  if (!match)
-    throw new NotFoundException(`No match "${matchId}"`, {
-      errorCode: 'match-control-not-found',
-    });
+  const { match, stageId } = await resolveMatchInTournament(db, tournament.tournamentId, matchId);
 
-  if (match.status === 'not-required') {
-    await refuseIfAnulledBySeries(db, {
-      match,
-      tournamentId: tournament.tournamentId,
-      stageId: await stageOf(db, matchId),
-    });
-  }
-
-  const fingerprint = fingerprintOf({ command: 'add-segment', type: body.type });
-  const idempotency = new MatchCommandIdempotencyRepository(db);
-  if (idempotencyKey) {
-    const previous = await idempotency.find(idempotencyKey);
-    if (previous)
-      return replayCommand<MatchStateResponse>(previous, matchId, 'add-segment', fingerprint);
-  }
-
-  const stageId = await stageOf(db, matchId);
   const granted = enforceMatchCommand({
     plane: 'admin-control',
     subject: request.subject,
@@ -82,6 +64,22 @@ export async function handleAddSegment(
     capability: 'match.control-clock',
     match: { organizationId: tournament.organizationId, matchId, stageId },
   });
+
+  if (match.status === 'not-required') {
+    await refuseIfAnulledBySeries(db, {
+      match,
+      tournamentId: tournament.tournamentId,
+      stageId,
+    });
+  }
+
+  const fingerprint = fingerprintOf({ command: 'add-segment', type: body.type });
+  const idempotency = new MatchCommandIdempotencyRepository(db);
+  if (idempotencyKey) {
+    const previous = await idempotency.find(idempotencyKey);
+    if (previous)
+      return replayCommand<MatchStateResponse>(previous, matchId, 'add-segment', fingerprint);
+  }
 
   const descriptor = await descriptorFor(db, organizationAlias, tournamentAlias);
   if (!descriptor.segmentTypes.some((segmentType) => segmentType.name === body.type)) {
@@ -180,8 +178,15 @@ export async function handleAdjustClock(
     matchId,
     'clock-adjust',
     body,
-    (claim) =>
-      adjustClockOnce(db, organizationAlias, tournamentAlias, matchId, body, request, claim),
+    () =>
+      authorizeMatchInTournament(db, {
+        organizationAlias,
+        tournamentAlias,
+        matchId,
+        request,
+        capability: 'match.control-clock',
+      }),
+    (claim, auth) => adjustClockOnce(db, matchId, body, request, claim, auth),
     () =>
       consoleProjection(
         db,
@@ -197,14 +202,13 @@ export async function handleAdjustClock(
 
 export async function adjustClockOnce(
   db: Kysely<Database>,
-  organizationAlias: string,
-  tournamentAlias: string,
   matchId: string,
   body: ClockAdjustmentRequest,
   request: RequestWithSubject,
   claim: IdempotencyClaim,
+  auth: AuthorizedMatchCommand,
 ): Promise<void> {
-  const tournament = await resolveTournament(db, organizationAlias, tournamentAlias);
+  const { tournament, granted } = auth;
   const competition = new CompetitionRepository(db);
   const segments = await competition.listSegments(matchId);
   if (!segments.some((segment) => segment.segmentId === body.segmentId))
@@ -212,23 +216,6 @@ export async function adjustClockOnce(
       errorCode: 'match-control-not-found',
     });
 
-  const stageId = await stageOf(db, matchId);
-  const granted = enforceMatchCommand({
-    plane: 'admin-control',
-    subject: request.subject,
-    resource: {
-      organizationId: tournament.organizationId,
-      ownerTournamentId: tournament.tournamentId,
-    },
-    assignments: await new MatchAssignmentRepository(db).forSubject({
-      organizationId: tournament.organizationId,
-      subjectId: request.subject?.subjectId ?? '',
-      matchId,
-      stageId,
-    }),
-    capability: 'match.control-clock',
-    match: { organizationId: tournament.organizationId, matchId, stageId },
-  });
   const descriptor = await new TournamentRepository(db).findDescriptor(
     tournament.disciplineRef.descriptorId,
     tournament.disciplineRef.version,
@@ -340,17 +327,15 @@ export async function handleReopenSegmentRoute(
     matchId,
     'segment-reopen',
     { segmentId, reason: body.reason },
-    (claim) =>
-      reopenSegmentOnce(
-        db,
+    () =>
+      authorizeMatchInTournament(db, {
         organizationAlias,
         tournamentAlias,
         matchId,
-        segmentId,
-        body,
         request,
-        claim,
-      ),
+        capability: 'match.control-clock',
+      }),
+    (claim, auth) => reopenSegmentOnce(db, matchId, segmentId, body, request, claim, auth),
     () =>
       consoleProjection(
         db,
@@ -366,44 +351,21 @@ export async function handleReopenSegmentRoute(
 
 export async function reopenSegmentOnce(
   db: Kysely<Database>,
-  organizationAlias: string,
-  tournamentAlias: string,
   matchId: string,
   segmentId: string,
   body: ReopenSegmentRequest,
   request: RequestWithSubject,
   claim: IdempotencyClaim,
+  auth: AuthorizedMatchCommand,
 ): Promise<void> {
-  const tournament = await resolveTournament(db, organizationAlias, tournamentAlias);
+  const { tournament, granted } = auth;
   const competition = new CompetitionRepository(db);
-  const match = await competition.findMatch(matchId);
-  if (!match)
-    throw new NotFoundException(`No match "${matchId}"`, {
-      errorCode: 'match-control-not-found',
-    });
   const segments = await competition.listSegments(matchId);
   if (!segments.some((segment) => segment.segmentId === segmentId))
     throw new NotFoundException(`No segment "${segmentId}" in this match`, {
       errorCode: 'match-control-not-found',
     });
 
-  const stageId = await stageOf(db, matchId);
-  const granted = enforceMatchCommand({
-    plane: 'admin-control',
-    subject: request.subject,
-    resource: {
-      organizationId: tournament.organizationId,
-      ownerTournamentId: tournament.tournamentId,
-    },
-    assignments: await new MatchAssignmentRepository(db).forSubject({
-      organizationId: tournament.organizationId,
-      subjectId: request.subject?.subjectId ?? '',
-      matchId,
-      stageId,
-    }),
-    capability: 'match.control-clock',
-    match: { organizationId: tournament.organizationId, matchId, stageId },
-  });
   const descriptor = await new TournamentRepository(db).findDescriptor(
     tournament.disciplineRef.descriptorId,
     tournament.disciplineRef.version,

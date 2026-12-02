@@ -101,6 +101,7 @@ describe('public tables and filter pills', () => {
   );
   const matchReport = read('ui/organisms/MatchRosters.astro');
   const standings = read('ui/organisms/StandingsTable.astro');
+  const standingsModel = read('ui/organisms/standings-table-model.ts');
   const standingsClient = read('ui/organisms/standings-table-client.ts');
 
   it('renders every filter facet as a bounded pill group, not bare anchors', () => {
@@ -121,7 +122,7 @@ describe('public tables and filter pills', () => {
       'data-sortable-table={showControls && previewRows === undefined ? true : undefined}',
     );
     expect(standings).toContain('cl-table-scroll');
-    expect(standings).toContain("'cl-table__num'");
+    expect(standingsModel).toContain("'cl-table__num'");
   });
 
   it('renders declared columns as accessible local sort controls', () => {

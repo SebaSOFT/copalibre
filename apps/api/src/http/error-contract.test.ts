@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { BadRequestException as NestBadRequestException } from '@nestjs/common';
+import { BadRequestException as NestBadRequestException, Logger } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
 import type { HttpAdapterHost } from '@nestjs/core';
 import { InvariantViolationError } from '@copalibre/persistence';
@@ -95,6 +95,35 @@ describe('API error contract', () => {
       400,
     );
   });
+
+  it('logs unexpected non-HttpException server errors with stack diagnostics', async () => {
+    const errorSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const reply = vi.fn();
+    const adapterHost = { httpAdapter: { reply } } as unknown as HttpAdapterHost;
+    const response = {};
+    const host = {
+      switchToHttp: () => ({ getResponse: () => response, getRequest: () => ({}) }),
+    } as unknown as ArgumentsHost;
+    const db = {} as unknown as ConstructorParameters<typeof ApiExceptionFilter>[1];
+
+    try {
+      const boom = new Error('unexpected database failure');
+      await new ApiExceptionFilter(adapterHost, db).catch(boom, host);
+
+      expect(errorSpy).toHaveBeenCalledWith('unexpected database failure', boom.stack);
+      expect(reply).toHaveBeenCalledWith(
+        response,
+        expect.objectContaining({
+          statusCode: 500,
+          message: 'Internal server error',
+          errorCode: 'internal-server-error',
+        }),
+        500,
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
 });
 
 describe('refusalEntryFor', () => {
@@ -156,5 +185,21 @@ describe('refusalEntryFor', () => {
       refusalEntryFor(apiErrorResponse(new NotFoundException('missing')), request),
     ).toBeUndefined();
     expect(refusalEntryFor(apiErrorResponse(new Error('boom')), request)).toBeUndefined();
+  });
+
+  it('strips query parameters from persisted refusal audit paths', () => {
+    const response = apiErrorResponse(
+      new ForbiddenException('Forbidden', { errorCode: 'forbidden' }),
+    );
+    const entry = refusalEntryFor(response, {
+      method: 'GET',
+      url: '/api/v1/organizations/org-a/tournaments?token=secret&foo=bar',
+      subject: { subjectId: 'user-1', organizationId: 'org-1', scopes: ['copalibre.control'] },
+    });
+
+    expect(entry?.previousState).toEqual({
+      method: 'GET',
+      path: '/api/v1/organizations/org-a/tournaments',
+    });
   });
 });

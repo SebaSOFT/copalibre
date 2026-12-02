@@ -1217,6 +1217,18 @@ export const messages = defineMessages({
     id: 'publicWeb.notFound.liveMatchesLink',
     defaultMessage: 'View live matches',
   },
+  serviceUnavailablePageTitle: {
+    id: 'publicWeb.serviceUnavailable.pageTitle',
+    defaultMessage: 'Service temporarily unavailable — CopaLibre',
+  },
+  serviceUnavailableHeading: {
+    id: 'publicWeb.serviceUnavailable.heading',
+    defaultMessage: 'Service temporarily unavailable',
+  },
+  serviceUnavailableBody: {
+    id: 'publicWeb.serviceUnavailable.body',
+    defaultMessage: 'The tournament service is not responding right now. Reload in a moment.',
+  },
   devHelpUnavailableTitle: {
     id: 'publicWeb.devHelp.unavailableTitle',
     defaultMessage: 'Help is not built in development',

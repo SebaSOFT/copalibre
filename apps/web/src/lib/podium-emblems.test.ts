@@ -3,7 +3,7 @@ import type {
   PublicTournamentEntrantPodiumResponse,
   PublicTournamentListingItemResponse,
   PublicTournamentWinnerZoneResponse,
-} from '@copalibre/api/src/dto/public-tournament.dto.js';
+} from '@copalibre/contracts';
 import { withListingPodiumEmblems, withPodiumEmblems } from './podium-emblems.ts';
 
 const entrant = (

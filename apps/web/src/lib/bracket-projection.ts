@@ -1,5 +1,5 @@
 import { finalRoundOf } from './side-source.js';
-import type { PublicBracketResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicBracketResponse } from '@copalibre/contracts';
 import type { ResultReason } from '@copalibre/domain';
 import type { BracketMatch, SlotSource } from './bracket.js';
 import type { MatchState } from './overview.js';

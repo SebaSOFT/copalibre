@@ -1,4 +1,5 @@
-:root {
+:root,
+[data-surface='broadcast'] {
   --tv-bg-base: var(--cl-surface-base);
   --tv-bg-surface: var(--cl-surface-panel);
   --tv-bg-elevated: var(--cl-surface-chrome);
@@ -7,18 +8,18 @@
   --tv-text-primary: var(--cl-text-primary);
   --tv-text-secondary: var(--cl-text-secondary);
   --tv-text-muted: var(--cl-text-muted);
-  --tv-live-red: var(--cl-state-destructive);
   --tv-live-cyan: var(--cl-primary);
   --tv-gold: var(--cl-state-upcoming);
   --tv-gold-glow: color-mix(in srgb, var(--cl-state-upcoming) 25%, transparent);
-}
-
-.tv-root-container {
-  --entrant-pending-color: var(--tv-text-secondary);
   --tv-min-score-size: 12vmin;
   --tv-min-clock-size: 6vmin;
   --tv-min-team-name-size: 3.5vmin;
   --tv-min-table-body-size: 2.2vmin;
+  --tv-min-secondary-size: 1.8vmin;
+}
+
+.tv-root-container {
+  --entrant-pending-color: var(--tv-text-secondary);
   box-sizing: border-box;
   width: 100%;
   height: 100%;

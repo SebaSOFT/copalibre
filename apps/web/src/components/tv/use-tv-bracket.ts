@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { API_PATH_PREFIX } from '../../lib/api-path.ts';
-import type { PublicBracketResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicBracketResponse } from '@copalibre/contracts';
 import { mapBracketResponse } from '../../lib/bracket-projection.js';
 import { bracketZonesOf } from '../../lib/bracket.js';
 import type { BracketZone } from '../../lib/bracket-projection.js';

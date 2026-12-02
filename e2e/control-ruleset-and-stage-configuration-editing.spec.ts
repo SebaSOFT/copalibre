@@ -90,7 +90,7 @@ test('edits a ruleset override from the tournament ruleset screen and sees the c
   // existing edit field, reflecting the tournament's current override, and
   // its tournament-facts block shows the sibling settings fetch.
   await page.getByText('Reglamento completo').click();
-  await expect(page.getByText('Reglas')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reglas', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Apertura/ })).toBeVisible();
   await expectCompleteHeadingOutline(page, 'tournament ruleset');
   // Shown twice now: the read-only summary's label, and the editor field's own label.
@@ -311,3 +311,154 @@ test("edits a stage's configuration override before seeding, then finds it locke
     ),
   ).toBeVisible();
 });
+
+for (const viewport of [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'mobile', width: 375, height: 812 },
+]) {
+  test(`authors multi-condition and ordered multi-action rules on the ruleset screen (${viewport.name})`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await withTokenEndpoint(page);
+    let savedScripts: unknown[] = [];
+    const vocabulary = {
+      hooks: ['event.recorded'],
+      entries: [
+        {
+          kind: 'condition',
+          type: 'event_is',
+          description: 'Tipo de evento',
+          phraseTemplate: 'evento es {{code}}',
+          authoring: {
+            parameters: [
+              {
+                name: 'code',
+                description: 'Código',
+                required: true,
+                parameterTypes: ['simple_select'],
+                allowExpression: false,
+                valueSchema: { enum: ['gol', 'roja'] },
+              },
+            ],
+          },
+        },
+        {
+          kind: 'condition',
+          type: 'minute_after',
+          description: 'Desde el minuto',
+          phraseTemplate: 'minuto >= {{minute}}',
+          authoring: {
+            parameters: [
+              {
+                name: 'minute',
+                description: 'Minuto',
+                required: true,
+                parameterTypes: ['simple_number'],
+                allowExpression: false,
+                valueSchema: { type: 'number', minimum: 0 },
+              },
+            ],
+          },
+        },
+        {
+          kind: 'action',
+          type: 'notify',
+          description: 'Enviar aviso',
+          phraseTemplate: 'Avisar: {{title}}',
+          authoring: {
+            parameters: [
+              {
+                name: 'title',
+                description: 'Título',
+                required: true,
+                parameterTypes: ['simple_string'],
+                allowExpression: false,
+                valueSchema: { type: 'string', minLength: 1 },
+              },
+            ],
+          },
+        },
+        {
+          kind: 'action',
+          type: 'audit',
+          description: 'Registrar en auditoría',
+          phraseTemplate: 'Registrar auditoría',
+        },
+      ],
+    };
+
+    await page.exposeFunction('__route', (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/ruleset-overrides') && method === 'GET') {
+        return { body: { overrides: {}, fieldPolicies: {}, disciplineDefaults: {} } };
+      }
+      if (url.endsWith('/settings') && method === 'GET') {
+        return { body: { name: 'Apertura 2026' } };
+      }
+      if (url.endsWith('/custom-script-vocabulary') && method === 'GET') {
+        return { body: vocabulary };
+      }
+      if (url.endsWith('/custom-scripts') && method === 'GET') {
+        return { body: { customScripts: savedScripts } };
+      }
+      if (url.endsWith('/custom-scripts') && method === 'PUT') {
+        const body = JSON.parse(String(init?.body)) as { customScripts: unknown[] };
+        savedScripts = body.customScripts;
+        return { body: { customScripts: savedScripts } };
+      }
+      return undefined;
+    });
+
+    const target = `/control/${ORG_ALIAS}/tournaments/${TOURNAMENT_ALIAS}/ruleset`;
+    await seedLoginTransaction(page, target);
+    await page.goto(loginCallbackUrl());
+    await page.waitForURL(`**${target}`);
+
+    await page.getByRole('button', { name: '+ Nueva regla' }).click();
+    await expect(page.getByText('Siempre', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: '+ Agregar condición' }).click();
+    await page.getByRole('button', { name: '+ Agregar condición' }).click();
+    const conditionSelects = page.getByLabel('Condición', { exact: true });
+    await conditionSelects.nth(0).selectOption('event_is');
+    await page.getByLabel('Código').selectOption('roja');
+    await conditionSelects.nth(1).selectOption('minute_after');
+    await page.getByLabel('Minuto').fill('75');
+
+    await page.getByRole('button', { name: '+ Agregar acción' }).click();
+    await page.getByRole('button', { name: '+ Agregar acción' }).click();
+    const actionSelects = page.getByLabel('Acción', { exact: true });
+    await actionSelects.nth(0).selectOption('notify');
+    await page.getByLabel('Título').fill('Expulsión tardía');
+    await actionSelects.nth(1).selectOption('audit');
+
+    // Reorder action 2 ahead of action 1
+    await page.getByRole('button', { name: 'Mover acción hacia arriba' }).nth(1).click();
+
+    await expect(
+      page
+        .getByText('evento es roja Y minuto >= 75 → Registrar auditoría; Avisar: Expulsión tardía')
+        .first(),
+    ).toBeVisible();
+
+    // Ensure no horizontal overflow on narrow mobile viewport
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(false);
+
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByText('Configuración guardada.')).toBeVisible();
+
+    const persistedRules = (
+      savedScripts[0] as {
+        script?: { rules?: Array<{ conditions: unknown[]; actions: Array<{ type: string }> }> };
+      }
+    )?.script?.rules;
+    expect(persistedRules).toHaveLength(1);
+    expect(persistedRules?.[0]?.conditions).toHaveLength(2);
+    expect(persistedRules?.[0]?.actions.map((a) => a.type)).toEqual(['audit', 'notify']);
+  });
+}

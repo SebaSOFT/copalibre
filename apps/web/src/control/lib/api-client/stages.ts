@@ -109,6 +109,14 @@ export interface StageResponse {
   readonly allocation?: StageAllocationDeclaration;
   /** Present on the list read only — whether this stage already holds a generated fixture. */
   readonly seeded?: boolean;
+  /** Present on the list read only — resolved (finalized + forfeited) match count. */
+  readonly resolvedMatches?: number;
+  /** Present on the list read only — total active match count (excluding not-required). */
+  readonly totalMatches?: number;
+  /** Present on the list read only — unsettled matches without a published schedule assignment. */
+  readonly unscheduledMatches?: number;
+  /** Present on the list read only — true when prior stage(s) finished and qualification awaits confirmation. */
+  readonly qualificationPending?: boolean;
   /** Present on the list read only — the tournament's discipline-declared formats. */
   readonly availableFormats?: readonly string[];
   /** Present on the list read only — the discipline's own per-format explanation, unresolved. */

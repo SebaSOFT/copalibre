@@ -167,47 +167,32 @@ export function MatchConsoleRecordSection({
               </>
             )
           )}
-          <div className="cl-platform-form-grid">
-            <Field id="console-staff" label={intl.formatMessage(messages.matchConsoleStaff)}>
-              <Select
-                aria-label={intl.formatMessage(messages.matchConsoleEventStaff)}
-                disabled={!canRecord || projection.eligibleStaffIds.length === 0}
-                id="console-staff"
-                onValueChange={(val) => {
-                  setSelectedStaffId(val);
-                  if (val) setSelectedPersonId('');
-                }}
-                options={[
-                  {
-                    value: '',
-                    label: intl.formatMessage(messages.matchConsoleNoAttribution),
-                  },
-                  ...projection.eligibleStaffIds.map((personId) => ({
-                    value: personId,
-                    label: formatEntrant(intl, {
-                      displayName: projection.eligibleStaff?.find(
-                        (staff) => staff.personId === personId,
-                      )?.displayName,
-                    }).fullName,
-                  })),
-                ]}
-                value={selectedStaffId}
-              />
-            </Field>
-          </div>
-          <div className="cl-role-user">
-            {permittedEvents.map((definition) => (
-              <Button
-                disabled={!canRecord}
-                key={definition.code}
-                onClick={() => onRecord(definition)}
-                style={{ borderColor: definition.display.color }}
-                type="button"
-                variant="secondary"
-              >
-                {resolveLabel(definition.label, language)}
-              </Button>
-            ))}
+          <div className="cl-match-console__event-actions">
+            {permittedEvents.map((definition, index) => {
+              const isPrimaryScoring =
+                definition.category === 'positive' && definition.workflow === undefined;
+              const shortcutKey = index < 9 ? String(index + 1) : undefined;
+              return (
+                <Button
+                  aria-keyshortcuts={shortcutKey}
+                  className={
+                    isPrimaryScoring
+                      ? 'cl-match-console__event-btn cl-match-console__event-btn--primary'
+                      : 'cl-match-console__event-btn'
+                  }
+                  disabled={!canRecord}
+                  key={definition.code}
+                  onClick={() => onRecord(definition)}
+                  style={
+                    definition.display.color ? { borderColor: definition.display.color } : undefined
+                  }
+                  type="button"
+                  variant="secondary"
+                >
+                  {resolveLabel(definition.label, language)}
+                </Button>
+              );
+            })}
           </div>
           {conditionalEvent && (
             <Card
@@ -241,6 +226,61 @@ export function MatchConsoleRecordSection({
               </div>
             </Card>
           )}
+          <div
+            className="cl-match-console__shortcuts"
+            aria-label={intl.formatMessage(messages.matchConsoleShortcutsAriaLabel)}
+          >
+            <span className="cl-match-console__shortcut-item">
+              <kbd className="cl-match-console__keycap">
+                <FormattedMessage {...messages.matchConsoleShortcutSpaceKey} />
+              </kbd>
+              <span>
+                <FormattedMessage {...messages.matchConsoleShortcutSpace} />
+              </span>
+            </span>
+            <span className="cl-match-console__shortcut-item">
+              <kbd className="cl-match-console__keycap">1-9</kbd>
+              <span>
+                <FormattedMessage {...messages.matchConsoleShortcutEvents} />
+              </span>
+            </span>
+            <span className="cl-match-console__shortcut-item">
+              <kbd className="cl-match-console__keycap">
+                <FormattedMessage {...messages.matchConsoleShortcutEscapeKey} />
+              </kbd>
+              <span>
+                <FormattedMessage {...messages.matchConsoleShortcutEscape} />
+              </span>
+            </span>
+          </div>
+          <div className="cl-platform-form-grid">
+            <Field id="console-staff" label={intl.formatMessage(messages.matchConsoleStaff)}>
+              <Select
+                aria-label={intl.formatMessage(messages.matchConsoleEventStaff)}
+                disabled={!canRecord || projection.eligibleStaffIds.length === 0}
+                id="console-staff"
+                onValueChange={(val) => {
+                  setSelectedStaffId(val);
+                  if (val) setSelectedPersonId('');
+                }}
+                options={[
+                  {
+                    value: '',
+                    label: intl.formatMessage(messages.matchConsoleNoAttribution),
+                  },
+                  ...projection.eligibleStaffIds.map((personId) => ({
+                    value: personId,
+                    label: formatEntrant(intl, {
+                      displayName: projection.eligibleStaff?.find(
+                        (staff) => staff.personId === personId,
+                      )?.displayName,
+                    }).fullName,
+                  })),
+                ]}
+                value={selectedStaffId}
+              />
+            </Field>
+          </div>
           <Field
             id="console-description"
             label={intl.formatMessage(messages.matchConsoleDescription)}

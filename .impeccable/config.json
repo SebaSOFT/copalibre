@@ -1,9 +1,16 @@
 {
   "detector": {
     "ignoreRules": [],
+    "ignoreRuleReasons": {},
     "ignoreFiles": [
       "apps/web/src/control/components/pages/PreferencesPage.test.tsx"
     ],
+    "ignoreFileReasons": {
+      "apps/web/src/control/components/pages/PreferencesPage.test.tsx": {
+        "createdAt": "2026-09-11T16:23:37.000Z",
+        "reason": "Test file containing mock style fixtures and route assertions rather than shipped UI components; retained in ignoreFiles so detector regex rules do not flag test setup data."
+      }
+    },
     "ignoreValues": [
       {
         "rule": "layout-transition",
@@ -27,7 +34,7 @@
         "rule": "design-system-font-size",
         "value": "*",
         "files": [
-                    "apps/web/src/styles/tv-broadcast/00-foundation.css",
+          "apps/web/src/styles/tv-broadcast/00-foundation.css",
           "apps/web/src/styles/tv-broadcast/01-score-bug.css",
           "apps/web/src/styles/tv-broadcast/02-main-stage.css",
           "apps/web/src/styles/tv-broadcast/03-focal-panel.css",
@@ -39,7 +46,7 @@
           "apps/web/src/styles/tv-broadcast/09-alert-banner.css",
           "apps/web/src/styles/tv-broadcast/10-multi-court.css"
         ],
-        "createdAt": "2026-09-12T05-41-08Z",
+        "createdAt": "2026-09-12T05:41:08Z",
         "reason": "found by /impeccable critique: every clamp() value in this stylesheet is deliberately viewport-scaled typography for the /tv/ broadcast kiosk and overlay surface, read at distance on a large screen rather than at arm's length like the rest of the app — a fixed rem scale is the wrong tool for that surface, not an oversight. Recorded as a decision rather than left as 21 recurring, unreviewable findings."
       },
       {
@@ -66,16 +73,6 @@
         ],
         "createdAt": "2026-11-16T20:02:39.036Z",
         "reason": "Agent: DESIGN.md Cards / Containers prescribe a 4px left rail in the state colour paired with the card's own label. The live match-day row carries the state badge and each promotion row its written band label, so the rail is a documented cue and not a decorative stripe. Decided in this review for the owner to overrule"
-      },
-      {
-        "rule": "design-system-font",
-        "value": "*",
-        "files": [
-          "packages/design-tokens/src/design-document.test.ts",
-          "packages/design-tokens/src/tokens.test.ts"
-        ],
-        "createdAt": "2026-11-16T20:02:39.065Z",
-        "reason": "Agent: parser and regular-expression fixtures. The flagged text is an escape sequence and a pattern the tests feed to the code under test, never rendered typography. Decided in this review for the owner to overrule"
       }
     ]
   },

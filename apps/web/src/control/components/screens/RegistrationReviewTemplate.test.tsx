@@ -403,3 +403,42 @@ describe('RegistrationReviewTemplate — nationality and profile', () => {
     });
   });
 });
+
+describe('RegistrationReviewTemplate — semantic status badges', () => {
+  it('renders owned Badge atoms with distinct semantic classes and localized text per status', () => {
+    renderPage({
+      rows: [
+        row({ entrantId: 'e-pending', displayName: 'Team Pending', status: 'pending' }),
+        row({ entrantId: 'e-accepted', displayName: 'Team Accepted', status: 'accepted' }),
+        row({ entrantId: 'e-checked', displayName: 'Team Checked', status: 'checked-in' }),
+        row({ entrantId: 'e-refused', displayName: 'Team Refused', status: 'refused' }),
+        row({ entrantId: 'e-withdrawn', displayName: 'Team Withdrawn', status: 'withdrawn' }),
+      ],
+    });
+
+    const badgeFor = (name: string): HTMLElement | null => {
+      const tr = screen.getByText(name).closest('tr');
+      return tr ? tr.querySelector('.cl-badge') : null;
+    };
+
+    const pending = badgeFor('Team Pending');
+    expect(pending?.classList.contains('cl-badge--upcoming')).toBe(true);
+    expect(pending?.textContent).toBe('Pending');
+
+    const accepted = badgeFor('Team Accepted');
+    expect(accepted?.classList.contains('cl-badge--positive')).toBe(true);
+    expect(accepted?.textContent).toBe('Accepted');
+
+    const checked = badgeFor('Team Checked');
+    expect(checked?.classList.contains('cl-badge--positive')).toBe(true);
+    expect(checked?.textContent).toBe('Checked in');
+
+    const refused = badgeFor('Team Refused');
+    expect(refused?.classList.contains('cl-badge--negative')).toBe(true);
+    expect(refused?.textContent).toBe('Refused');
+
+    const withdrawn = badgeFor('Team Withdrawn');
+    expect(withdrawn?.classList.contains('cl-badge--muted')).toBe(true);
+    expect(withdrawn?.textContent).toBe('Withdrawn');
+  });
+});

@@ -11,6 +11,7 @@ import {
   PublicSegmentSummaryResponse,
   PublicMatchClockResponse,
 } from './public-live.dto.js';
+import { localizedLabelObjectSchema, localizedLabelOneOf } from './stage.dto.js';
 
 export class PublicMatchOfficialResponse {
   @ApiProperty()
@@ -54,8 +55,7 @@ export class PublicRosterRoleResponse {
   badge?: string;
 
   @ApiProperty({
-    type: 'object',
-    additionalProperties: true,
+    oneOf: localizedLabelOneOf,
     description: 'The role label: a plain string, or a localized label with `en` always present.',
   })
   label!: string | LocalizedLabel;
@@ -115,8 +115,7 @@ export class PublicMatchEventResponse {
   label!: string;
 
   @ApiPropertyOptional({
-    type: 'object',
-    additionalProperties: { type: 'string' },
+    oneOf: [localizedLabelObjectSchema],
     description:
       "The event definition's label in every language the discipline descriptor declares " +
       '(`en` always present); absent when the descriptor declares a plain string.',

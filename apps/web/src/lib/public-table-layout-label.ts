@@ -1,4 +1,4 @@
-import type { TableLayoutSummaryResponse } from '@copalibre/api/src/dto/table-projections.dto.js';
+import type { TableLayoutSummaryResponse } from '@copalibre/contracts';
 import type { IntlShape } from 'react-intl';
 import { localizedText } from './localized-label.js';
 import { messages } from './i18n/public-messages.en.js';

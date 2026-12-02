@@ -4,7 +4,7 @@ import type {
   TableProjectionResponse,
   TableColumnResponse,
   TableRowResponse,
-} from '@copalibre/api/src/dto/table-projections.dto.js';
+} from '@copalibre/contracts';
 import { publicTableLayoutLabel } from '../../../lib/public-table-layout-label.ts';
 import { messages } from '../../../lib/i18n/public-messages.en.ts';
 import { isValidClubAlias } from '../../../lib/club-url.ts';
@@ -214,22 +214,31 @@ export function deriveStandingsView(input: StandingsTableProps) {
   const hasPromotionSeeds = rows.some((row) => row.promotionSeed !== undefined);
   const promotionOrderHint = intl.formatMessage(messages.standingsPromotionOrderHint);
   const NAME_CODES = ['name', 'entrant', 'team', 'person', 'player'];
+  const columnsWithIdentity = ensureNameColumn(
+    columns,
+    rows,
+    previewRows === undefined,
+    intl.formatMessage(messages.standingsTeam),
+    NAME_CODES,
+  );
   const shirtNumberColumn: TableColumnResponse = {
     code: '__shirtNumber',
     header: intl.formatMessage(messages.standingsTableColumnNumber),
     format: 'number',
   };
-  const nameColumnIndex = columns.findIndex((column) => NAME_CODES.includes(column.code));
+  const nameColumnIndex = columnsWithIdentity.findIndex((column) =>
+    NAME_CODES.includes(column.code),
+  );
   const columnsWithNumber =
     isPlayerRanking && previewRows === undefined
       ? nameColumnIndex >= 0
         ? [
-            ...columns.slice(0, nameColumnIndex),
+            ...columnsWithIdentity.slice(0, nameColumnIndex),
             shirtNumberColumn,
-            ...columns.slice(nameColumnIndex),
+            ...columnsWithIdentity.slice(nameColumnIndex),
           ]
-        : [...columns, shirtNumberColumn]
-      : columns;
+        : [...columnsWithIdentity, shirtNumberColumn]
+      : columnsWithIdentity;
   const displayColumns = [
     ...columnsWithNumber,
     ...(hasPromotionTags
@@ -346,4 +355,39 @@ export function deriveStandingsView(input: StandingsTableProps) {
     playerDialogLabels,
     Wrapper,
   };
+}
+
+export function ensureNameColumn(
+  columns: readonly TableColumnResponse[],
+  rows: readonly DisplayRow[],
+  allowSynthesize: boolean,
+  teamHeader: string,
+  nameCodes: readonly string[],
+): readonly TableColumnResponse[] {
+  if (!allowSynthesize) return columns;
+  if (columns.some((column) => nameCodes.includes(column.code))) return columns;
+  if (!rows.some((row) => row.entrantName !== undefined || row.actorName !== undefined)) {
+    return columns;
+  }
+  const synthesizedNameColumn: TableColumnResponse = {
+    code: 'name',
+    header: teamHeader,
+    format: 'text',
+  };
+  const rankIndex = columns.findIndex((column) => column.code === 'rank');
+  return rankIndex >= 0
+    ? [...columns.slice(0, rankIndex + 1), synthesizedNameColumn, ...columns.slice(rankIndex + 1)]
+    : [synthesizedNameColumn, ...columns];
+}
+
+export function standingsHeaderClass(fill: boolean, format: string): string | undefined {
+  const classes = [fill ? 'cl-table__fill' : '', format === 'number' ? 'cl-table__num' : '']
+    .filter(Boolean)
+    .join(' ');
+  return classes || undefined;
+}
+
+export function standingsCellClass(isName: boolean, format: string): string | undefined {
+  if (isName) return 'cl-cell-name';
+  return format === 'number' ? 'cl-table__num cl-tabular-nums' : undefined;
 }

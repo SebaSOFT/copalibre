@@ -1,9 +1,9 @@
-import type { PublicOverviewStageResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
 import type {
+  PublicOverviewStageResponse,
   TableCellResponse,
   TableColumnResponse,
   TableProjectionResponse,
-} from '@copalibre/api/src/dto/table-projections.dto.js';
+} from '@copalibre/contracts';
 import { selectStageLayout } from './bracket.js';
 import { isValidClubAlias } from './club-url.js';
 import type { MatchCardData } from './matches-view.js';

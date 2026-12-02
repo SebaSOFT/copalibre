@@ -29,3 +29,11 @@ export const STATUS_LABELS: Record<RegistrationRow['status'], MessageDescriptor>
   withdrawn: messages.reviewStatusWithdrawn,
   'checked-in': messages.reviewStatusCheckedIn,
 };
+
+export const STATUS_BADGE_CLASS: Readonly<Record<RegistrationRow['status'], string>> = {
+  pending: 'cl-badge--upcoming',
+  accepted: 'cl-badge--positive',
+  refused: 'cl-badge--negative',
+  withdrawn: 'cl-badge--muted',
+  'checked-in': 'cl-badge--positive',
+};

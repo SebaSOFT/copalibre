@@ -1,0 +1,105 @@
+---
+import PublicLayout from '../layouts/PublicLayout.astro';
+import Container from '../components/ui/atoms/layout/Container.astro';
+import { Card } from '../components/ui/atoms/Card.tsx';
+import Button from '../components/ui/atoms/Button.astro';
+import { resolvePathLocale, getLocaleHomePath } from '../lib/locale.ts';
+import { publicIntl } from '../lib/i18n/public-intl.ts';
+import { messages } from '../lib/i18n/public-messages.en.ts';
+
+export const prerender = false;
+
+Astro.response.status = 503;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const locale = resolvePathLocale(Astro.url.searchParams.get('locale') ?? Astro.url.pathname);
+const intl = publicIntl(locale);
+const homeUrl = getLocaleHomePath(locale);
+---
+
+<PublicLayout
+  title={intl.formatMessage(messages.serviceUnavailablePageTitle)}
+  canonicalPath="/503"
+  noindex={true}
+  intl={intl}
+>
+  <Container variant="reading">
+    <div id="service-unavailable" class="cl-service-unavailable">
+      <Card as="section" className="cl-service-unavailable__card">
+        <p class="cl-service-unavailable__numeral" aria-hidden="true">
+          503
+        </p>
+        <h1 class="cl-service-unavailable__heading">
+          {intl.formatMessage(messages.serviceUnavailableHeading)}
+        </h1>
+        <p class="cl-service-unavailable__body">
+          {intl.formatMessage(messages.serviceUnavailableBody)}
+        </p>
+        <div class="cl-service-unavailable__actions">
+          <Button href={homeUrl} variant="primary">
+            {intl.formatMessage(messages.notFoundHomeLink)}
+          </Button>
+        </div>
+      </Card>
+    </div>
+  </Container>
+</PublicLayout>
+
+<style>
+  .cl-service-unavailable {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 60vh;
+    padding: var(--cl-space-6);
+  }
+
+  .cl-service-unavailable__card {
+    display: grid;
+    justify-items: center;
+    gap: var(--cl-space-3);
+    padding: var(--cl-space-8);
+    text-align: center;
+  }
+
+  .cl-service-unavailable__numeral {
+    margin: 0;
+    font-family: var(--cl-font-display);
+    font-size: var(--cl-font-size-3xl);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--cl-text-primary);
+    letter-spacing: var(--cl-tracking-wide);
+  }
+
+  .cl-service-unavailable__heading {
+    margin: 0;
+    font-family: var(--cl-font-display);
+    font-size: var(--cl-font-size-2xl);
+    color: var(--cl-text-primary);
+  }
+
+  .cl-service-unavailable__body {
+    margin: 0;
+    color: var(--cl-text-muted);
+  }
+
+  .cl-service-unavailable__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--cl-space-2);
+    margin-block-start: var(--cl-space-2);
+  }
+
+  @media (max-width: 375px) {
+    .cl-service-unavailable__card {
+      padding: var(--cl-space-6) var(--cl-space-4);
+    }
+
+    .cl-service-unavailable__actions,
+    .cl-service-unavailable__actions :global(.cl-btn) {
+      width: 100%;
+    }
+  }
+</style>

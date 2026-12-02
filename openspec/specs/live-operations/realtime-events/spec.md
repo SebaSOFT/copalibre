@@ -150,3 +150,39 @@ Every command that changes a segment's clock (start, pause, adjust, end, reopen,
 
 - **WHEN** a clock command publishes its console projection and its clock change
 - **THEN** the public stream carries the clock change and does not carry the console projection or any field outside the five listed
+
+### Requirement: Control stream and long-poll enforce organization membership
+`GET /events/control/:organization` and `GET /events/poll` SHALL verify that the authenticated subject holds an active role in the resolved target organization (or installation super-admin authority), and SHALL reject `SYSTEM_ORGANIZATION` and unresolved aliases with `403` or `404`.
+
+#### Scenario: Non-member rejected on control stream and long-poll
+- **WHEN** an authenticated user with no role in organization `org-b` calls `GET /events/control/org-b` or `GET /events/poll?organization=org-b`
+- **THEN** `apps/events` responds `403 Forbidden` and emits zero events
+
+#### Scenario: System organization rejected on long-poll
+- **WHEN** any authenticated user calls `GET /events/poll?organization=00000000-0000-0000-0000-000000000000`
+- **THEN** `apps/events` rejects the request with `403` or `404` and never queries `SYSTEM_ORGANIZATION` outbox rows
+
+### Requirement: Control streams emit only allowlisted operational event types
+`SubscriptionService` SHALL filter `visibility: 'control'` queries against an explicit control-stream event-type allowlist so internal worker jobs and secret-bearing events never reach realtime clients.
+
+#### Scenario: Internal worker events excluded from control stream
+- **WHEN** an internal worker event such as `password-reset-requested` or `organization.invite.requested` exists in `outbox_events`
+- **THEN** neither `GET /events/control/:organization` nor `GET /events/poll` returns that event to any connected client
+
+### Requirement: Long-poll validates wait bounds, aborts on disconnect, and enforces connection limits
+`GET /events/poll` SHALL coerce non-finite or out-of-range `wait` values to a safe bounded default in `[0, 60]` seconds, SHALL terminate its wait loop immediately when the client socket closes, and SHALL enforce `ConnectionLimiter` admission identically to SSE streams.
+
+#### Scenario: Non-numeric wait parameter does not loop indefinitely
+- **WHEN** an authorized client requests `GET /events/poll?organization=org-a&wait=abc`
+- **THEN** `waitSeconds` falls back to the finite default and the handler completes within its bounded deadline
+
+#### Scenario: Client disconnect aborts active long-poll wait
+- **WHEN** a client closes the TCP connection while `GET /events/poll` is waiting for events
+- **THEN** the wait loop terminates on the next tick without further database queries and releases its `ConnectionLimiter` slot
+
+### Requirement: Cursor lookups are scoped to the queried organization
+`EventStreamReader.resolve()` and `EventStreamReader.after()` SHALL filter `afterEventId` lookups by `organization_id = query.organizationId` so an event UUID from another organization cannot probe cursor existence or age.
+
+#### Scenario: Foreign organization cursor treated as unknown
+- **WHEN** a client passes an `afterEventId` belonging to `org-b` while querying `org-a`
+- **THEN** `EventStreamReader` treats the cursor as unknown/expired for `org-a` without leaking metadata from `org-b`

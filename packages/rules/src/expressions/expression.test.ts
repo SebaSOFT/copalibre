@@ -204,4 +204,14 @@ describe('the trace', () => {
 
     expect(expressionResolutions(context)).toHaveLength(1);
   });
+
+  it('ignores prototype keys rather than reading inherited Object properties', () => {
+    const context = contextOf({ score: { home: 1 } });
+
+    expect(evaluateExpression('score.constructor', context)).toBeUndefined();
+    expect(evaluateExpression('score.toString', context)).toBeUndefined();
+    expect(evaluateExpression('score.__proto__', context)).toBeUndefined();
+    expect(evaluateExpression('constructor', context)).toBeUndefined();
+    expect(evaluateExpression('toString', context)).toBeUndefined();
+  });
 });

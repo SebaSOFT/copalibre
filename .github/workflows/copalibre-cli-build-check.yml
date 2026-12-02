@@ -108,6 +108,20 @@ jobs:
       - name: Smoke test (QEMU-emulated)
         if: matrix.smoke == 'qemu'
         run: |
+          IMAGE=""
+          for candidate in \
+            mirror.gcr.io/library/node:26-bookworm-slim \
+            public.ecr.aws/docker/library/node:26-bookworm-slim \
+            node:26-bookworm-slim; do
+            if docker pull --platform linux/arm64 "$candidate"; then
+              IMAGE="$candidate"
+              break
+            fi
+          done
+          if [ -z "$IMAGE" ]; then
+            echo "Failed to pull node:26-bookworm-slim for linux/arm64 from all registries" >&2
+            exit 1
+          fi
           docker run --rm --platform linux/arm64 \
             -v "$PWD/apps/copalibre/dist/binaries/copalibre-${{ matrix.target }}:/copalibre:ro" \
-            mirror.gcr.io/library/node:26-bookworm-slim sh -c '/copalibre --version && /copalibre --help'
+            "$IMAGE" sh -c '/copalibre --version && /copalibre --help'

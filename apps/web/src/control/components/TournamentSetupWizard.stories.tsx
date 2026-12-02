@@ -2,146 +2,116 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { TournamentSetupWizard } from './TournamentSetupWizard.js';
 import { discipline } from './screen-story-fixtures.js';
 import type { HookScriptVocabulary } from '../lib/api-client.js';
-import type { DisciplineOption } from '../lib/wizard.js';
-
-const disciplineWithDoubleElimination: DisciplineOption = {
-  ...discipline,
-  supportedFormats: ['single-elimination', 'double-elimination', 'round-robin'],
-};
-
-const disciplineWithRulesetFields: DisciplineOption = {
-  ...discipline,
-  defaults: { scoring: { pointsPerWin: 3 }, tiebreakers: ['points', 'goals-for'] },
-  fieldPolicies: {
-    format: { permission: { kind: 'replaced' }, mutationClass: 'blocked_after_results' },
-    'registration.capacity': {
-      permission: { kind: 'replaced' },
-      mutationClass: 'requires_rebuild',
-    },
-    'scoring.pointsPerWin': {
-      permission: { kind: 'replaced' },
-      mutationClass: 'blocked_after_results',
-    },
-    tiebreakers: {
-      permission: { kind: 'merged', strategy: 'union-list' },
-      mutationClass: 'requires_rebuild',
-    },
-  },
-};
+import {
+  disciplineWithDoubleElimination,
+  disciplineWithRulesetFields,
+  sampleProfiles,
+} from './tournament-setup/tournament-setup-story-fixtures.js';
 
 const meta = {
   title: 'Admin/Screens/TournamentSetupWizard',
   component: TournamentSetupWizard,
-  args: { disciplines: [disciplineWithDoubleElimination] },
+  args: {
+    disciplines: [disciplineWithDoubleElimination],
+    profiles: sampleProfiles,
+  },
 } satisfies Meta<typeof TournamentSetupWizard>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Loaded: Story = {};
-export const Empty: Story = { args: { disciplines: [] } };
+export const Empty: Story = { args: { disciplines: [], profiles: [] } };
 
 export const MinorsChoiceUnanswered: Story = {
-  args: { initialState: { step: 'privacy' } },
+  args: { initialState: { step: 'identity' } },
 };
 
 export const MinorsChoiceAnsweredNo: Story = {
-  args: { initialState: { step: 'privacy', includesMinors: false } },
+  args: { initialState: { step: 'identity', includesMinors: false } },
 };
 
-export const FormatStepSingleElimination: Story = {
+export const StructureSingleElimination: Story = {
   args: {
     initialState: {
-      step: 'format',
+      step: 'structure-and-rules',
+      capacity: 16,
       stages: [{ number: 1, name: 'Elimination Stage', format: 'single-elimination' }],
     },
   },
 };
 
-export const FormatStepDoubleElimination: Story = {
+export const StructureDoubleElimination: Story = {
   args: {
     initialState: {
-      step: 'format',
+      step: 'structure-and-rules',
+      capacity: 16,
       stages: [{ number: 1, name: 'Double Bracket', format: 'double-elimination' }],
     },
   },
 };
 
-export const FormatStepRoundRobin: Story = {
+export const StructureRoundRobin: Story = {
   args: {
     initialState: {
-      step: 'format',
+      step: 'structure-and-rules',
+      capacity: 16,
       stages: [{ number: 1, name: 'Group Stage', format: 'round-robin' }],
     },
   },
 };
 
-export const FormatStepIllustrativeCount: Story = {
+export const StructureIllustrativeCount: Story = {
   args: {
     initialState: {
-      step: 'format',
+      step: 'structure-and-rules',
       capacity: undefined,
       stages: [{ number: 1, name: 'Playoffs', format: 'single-elimination' }],
     },
   },
 };
 
-export const FormatStepCapacityDeclared: Story = {
-  args: {
-    initialState: {
-      step: 'format',
-      capacity: 16,
-      stages: [{ number: 1, name: 'Main Championship', format: 'single-elimination' }],
-    },
-  },
-};
-
-export const FormatStepLaterStageNoPreview: Story = {
-  args: {
-    initialState: {
-      step: 'format',
-      stages: [
-        { number: 1, name: 'Qualifiers', format: 'round-robin' },
-        { number: 2, name: 'Finals', format: 'single-elimination' },
-      ],
-    },
-  },
-};
-
-export const RulesetStepWithFields: Story = {
+export const StructureWithRulesetFields: Story = {
   args: {
     disciplines: [disciplineWithRulesetFields],
     initialState: {
-      step: 'ruleset',
+      step: 'structure-and-rules',
       descriptorId: disciplineWithRulesetFields.descriptorId,
       descriptorVersion: disciplineWithRulesetFields.version,
+      capacity: 16,
     },
   },
 };
 
-export const RulesetStepEmpty: Story = {
+export const StructureWithoutRulesetFields: Story = {
   args: {
+    disciplines: [discipline],
+    profiles: [],
     initialState: {
-      step: 'ruleset',
+      step: 'structure-and-rules',
       descriptorId: discipline.descriptorId,
       descriptorVersion: discipline.version,
     },
   },
 };
 
-export const RulesStepGivenWhenThen: Story = {
+export const StructureWithGivenWhenThenRules: Story = {
   args: {
     initialState: {
-      step: 'rules',
+      step: 'structure-and-rules',
       customRuleEnabled: true,
-      customRules: [],
-      customRuleConditions: [
-        { type: 'condition-one', values: {}, options: {} },
-        { type: 'condition-two', values: {}, options: {} },
-      ],
-      customRuleActions: [
-        { type: 'action-one', values: {}, options: {} },
-        { type: 'action-two', values: {}, options: {} },
+      customRules: [
+        {
+          hook: 'event.recorded',
+          conditions: [
+            { type: 'condition-one', values: {}, options: {} },
+            { type: 'condition-two', values: {}, options: {} },
+          ],
+          actions: [
+            { type: 'action-one', values: {}, options: {} },
+            { type: 'action-two', values: {}, options: {} },
+          ],
+        },
       ],
     },
   },
@@ -176,5 +146,22 @@ export const RulesStepGivenWhenThen: Story = {
       ],
     };
     return <TournamentSetupWizard {...args} vocabulary={vocabulary} />;
+  },
+};
+
+export const RegistrationAndReview: Story = {
+  args: {
+    disciplines: [disciplineWithRulesetFields],
+    initialState: {
+      step: 'registration-and-review',
+      name: 'Panamericano Clubes 2026',
+      alias: 'panamericano-clubes-2026',
+      capacity: 16,
+      region: 'Cuyo',
+      includesMinors: false,
+      publicRegistration: true,
+      requiresCheckIn: true,
+      stages: [{ number: 1, name: 'Grupos', format: 'round-robin' }],
+    },
   },
 };

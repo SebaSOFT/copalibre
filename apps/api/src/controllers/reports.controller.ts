@@ -14,7 +14,6 @@ import {
 } from '@copalibre/domain';
 import type { ObjectStorageAdapter } from '@copalibre/object-storage';
 import {
-  CompetitionRepository,
   EnrollmentRepository,
   OrganizationRepository,
   ParticipantReportRepository,
@@ -41,6 +40,7 @@ import {
 } from '../dto/reports.dto.js';
 import { OBJECT_STORAGE } from '../object-storage.token.js';
 import { enforceReportSubmission } from '../policy/resource-policy.js';
+import { resolveMatchInTournament } from '../match-control/context.js';
 import { resolveTournament } from './standings.controller.js';
 import { isPlainMediaType, safeObjectName } from '../http/upload-names.js';
 
@@ -184,9 +184,7 @@ export class ParticipantReportsController {
       throw new NotFoundException(`No tournament "${tournamentAlias}"`, {
         errorCode: 'report-not-found',
       });
-    const match = await new CompetitionRepository(this.db).findMatch(matchId);
-    if (!match)
-      throw new NotFoundException(`No match "${matchId}"`, { errorCode: 'report-not-found' });
+    await resolveMatchInTournament(this.db, tournament.tournamentId, matchId, 'report-not-found');
 
     const personId = await enforceReportSubmission({
       subject: request.subject,

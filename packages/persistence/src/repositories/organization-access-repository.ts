@@ -19,6 +19,7 @@ import { InvariantViolationError, NotFoundError } from '../errors.js';
 import { newId } from '../ids.js';
 import { toOrganizationInvitation, toOrganizationRoleAssignment } from '../mapping.js';
 import { lockRowsForMutation } from '../row-lock.js';
+import { EmailDispatchSecretRepository } from './email-dispatch-secret-repository.js';
 import { IdentityPrincipalRepository } from './identity-principal-repository.js';
 import type { Database } from '../schema.js';
 import type { UnitOfWork } from '../transaction.js';
@@ -246,6 +247,12 @@ export class OrganizationAccessRepository {
       authorizationContext: input.authorizationContext,
       resultingState: { ...invitation },
     });
+    const dispatchId = await new EmailDispatchSecretRepository(this.db).store(uow, {
+      kind: 'invitation',
+      secretToken: input.token,
+      expiresAt: invitation.expiresAt,
+    });
+
     await uow.publishEvent({
       organizationId: input.organizationId,
       stream: `organization:${input.organizationId}`,
@@ -255,7 +262,7 @@ export class OrganizationAccessRepository {
       payload: {
         invitationId,
         recipientEmail: invitation.recipientEmail,
-        token: input.token,
+        dispatchId,
         expiresAt: invitation.expiresAt,
       },
     });

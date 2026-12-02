@@ -2,7 +2,11 @@ import { Module, type INestApplication } from '@nestjs/common';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
-import { footballDescriptor, type DisciplineDescriptor } from '@copalibre/domain';
+import {
+  compileEffectiveRuleset,
+  footballDescriptor,
+  type DisciplineDescriptor,
+} from '@copalibre/domain';
 import {
   CompetitionRecordRepository,
   CompetitionRepository,
@@ -12,7 +16,9 @@ import {
   TournamentRepository,
   newId,
   withTransaction,
+  type Database,
 } from '@copalibre/persistence';
+import type { Kysely } from 'kysely';
 import { createMigratedDatabase } from '../../../../packages/persistence/src/test-support/scratch-database.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { OrganizationAccessGuard } from '../auth/organization-access.guard.js';
@@ -25,16 +31,17 @@ import { TournamentsController } from './tournaments.controller.js';
 import { applyApiPathPrefix } from '../http/api-path-prefix.js';
 
 /**
- * End-to-end coverage of the write path this change adds: real
- * `TournamentsController`/`StagesController`/`MatchControlController` routes
- * persisting a compiled ruleset, with no test-only manual
- * `saveCompiledRuleset` call standing in for it anywhere in this file.
+ * End-to-end coverage of compiled-ruleset and ruleset-override persistence:
+ * real `TournamentsController`/`StagesController`/`MatchControlController`
+ * routes persisting compiled rulesets, and `matchCounters` override validation
+ * on save/read.
  */
-describe('compiled-ruleset persistence (integration)', () => {
+describe('compiled-ruleset persistence & match-counter overrides (integration)', () => {
   let app: INestApplication;
   let scratch: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let organizationId = '';
   let descriptor: DisciplineDescriptor;
+  let counter = 0;
   const records = () => new CompetitionRecordRepository(scratch.db);
 
   async function createTournament(alias: string) {
@@ -58,6 +65,42 @@ describe('compiled-ruleset persistence (integration)', () => {
       );
     }
     return response.json() as { tournamentId: string };
+  }
+
+  async function seedCounterOverrideTournament() {
+    counter += 1;
+    const tournaments = new TournamentRepository(scratch.db);
+    const base = footballDescriptor({ descriptorId: newId() });
+    const counterDescriptor = {
+      ...base,
+      alias: `football-counters-${counter}`,
+      matchCounters: [
+        {
+          code: 'team-fouls',
+          label: 'Team fouls',
+          shortLabel: 'F',
+          events: [base.eventDefinitions[0]?.code ?? ''],
+          scope: 'match' as const,
+        },
+      ],
+    };
+    const tournamentId = await withTransaction(scratch.db as Kysely<Database>, async (uow) => {
+      await tournaments.saveDescriptor(uow, counterDescriptor, {
+        organizationId,
+        actor: 'user:seed',
+        authorizationContext: 'seed',
+      });
+      const tournament = await tournaments.create(uow, {
+        organizationId,
+        alias: `copa-contadores-${counter}`,
+        name: 'Copa Contadores',
+        descriptor: counterDescriptor,
+        actor: 'user:seed',
+        authorizationContext: 'seed',
+      });
+      return tournament.tournamentId;
+    });
+    return { tournaments, descriptor: counterDescriptor, tournamentId };
   }
 
   beforeAll(async () => {
@@ -305,5 +348,97 @@ describe('compiled-ruleset persistence (integration)', () => {
     });
     expect(eventResponse.statusCode).toBe(201);
     expect(eventResponse.json().eventId).toBeDefined();
+  });
+
+  describe('match counter override on ruleset save and read', () => {
+    it('refuses a malformed matchCounters override on save, with the violation', async () => {
+      const {
+        tournaments,
+        descriptor: counterDescriptor,
+        tournamentId,
+      } = await seedCounterOverrideTournament();
+      const attempt = withTransaction(scratch.db as Kysely<Database>, (uow) =>
+        tournaments.createRuleset(uow, {
+          tournamentId,
+          organizationId,
+          descriptor: counterDescriptor,
+          overrides: { matchCounters: { 'team-fouls': null } },
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        }),
+      );
+      const error: unknown = await attempt.then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+      expect(error).toBeInstanceOf(Error);
+      expect((error as { details?: unknown }).details).toMatchObject({
+        violations: [
+          expect.objectContaining({ field: 'matchCounters', reason: 'invalid-override' }),
+        ],
+      });
+    });
+
+    it('reports a matchCounters problem together with every other violation of the same save', async () => {
+      const {
+        tournaments,
+        descriptor: counterDescriptor,
+        tournamentId,
+      } = await seedCounterOverrideTournament();
+      const error: unknown = await withTransaction(scratch.db as Kysely<Database>, (uow) =>
+        tournaments.createRuleset(uow, {
+          tournamentId,
+          organizationId,
+          descriptor: counterDescriptor,
+          overrides: { matchCounters: { 'team-fouls': { hidden: 'yes' } }, unknownField: 1 },
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        }),
+      ).then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+      const violations = (error as { details?: { violations?: readonly { field: string }[] } })
+        .details?.violations;
+      expect(violations?.map((violation) => violation.field)).toEqual(
+        expect.arrayContaining(['matchCounters', 'unknownField']),
+      );
+    });
+
+    it('compiles a stored ruleset with an invalid matchCounters entry, keeping its segment overrides', async () => {
+      const {
+        tournaments,
+        descriptor: counterDescriptor,
+        tournamentId,
+      } = await seedCounterOverrideTournament();
+      await withTransaction(scratch.db as Kysely<Database>, (uow) =>
+        tournaments.createRuleset(uow, {
+          tournamentId,
+          organizationId,
+          descriptor: counterDescriptor,
+          overrides: { 'scoring.pointsPerWin': 3 },
+          actor: 'user:seed',
+          authorizationContext: 'seed',
+        }),
+      );
+      // A row written before the rule existed, or by another path: the write check never saw it.
+      await scratch.db
+        .updateTable('tournament_rulesets')
+        .set({
+          overrides: JSON.stringify({
+            'scoring.pointsPerWin': 5,
+            matchCounters: { 'team-fouls': { allowance: -3 } },
+          }),
+        })
+        .where('tournament_id', '=', tournamentId)
+        .execute();
+
+      const stored = await tournaments.findLatestRuleset(tournamentId);
+      expect(stored).not.toBeNull();
+      const compiled = compileEffectiveRuleset(counterDescriptor, stored ?? undefined);
+      expect(compiled.ok).toBe(true);
+      if (!compiled.ok) return;
+      expect(compiled.value.config).toMatchObject({ scoring: { pointsPerWin: 5 } });
+    });
   });
 });

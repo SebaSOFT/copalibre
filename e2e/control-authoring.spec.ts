@@ -113,6 +113,7 @@ async function mockControlApi(
     readonly updateRefusal?: string;
     readonly seedTournament?: boolean;
     readonly disciplines?: typeof disciplineFixture;
+    readonly hookVocabulary?: unknown;
     readonly profiles?: readonly unknown[];
   } = {},
 ): Promise<void> {
@@ -287,7 +288,7 @@ async function mockControlApi(
     },
     {
       disciplines: options.disciplines ?? disciplineFixture,
-      hookVocabulary: hookVocabularyFixture,
+      hookVocabulary: options.hookVocabulary ?? hookVocabularyFixture,
       registrations: registrationsFixture,
       tokenEndpoint: TOKEN_ENDPOINT,
       createRefusal: options.createRefusal,
@@ -329,12 +330,29 @@ async function capturedRequests(page: Page): Promise<readonly CapturedRequest[]>
   });
 }
 
-async function continueWithNoMinors(page: Page): Promise<void> {
+async function continueFromStep1(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Continuar' }).click();
+}
+
+async function fillIdentityStep(
+  page: Page,
+  name: string,
+  options: { readonly alias?: string; readonly capacity?: string; readonly region?: string } = {},
+): Promise<void> {
+  await page.getByLabel(/^Nombre/).fill(name);
+  if (options.alias !== undefined) {
+    await page.getByRole('button', { name: 'Editar URL' }).click();
+    await page.getByLabel('Alias').fill(options.alias);
+  }
+  if (options.region !== undefined) {
+    await page.getByLabel('Región').fill(options.region);
+  }
+  if (options.capacity !== undefined) {
+    await page.getByLabel('Capacidad').fill(options.capacity);
+  }
   await page
     .getByRole('radio', { name: 'No, este torneo no tiene participantes menores de edad' })
     .check();
-  await page.getByRole('button', { name: 'Continuar' }).click();
 }
 
 test('creates a tournament from the control authoring wizard', async ({ page }) => {
@@ -344,31 +362,32 @@ test('creates a tournament from the control authoring wizard', async ({ page }) 
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await page.getByLabel('Nombre').fill('Apertura Local');
-  await page.getByLabel('Alias').fill('apertura-local');
-  await continueWithNoMinors(page);
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByLabel('Agregar regla para cada evento registrado').check();
-  await page.getByLabel('Acción').selectOption('notify');
-  await page.getByLabel('Notification title *').fill('Actualización del partido');
-  await page.getByLabel('Notification message *').fill('{{ event.definitionCode }}');
-  await page.getByRole('button', { name: 'Añadir otra regla' }).click();
+  // Step 1: Discipline & template
+  await continueFromStep1(page);
 
-  // Renders the phrase template against the operator's own
-  // values, not the raw condition/action type identifiers.
-  await expect(page.getByText('Notify: Actualización del partido')).toBeVisible();
-
+  // Step 2: Identity, capacity & minors (auto-generates alias "apertura-local")
+  await fillIdentityStep(page, 'Apertura Local', { region: 'Mendoza', capacity: '16' });
+  await expect(page.getByTestId('wizard-url-preview')).toContainText('apertura-local');
   await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByLabel('Región').fill('Mendoza');
-  await page.getByLabel('Capacidad').fill('16');
+
+  // Step 3: Stages & rules — capacity 16 is immediately active in preview; expand Advanced drawer
+  await expect(page.getByTestId('wizard-preview-capacity')).toHaveText('16 participantes');
+  const advancedDrawer = page.getByTestId('wizard-advanced-rules-disclosure');
+  await expect(advancedDrawer).not.toHaveAttribute('open', '');
+  await advancedDrawer.locator('summary').click();
+  await page.getByRole('button', { name: '+ Nueva regla' }).click();
+  await page.getByRole('button', { name: '+ Agregar acción' }).click();
+  await page.getByLabel('Acción', { exact: true }).selectOption('notify');
+  await page.getByLabel('Notification title').fill('Actualización del partido');
+  await page.getByLabel('Notification message').fill('{{ event.definitionCode }}');
+
+  await expect(page.getByText('Siempre → Notify: Actualización del partido').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+
+  // Step 4: Registration & review
   await page.getByLabel('Registro público abierto').check();
   await page.getByLabel('Requiere check-in').check();
-  await page.getByRole('button', { name: 'Continuar' }).click();
 
-  // The final step summarizes every choice made so far, in plain language,
-  // before the operator confirms creation.
   await expect(page.getByText('1: Todos contra todos')).toBeVisible();
   await expect(page.getByText('La inscripción pública está abierta.')).toBeVisible();
   await expect(page.getByText('Se requiere check-in.')).toBeVisible();
@@ -429,22 +448,19 @@ test('sets a discipline-declared rule field during creation, beyond format/regis
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await page.getByLabel('Nombre').fill('Copa Reglas');
-  await page.getByLabel('Alias').fill('copa-reglas');
-  await continueWithNoMinors(page);
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  await continueFromStep1(page);
+  await fillIdentityStep(page, 'Copa Reglas');
   await page.getByRole('button', { name: 'Continuar' }).click();
 
-  // The ruleset step reflects the discipline's own default until touched.
-  // This label now resolves through the platform's own standard-field-name
-  // catalogue in the active (Spanish) locale, not the always-English
-  // humanized dot-path the pre-0285 fallback rendered regardless of language.
+  const rulesDisclosure = page.getByTestId('wizard-rules-disclosure');
+  await expect(rulesDisclosure).not.toHaveAttribute('open', '');
+  await rulesDisclosure.locator('summary').click();
+
   const pointsPerWinControl = page.getByLabel('Puntos Por Victoria');
   await expect(pointsPerWinControl).toHaveValue('3');
   await pointsPerWinControl.fill('4');
+  await expect(rulesDisclosure).toContainText('1 cambio');
 
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Crear torneo' }).click();
 
@@ -473,9 +489,8 @@ test('authors a three-stage tournament with a mix of allocation modes, and every
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await page.getByLabel('Nombre').fill('Copa Multi Fase');
-  await page.getByLabel('Alias').fill('copa-multi-fase');
-  await continueWithNoMinors(page);
+  await continueFromStep1(page);
+  await fillIdentityStep(page, 'Copa Multi Fase', { alias: 'copa-multi-fase' });
   await page.getByRole('button', { name: 'Continuar' }).click();
 
   // Stage 1 (declared by default): automatic seeding, round-robin.
@@ -494,9 +509,6 @@ test('authors a three-stage tournament with a mix of allocation modes, and every
   await page.getByLabel('Sembrado').nth(2).selectOption('weighted');
   await page.getByLabel('Atributo').fill('rating');
 
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Crear torneo' }).click();
 
@@ -549,15 +561,7 @@ test('authors a three-stage tournament with a mix of allocation modes, and every
   await expect(page.getByRole('list', { name: 'Orden de siembra' })).toBeVisible();
 });
 
-/**
- * Instantiates a tournament from a profile carrying per-stage allocation
- * defaults (`profile-builder-wizard.test.tsx` proves the other
- * half of this journey — declaring an allocation default and having it land
- * in the authored document — directly against `ProfileBuilderWizard`; this
- * test proves the receiving side, `TournamentSetupWizard`'s read-only
- * preview and verbatim submission, through the real route).
- */
-test('instantiates a tournament from a profile, previewing its stages read-only and submitting them verbatim', async ({
+test('instantiates a tournament from a profile in Step 1, previewing its stages read-only in Step 3 and submitting them verbatim', async ({
   page,
 }) => {
   const compatibleProfile = {
@@ -584,14 +588,17 @@ test('instantiates a tournament from a profile, previewing its stages read-only 
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await page.getByLabel('Nombre').fill('Copa Desde Perfil');
-  await page.getByLabel('Alias').fill('copa-desde-perfil');
-  await continueWithNoMinors(page);
+  // Step 1: pick the template card (shows stage chain preview)
+  await expect(page.getByText('Grupos → Final')).toBeVisible();
+  await page.getByRole('radio', { name: /Grupos y Final/ }).check();
   await page.getByRole('button', { name: 'Continuar' }).click();
 
-  await page.getByLabel('Perfil de competición').selectOption('profile-001');
+  // Step 2: identity & capacity
+  await fillIdentityStep(page, 'Copa Desde Perfil', { capacity: '16' });
+  await page.getByRole('button', { name: 'Continuar' }).click();
 
-  // Read-only preview: both of the profile's own stages are shown, but not editable.
+  // Step 3: read-only preview of profile stages with capacity 16
+  await expect(page.getByTestId('wizard-preview-capacity')).toHaveText('16 participantes');
   const stageNames = page.getByLabel('Nombre de la fase');
   await expect(stageNames).toHaveCount(2);
   await expect(stageNames.nth(0)).toHaveValue('Grupos');
@@ -602,17 +609,7 @@ test('instantiates a tournament from a profile, previewing its stages read-only 
   await expect(page.getByLabel('Sembrado').nth(0)).toBeDisabled();
   await expect(page.getByLabel('Sembrado').nth(1)).toHaveValue('weighted');
 
-  // Clearing the profile restores the single editable default stage.
-  await page.getByLabel('Perfil de competición').selectOption('');
-  await expect(page.getByLabel('Nombre de la fase')).toHaveCount(1);
-  await expect(page.getByLabel('Nombre de la fase')).toBeEnabled();
-
-  // Re-select it for submission.
-  await page.getByLabel('Perfil de competición').selectOption('profile-001');
-
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  // Step 4: review & create
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Crear torneo' }).click();
 
@@ -626,8 +623,6 @@ test('instantiates a tournament from a profile, previewing its stages read-only 
         body: expect.objectContaining({
           profileId: 'profile-001',
           profileVersion: '1.0.0',
-          // The wizard submits the profile's own declared stages verbatim —
-          // the read-only preview and the request never disagree.
           stages: compatibleProfile.stages,
         }),
       }),
@@ -643,12 +638,20 @@ test('shows no initial validation, then explains blocked tournament wizard progr
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
+  const activeStep = page.locator('.cl-badge[data-state="active"]');
+  await expect(activeStep).toHaveText('1');
+  await expect(activeStep).toHaveAttribute('aria-current', 'step');
+
   const continueButton = page.getByRole('button', { name: 'Continuar' });
+  await expect(continueButton).toBeEnabled();
+  await continueButton.click();
+
+  await expect(activeStep).toHaveText('2');
   await expect(continueButton).toBeDisabled();
   await expect(page.locator('#wizard-problems')).toHaveCount(0);
   await expect(continueButton).not.toHaveAttribute('aria-describedby', 'wizard-problems');
 
-  const nameInput = page.getByLabel('Nombre');
+  const nameInput = page.getByLabel(/^Nombre/);
   await nameInput.focus();
   await nameInput.blur();
   await expect(continueButton).toHaveAttribute('aria-describedby', 'wizard-problems');
@@ -656,17 +659,7 @@ test('shows no initial validation, then explains blocked tournament wizard progr
   const buttonBox = await continueButton.boundingBox();
   expect(buttonBox?.height).toBeGreaterThanOrEqual(44);
 
-  const activeStep = page.locator('.cl-badge[data-state="active"]');
-  await expect(activeStep).toHaveText('1');
-  await expect(activeStep).toHaveAttribute('aria-current', 'step');
-
   await nameInput.fill('Copa Progreso');
-  await page.getByLabel('Alias').fill('copa-progreso');
-  await continueButton.click();
-  await expect(activeStep).toHaveText('2');
-  await expect(continueButton).toBeDisabled();
-  await expect(page.locator('#wizard-problems')).toHaveCount(0);
-
   const noMinors = page.getByRole('radio', {
     name: 'No, este torneo no tiene participantes menores de edad',
   });
@@ -692,18 +685,19 @@ test('completes tournament authoring via keyboard and without overflow at 375px'
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  // Assert no body horizontal overflow on initial step
   const overflowStep1 = await page.evaluate(
     () => document.body.scrollWidth <= document.documentElement.clientWidth,
   );
   expect(overflowStep1).toBe(true);
 
-  // Step 1 (name & alias)
-  await page.getByLabel('Nombre').fill('Copa Teclado');
-  await page.getByLabel('Alias').fill('copa-teclado');
+  // Step 1 (discipline & template)
+  await expect(page.getByRole('radiogroup', { name: 'Elegí la disciplina' })).toBeVisible();
   await page.getByRole('button', { name: 'Continuar' }).click();
 
-  // Step 2 (privacy)
+  // Step 2 (identity, capacity & minors)
+  await page.getByLabel(/^Nombre/).fill('Copa Teclado');
+  await page.getByLabel('Región').fill('Mendoza');
+  await page.getByLabel('Capacidad').fill('8');
   const noMinors = page.getByRole('radio', {
     name: 'No, este torneo no tiene participantes menores de edad',
   });
@@ -712,33 +706,17 @@ test('completes tournament authoring via keyboard and without overflow at 375px'
   await expect(noMinors).toBeChecked();
   await page.getByRole('button', { name: 'Continuar' }).click();
 
-  // Step 3 (discipline)
-  await expect(page.getByLabel('Disciplina')).toBeVisible();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-
-  // Step 4 (format & profile)
+  // Step 3 (stages & rules)
   await expect(page.getByLabel('Formato de la fase')).toBeVisible();
+  await expect(page.getByTestId('wizard-preview-capacity')).toHaveText('8 participantes');
   await page.getByRole('button', { name: 'Continuar' }).click();
 
-  // Step 5 (discipline rules)
-  await page.getByRole('button', { name: 'Continuar' }).click();
-
-  // Step 6 (rules)
-  await expect(page.getByLabel('Agregar regla para cada evento registrado')).toBeVisible();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-
-  // Step 7 (window)
-  await page.getByLabel('Región').fill('Mendoza');
-  await page.getByLabel('Capacidad').fill('8');
-  await page.getByRole('button', { name: 'Continuar' }).click();
-
-  // Step 8 (summary), including the privacy decision made on step 2.
-  await expect(page.getByRole('heading', { name: 'Privacidad' })).toBeVisible();
+  // Step 4 (registration & review)
+  await expect(page.getByRole('heading', { name: 'Resumen del torneo' })).toBeVisible();
   await page.getByRole('button', { name: 'Crear torneo' }).click();
 
   await expect(page.getByText('Torneo creado: copa-teclado')).toBeVisible();
 
-  // Assert no body horizontal overflow after completion
   const overflowFinal = await page.evaluate(
     () => document.body.scrollWidth <= document.documentElement.clientWidth,
   );
@@ -754,18 +732,9 @@ test('explains every decision on every wizard step, reachable by keyboard with n
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await page.getByLabel('Nombre').fill('Copa Explicada');
-  await page.getByLabel('Alias').fill('copa-explicada');
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page
-    .getByRole('radio', { name: 'No, este torneo no tiene participantes menores de edad' })
-    .check();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-
-  // Discipline step: the decision hint is bound to the control via
-  // aria-describedby and visible without any hover or pointer interaction.
-  const disciplineSelect = page.getByLabel('Disciplina');
-  const disciplineHintId = await disciplineSelect.getAttribute('aria-describedby');
+  // Step 1: discipline hint bound via aria-describedby
+  const disciplineGroup = page.getByRole('radiogroup', { name: 'Elegí la disciplina' });
+  const disciplineHintId = await disciplineGroup.getAttribute('aria-describedby');
   expect(disciplineHintId).toBeTruthy();
   await expect(page.locator(`#${disciplineHintId}`)).toBeVisible();
   await expect(page.locator(`#${disciplineHintId}`)).toHaveText(
@@ -774,20 +743,7 @@ test('explains every decision on every wizard step, reachable by keyboard with n
 
   await page.getByRole('button', { name: 'Continuar' }).click();
 
-  // Format step: the field-level hint and the reversibility-free (safe by
-  // default here) explanation are both present without opening the select.
-  const formatSelect = page.getByLabel('Formato de la fase');
-  const formatHintId = await formatSelect.getAttribute('aria-describedby');
-  expect(formatHintId).toBeTruthy();
-  await expect(page.locator(`#${formatHintId}`)).toContainText(
-    'Decide cómo se generan los cruces y cómo avanzan los participantes.',
-  );
-
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-
-  // Window step: region and capacity each carry their own reachable hint.
+  // Step 2: region and capacity each carry their own reachable hint
   const regionInput = page.getByLabel('Región');
   const regionHintId = await regionInput.getAttribute('aria-describedby');
   await expect(page.locator(`#${regionHintId}`)).toBeVisible();
@@ -795,6 +751,17 @@ test('explains every decision on every wizard step, reachable by keyboard with n
   const capacityInput = page.getByLabel('Capacidad');
   const capacityHintId = await capacityInput.getAttribute('aria-describedby');
   await expect(page.locator(`#${capacityHintId}`)).toBeVisible();
+
+  await fillIdentityStep(page, 'Copa Explicada');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+
+  // Step 3: format hint reachable via aria-describedby
+  const formatSelect = page.getByLabel('Formato de la fase');
+  const formatHintId = await formatSelect.getAttribute('aria-describedby');
+  expect(formatHintId).toBeTruthy();
+  await expect(page.locator(`#${formatHintId}`)).toContainText(
+    'Decide cómo se generan los cruces y cómo avanzan los participantes.',
+  );
 });
 
 test('states a blocked_after_results decision cannot change after the first result before it is chosen', async ({
@@ -806,27 +773,21 @@ test('states a blocked_after_results decision cannot change after the first resu
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await page.getByLabel('Nombre').fill('Copa Bloqueada');
-  await page.getByLabel('Alias').fill('copa-bloqueada');
-  await continueWithNoMinors(page);
-  await page.getByRole('button', { name: 'Continuar' }).click();
-
-  // The organizer has not chosen a format yet — the wizard states the
-  // consequence up front, before the field is even touched.
-  const formatSelect = page.getByLabel('Formato de la fase');
-  const formatHintId = await formatSelect.getAttribute('aria-describedby');
-  await expect(page.locator(`#${formatHintId}`)).toContainText(
-    'Esto no se puede cambiar una vez que existe un resultado; usá el flujo de corrección auditado en su lugar.',
-  );
-
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  await continueFromStep1(page);
 
   const capacityInput = page.getByLabel('Capacidad');
   const capacityHintId = await capacityInput.getAttribute('aria-describedby');
   await expect(page.locator(`#${capacityHintId}`)).toContainText(
     'Cambiar esto después de generar los cruces los invalida y los regenera.',
+  );
+
+  await fillIdentityStep(page, 'Copa Bloqueada');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+
+  const formatSelect = page.getByLabel('Formato de la fase');
+  const formatHintId = await formatSelect.getAttribute('aria-describedby');
+  await expect(page.locator(`#${formatHintId}`)).toContainText(
+    'Esto no se puede cambiar una vez que existe un resultado; usá el flujo de corrección auditado en su lugar.',
   );
 });
 
@@ -840,17 +801,16 @@ test('shows a named backend rule refusal without replacing it with a generic err
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await page.getByLabel('Nombre').fill('Copa Regla Inválida');
-  await page.getByLabel('Alias').fill('copa-regla-invalida');
-  await continueWithNoMinors(page);
+  await continueFromStep1(page);
+  await fillIdentityStep(page, 'Copa Regla Inválida', { alias: 'copa-regla-invalida' });
   await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByLabel('Agregar regla para cada evento registrado').check();
-  await page.getByLabel('Acción').selectOption('notify');
-  await page.getByLabel('Notification title *').fill('Actualización');
-  await page.getByLabel('Notification message *').fill('Evento');
-  await page.getByRole('button', { name: 'Continuar' }).click();
+
+  await page.getByTestId('wizard-advanced-rules-disclosure').locator('summary').click();
+  await page.getByRole('button', { name: '+ Nueva regla' }).click();
+  await page.getByRole('button', { name: '+ Agregar acción' }).click();
+  await page.getByLabel('Acción', { exact: true }).selectOption('notify');
+  await page.getByLabel('Notification title').fill('Actualización');
+  await page.getByLabel('Notification message').fill('Evento');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Crear torneo' }).click();
 
@@ -945,7 +905,7 @@ test('revokes an expanded registration from the review queue', async ({ page }) 
     );
 });
 
-test('previews first stage structure on the format step and updates on format change without reload', async ({
+test('previews first stage structure on Step 3 and updates on format change without reload', async ({
   page,
 }) => {
   await mockControlApi(page, { disciplines: disciplineWithBothFormatsFixture });
@@ -954,9 +914,8 @@ test('previews first stage structure on the format step and updates on format ch
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await page.getByLabel('Nombre').fill('Apertura Preview Test');
-  await page.getByLabel('Alias').fill('apertura-preview-test');
-  await continueWithNoMinors(page);
+  await continueFromStep1(page);
+  await fillIdentityStep(page, 'Apertura Preview Test');
   await page.getByRole('button', { name: 'Continuar' }).click();
 
   const preview = page.getByTestId('stage-structure-preview');
@@ -974,7 +933,7 @@ test('previews first stage structure on the format step and updates on format ch
   await expect(preview.locator('.cl-match-card--skeleton')).toHaveCount(0);
 });
 
-test('setting registration capacity updates preview entrant count and removes illustrative label', async ({
+test('setting registration capacity in Step 2 updates Step 3 preview entrant count immediately', async ({
   page,
 }) => {
   await mockControlApi(page, { disciplines: disciplineWithBothFormatsFixture });
@@ -983,25 +942,11 @@ test('setting registration capacity updates preview entrant count and removes il
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await page.getByLabel('Nombre').fill('Apertura Capacity Test');
-  await page.getByLabel('Alias').fill('apertura-capacity-test');
-  await continueWithNoMinors(page);
+  await continueFromStep1(page);
+  await fillIdentityStep(page, 'Apertura Capacity Test', { capacity: '4' });
   await page.getByRole('button', { name: 'Continuar' }).click();
 
   await page.locator('#stage-1-format').selectOption('single-elimination');
-  await expect(page.getByTestId('wizard-preview-demonstration')).toBeVisible();
-  await expect(page.locator('.cl-bracket-node__title-skeleton')).toHaveCount(7);
-
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-
-  await page.getByLabel('Capacidad').fill('4');
-
-  await page.getByRole('button', { name: 'Volver' }).click();
-  await page.getByRole('button', { name: 'Volver' }).click();
-  await page.getByRole('button', { name: 'Volver' }).click();
-
   await expect(page.getByTestId('wizard-preview-demonstration')).not.toBeVisible();
 
   const capacityLabel = page.getByTestId('wizard-preview-capacity');
@@ -1022,9 +967,8 @@ test('declares a stage zone plan with a league zone overriding the stage format'
   await page.goto(loginCallbackUrl());
   await page.waitForURL(`**${target}`);
 
-  await page.getByLabel('Nombre').fill('Copa Zonas');
-  await page.getByLabel('Alias').fill('copa-zonas');
-  await continueWithNoMinors(page);
+  await continueFromStep1(page);
+  await fillIdentityStep(page, 'Copa Zonas', { alias: 'copa-zonas' });
   await page.getByRole('button', { name: 'Continuar' }).click();
 
   await page.getByLabel('Formato de la fase').selectOption('single-elimination');
@@ -1035,9 +979,6 @@ test('declares a stage zone plan with a league zone overriding the stage format'
   await page.getByLabel('Nombre de la zona').nth(1).fill('Liga');
   await page.getByLabel('Formato de la zona').nth(1).selectOption('round-robin');
 
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(
     page.getByText('Zonas: Copa Oro (Eliminación directa) y Liga (Todos contra todos)'),
@@ -1062,3 +1003,137 @@ test('declares a stage zone plan with a league zone overriding the stage format'
       }),
     );
 });
+
+for (const viewport of [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'mobile', width: 375, height: 812 },
+]) {
+  test(`grows multi-condition and ordered multi-action rules in wizard (${viewport.name})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const richVocabulary = {
+      hooks: ['event.recorded'],
+      entries: [
+        {
+          kind: 'condition',
+          type: 'event_is',
+          description: 'Tipo de evento',
+          phraseTemplate: 'evento es {{code}}',
+          authoring: {
+            parameters: [
+              {
+                name: 'code',
+                description: 'Código',
+                required: true,
+                parameterTypes: ['simple_select'],
+                allowExpression: false,
+                valueSchema: { enum: ['gol', 'roja'] },
+              },
+            ],
+          },
+        },
+        {
+          kind: 'condition',
+          type: 'minute_after',
+          description: 'Desde el minuto',
+          phraseTemplate: 'minuto >= {{minute}}',
+          authoring: {
+            parameters: [
+              {
+                name: 'minute',
+                description: 'Minuto',
+                required: true,
+                parameterTypes: ['simple_number'],
+                allowExpression: false,
+                valueSchema: { type: 'number', minimum: 0 },
+              },
+            ],
+          },
+        },
+        ...hookVocabularyFixture.entries,
+        {
+          kind: 'action',
+          type: 'audit',
+          description: 'Registrar auditoría',
+          phraseTemplate: 'Registrar auditoría',
+        },
+      ],
+    };
+    await mockControlApi(page, { hookVocabulary: richVocabulary });
+    const target = '/control/liga-mendocina/tournaments/new';
+    await seedLoginTransaction(page, target);
+    await page.goto(loginCallbackUrl());
+    await page.waitForURL(`**${target}`);
+
+    await continueFromStep1(page);
+    await fillIdentityStep(page, `Copa Dinámica ${viewport.name}`, {
+      alias: `copa-dinamica-${viewport.name}`,
+    });
+    await page.getByRole('button', { name: 'Continuar' }).click();
+
+    await page.getByTestId('wizard-advanced-rules-disclosure').locator('summary').click();
+    await page.getByRole('button', { name: '+ Nueva regla' }).click();
+    await page.getByRole('button', { name: '+ Agregar condición' }).click();
+    await page.getByRole('button', { name: '+ Agregar condición' }).click();
+    const conditionSelects = page.getByLabel('Condición', { exact: true });
+    await conditionSelects.nth(0).selectOption('event_is');
+    await page.getByLabel('Código').selectOption('roja');
+    await conditionSelects.nth(1).selectOption('minute_after');
+    await page.getByLabel('Minuto').fill('80');
+
+    await page.getByRole('button', { name: '+ Agregar acción' }).click();
+    await page.getByRole('button', { name: '+ Agregar acción' }).click();
+    const actionSelects = page.getByLabel('Acción', { exact: true });
+    await actionSelects.nth(0).selectOption('notify');
+    await page.getByLabel('Notification title').fill('Expulsión');
+    await page.getByLabel('Notification message').fill('Minuto 80');
+    await actionSelects.nth(1).selectOption('audit');
+    await page.getByRole('button', { name: 'Mover acción hacia arriba' }).nth(1).click();
+
+    await expect(
+      page
+        .getByText('evento es roja Y minuto >= 80 → Registrar auditoría; Notify: Expulsión')
+        .first(),
+    ).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(false);
+
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Crear torneo' }).click();
+
+    await expect(page.getByText(`Torneo creado: copa-dinamica-${viewport.name}`)).toBeVisible();
+    await expect
+      .poll(() => capturedRequests(page))
+      .toContainEqual(
+        expect.objectContaining({
+          url: '/api/organizations/liga-mendocina/tournaments',
+          method: 'POST',
+          body: expect.objectContaining({
+            customScripts: [
+              expect.objectContaining({
+                hook: 'event.recorded',
+                script: expect.objectContaining({
+                  rules: [
+                    expect.objectContaining({
+                      conditions: [
+                        expect.objectContaining({ type: 'event_is' }),
+                        expect.objectContaining({ type: 'minute_after' }),
+                      ],
+                      actions: [
+                        expect.objectContaining({ type: 'audit' }),
+                        expect.objectContaining({ type: 'notify' }),
+                      ],
+                    }),
+                  ],
+                }),
+              }),
+            ],
+          }),
+        }),
+      );
+  });
+}

@@ -155,6 +155,46 @@ async function mockApi(page: Page): Promise<{ readonly createdVenues: Venue[] }>
         },
       };
     }
+    if (url === `${orgPath}/tournaments/apertura-2026/settings`) {
+      return { body: { name: 'Apertura 2026', featured: false } };
+    }
+    if (url === `${orgPath}/tournaments/apertura-2026/stages`) {
+      return {
+        body: [
+          {
+            stageId: 'stage-1',
+            seasonId: 'season-1',
+            number: 1,
+            name: 'Fase de grupos',
+            format: 'round-robin',
+            seeded: true,
+            resolvedMatches: 4,
+            totalMatches: 10,
+            unscheduledMatches: 2,
+            qualificationPending: false,
+          },
+          {
+            stageId: 'stage-2',
+            seasonId: 'season-1',
+            number: 2,
+            name: 'Playoffs',
+            format: 'single-elimination',
+            seeded: false,
+            resolvedMatches: 0,
+            totalMatches: 0,
+            unscheduledMatches: 0,
+            qualificationPending: false,
+          },
+        ],
+      };
+    }
+    if (url === `${orgPath}/tournaments/apertura-2026/registrations?status=pending`) {
+      return {
+        body: [
+          { entrantId: 'e-1', tournamentId: 't-1', status: 'pending', displayName: 'Club Sur' },
+        ],
+      };
+    }
     if (url.startsWith(`${orgPath}/audit-trail`)) {
       return {
         body: {
@@ -205,40 +245,57 @@ const SCREENS = [
   ['analytics', `/control/${ORG_ALIAS}/analytics`],
   ['audit trail', `/control/${ORG_ALIAS}/audit-trail`],
   ['preferences', `/control/${ORG_ALIAS}/organization`],
+  ['tournament hub', `/control/${ORG_ALIAS}/tournaments/apertura-2026`],
 ] as const;
 
+async function navigateInControl(page: Page, target: string): Promise<void> {
+  const previousTitle = await page.title();
+  await page.evaluate((nextPath) => {
+    history.pushState({}, '', nextPath);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, target);
+  await expect.poll(() => new URL(page.url()).pathname).toBe(target);
+  await expect.poll(() => page.title()).not.toBe(previousTitle);
+}
+
 for (const language of LANGUAGES) {
-  for (const [screen, target] of SCREENS) {
-    for (const [viewportName, viewport] of VIEWPORTS) {
-      test(`the ${screen} screen has no horizontal page overflow and passes the axe scan at ${viewportName} width in ${language}`, async ({
-        page,
-      }) => {
-        await mockApi(page);
-        await page.setViewportSize(viewport);
-        await open(page, target, language);
-        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-        await expect(page.locator('main')).not.toContainText('Loading');
+  for (const [viewportName, viewport] of VIEWPORTS) {
+    test(`operations screens have no overflow and pass axe at ${viewportName} width in ${language}`, async ({
+      page,
+    }) => {
+      await mockApi(page);
+      await page.setViewportSize(viewport);
+      await open(page, SCREENS[0][1], language);
 
-        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-        expect(scrollWidth).toBeLessThanOrEqual(viewport.width);
+      for (const [index, [screen, target]] of SCREENS.entries()) {
+        await test.step(`${screen} (${viewportName}, ${language})`, async () => {
+          if (index > 0) await navigateInControl(page, target);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await expect(page.locator('main')).not.toContainText('Loading');
 
-        // Roles, audit and analytics stack their rows on a phone: nothing scrolls sideways and
-        // no word breaks in the middle.
-        if (viewportName === 'mobile') {
-          await expectTablesFitTheirFrame(page, 'stacked');
-          await expectNoBrokenWords(page, '.cl-data-table');
-        }
+          const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+          expect.soft(scrollWidth).toBeLessThanOrEqual(viewport.width);
 
-        const { violations } = await new AxeBuilder({ page }).analyze();
-        expect(
-          violations.map(({ id, impact, nodes }) => ({
-            id,
-            impact,
-            targets: nodes.map(({ target: node }) => node),
-          })),
-        ).toEqual([]);
-      });
-    }
+          // Roles, audit and analytics stack their rows on a phone: nothing scrolls sideways and
+          // no word breaks in the middle.
+          if (viewportName === 'mobile') {
+            await expectTablesFitTheirFrame(page, 'stacked');
+            await expectNoBrokenWords(page, '.cl-data-table');
+          }
+
+          const { violations } = await new AxeBuilder({ page }).analyze();
+          expect
+            .soft(
+              violations.map(({ id, impact, nodes }) => ({
+                id,
+                impact,
+                targets: nodes.map(({ target: node }) => node),
+              })),
+            )
+            .toEqual([]);
+        });
+      }
+    });
   }
 }
 

@@ -8,7 +8,7 @@ export const prerender = false;
 
 const locale: SupportedLanguage = 'es';
 const intl = publicIntl(locale);
-const organizations = (await fetchOrganizations()) ?? [];
+const organizations = (await fetchOrganizations().catch(() => undefined)) ?? [];
 ---
 
 <PublicHomeLayout locale={locale} intl={intl} organizations={organizations} />

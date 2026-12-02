@@ -358,3 +358,21 @@ Reopening SHALL be refused as a bad-request error when the reason is empty, when
 
 - **WHEN** an operator reopens a running or paused segment
 - **THEN** the request is refused as a bad-request error and the segment's state is unchanged
+
+### Requirement: Match-control and report routes verify match ownership inside the addressed tournament
+Every endpoint under `/organizations/:organizationAlias/tournaments/:tournamentAlias/matches/:matchId/**` and match-scoped report endpoints SHALL verify that `matchId` belongs to a stage and season of the resolved `tournamentId` before performing any read, idempotency replay, or mutation. A `matchId` belonging to another tournament or organization SHALL return `404 Not Found`.
+
+#### Scenario: Cross-organization match command rejected with 404
+- **WHEN** an administrator of Organization A invokes `POST /organizations/org-a/tournaments/tour-a/matches/{matchInOrgB}/commands/start`
+- **THEN** `apps/api` responds `404 Not Found` and leaves `{matchInOrgB}` unmodified
+
+#### Scenario: Cross-tournament console read rejected with 404
+- **WHEN** a `tournament-admin` scoped to `tour-a` invokes `GET /organizations/org-a/tournaments/tour-a/matches/{matchInTourB}/console`
+- **THEN** `apps/api` responds `404 Not Found` and discloses no roster, event, or clock state from `{matchInTourB}`
+
+### Requirement: Authorization runs strictly before idempotency replay
+Match-control handlers SHALL evaluate match-scoped authorization (`enforceMatchCommand`) before checking or replaying cached responses from `MatchCommandIdempotencyRepository`.
+
+#### Scenario: Unauthorized caller cannot replay stored command response via known Idempotency-Key
+- **WHEN** a caller lacking the required match capability submits a command with a previously recorded `Idempotency-Key`
+- **THEN** `apps/api` responds `403 Forbidden` and does not return the stored `MatchStateResponse` or `MatchConsoleResponse`

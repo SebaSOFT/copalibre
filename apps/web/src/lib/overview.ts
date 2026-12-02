@@ -118,7 +118,7 @@ export interface RulesetFieldView {
 import type {
   PublicOverviewStageResponse,
   PublicTournamentWinnerZoneResponse,
-} from '@copalibre/api/src/dto/public-tournament.dto.js';
+} from '@copalibre/contracts';
 
 /** A venue holding a published match: only its public fields. */
 export interface OverviewVenue {

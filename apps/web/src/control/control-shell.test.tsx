@@ -109,7 +109,10 @@ describe('the control shell', () => {
     // are.
     const active = screen.getByRole('link', { name: 'Panel' });
     const other = screen.getByRole('link', { name: 'Clubes' });
-    expect(active.getAttribute('style')).not.toBe(other.getAttribute('style'));
+    expect(active.getAttribute('aria-current')).toBe('page');
+    expect(other.getAttribute('aria-current')).toBeNull();
+    expect(active.classList.contains('cl-control__nav-link--active')).toBe(true);
+    expect(other.classList.contains('cl-control__nav-link--active')).toBe(false);
   });
 
   it('links to the matching help page, in a new tab that never loses in-progress work', () => {
@@ -542,13 +545,11 @@ describe('the wizard beyond the first step', () => {
   it('carries the chosen discipline’s version and resets the format with it', () => {
     render(withIntl(<TournamentSetupWizard disciplines={DISCIPLINES} onSubmit={() => {}} />));
 
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Verano' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-verano' } });
-    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
-    fireEvent.click(screen.getByLabelText('No, this tournament has no minor participants'));
+    fireEvent.click(screen.getByRole('radio', { name: /Natación/i }));
     fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
 
-    fireEvent.change(screen.getByLabelText('Discipline'), { target: { value: 'd-swimming' } });
+    fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: 'Copa Verano' } });
+    fireEvent.click(screen.getByLabelText('No, this tournament has no minor participants'));
     fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
 
     // Changing the discipline must not carry the previous discipline's format
@@ -559,18 +560,17 @@ describe('the wizard beyond the first step', () => {
   it('goes back without losing what was typed', () => {
     render(withIntl(<TournamentSetupWizard disciplines={DISCIPLINES} onSubmit={() => {}} />));
 
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Verano' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-verano' } });
     fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
+    fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: 'Copa Verano' } });
     fireEvent.click(screen.getByLabelText('No, this tournament has no minor participants'));
     fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
     fireEvent.click(screen.getByRole('button', { name: /Back/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Back/i }));
 
-    expect(screen.getByLabelText('Name')).toHaveProperty('value', 'Copa Verano');
+    expect(screen.getByLabelText(/^Name/i)).toHaveProperty('value', 'Copa Verano');
+    expect(screen.getByTestId('wizard-url-preview').textContent).toContain('copa-verano');
   });
 
-  it('submits the window toggles the check-in lock later reads', async () => {
+  it('submits the registration toggles the check-in lock later reads', async () => {
     const submitted: unknown[] = [];
     render(
       withIntl(
@@ -581,19 +581,14 @@ describe('the wizard beyond the first step', () => {
       ),
     );
 
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Verano' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-verano' } });
     fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
+    fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: 'Copa Verano' } });
+    fireEvent.change(screen.getByLabelText('Capacity'), { target: { value: '16' } });
     fireEvent.click(screen.getByLabelText('No, this tournament has no minor participants'));
     fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
     fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
 
-    fireEvent.change(screen.getByLabelText('Capacity'), { target: { value: '16' } });
     fireEvent.click(screen.getByLabelText(/Requires check-in/i));
-    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
     fireEvent.click(screen.getByRole('button', { name: /Create/i }));
 
     await waitFor(() => expect(submitted).toHaveLength(1));
@@ -601,6 +596,7 @@ describe('the wizard beyond the first step', () => {
       alias: 'copa-verano',
       descriptorVersion: '1.2.0',
       requiresCheckIn: true,
+      capacity: 16,
     });
   });
 });

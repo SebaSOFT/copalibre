@@ -1,6 +1,6 @@
 {
   "name": "@copalibre/domain",
-  "version": "2.0.1",
+  "version": "2.0.5",
   "private": true,
   "license": "AGPL-3.0-only",
   "main": "dist/index.js",
@@ -28,7 +28,6 @@
     "ts-jest": "^29.4.15"
   },
   "dependencies": {
-    "@copalibre/object-storage": "workspace:^",
     "ajv": "^8.20.0",
     "csv-parse": "^7.0.3",
     "csv-stringify": "^6.9.0",

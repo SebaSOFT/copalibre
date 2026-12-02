@@ -1,5 +1,9 @@
 import { checkReadinessAgainst } from '../test-support/readiness-probe.js';
-import { createScratchDatabase, type ScratchDatabase } from '../test-support/scratch-database.js';
+import {
+  createMigratedDatabase,
+  createScratchDatabase,
+  type ScratchDatabase,
+} from '../test-support/scratch-database.js';
 import { sql, type Kysely } from 'kysely';
 import {
   createMigrator,
@@ -73,11 +77,9 @@ describe('migrations (integration)', () => {
     await scratch?.drop();
   });
 
-  it('reports no applied version on an unmigrated database', async () => {
+  it('reports null before migrating, applies every migration once, is idempotent on re-run, and rolls back cleanly', async () => {
     await expect(readAppliedSchemaVersion(scratch.db)).resolves.toBeNull();
-  });
 
-  it('applies every migration and records the schema version', async () => {
     const { error, results } = await migrateToLatest(scratch.db);
     expect(error).toBeUndefined();
     expect(results?.every((result) => result.status === 'Success')).toBe(true);
@@ -100,20 +102,12 @@ describe('migrations (integration)', () => {
         'schema_version',
       ]),
     );
-  });
-
-  it('is a no-op when run twice with no new migrations', async () => {
-    await migrateToLatest(scratch.db);
-    const versionAfterFirst = await readAppliedSchemaVersion(scratch.db);
 
     const second = await migrateToLatest(scratch.db);
     expect(second.error).toBeUndefined();
     expect(second.results ?? []).toHaveLength(0);
-    await expect(readAppliedSchemaVersion(scratch.db)).resolves.toBe(versionAfterFirst);
-  });
+    await expect(readAppliedSchemaVersion(scratch.db)).resolves.toBe(EXPECTED_SCHEMA_VERSION);
 
-  it('rolls back the latest migration without disturbing preceding schema', async () => {
-    await migrateToLatest(scratch.db);
     const afterUpTables = await scratch.db.introspection.getTables();
     const afterUp = afterUpTables.map((table) => table.name);
     expect(afterUp).toContain('organizations');
@@ -289,6 +283,15 @@ describe('migrations (integration)', () => {
         expect.arrayContaining([expect.objectContaining({ name: 'deleted_at' })]),
       );
     }
+
+    expect(afterUp).toContain('email_dispatch_secrets');
+
+    const emailDispatchSecretsDown = await migrateDownOneStep(scratch.db);
+    expect(emailDispatchSecretsDown.error).toBeUndefined();
+    await expect(readAppliedSchemaVersion(scratch.db)).resolves.toBe('0049-match-stream-url');
+    expect((await scratch.db.introspection.getTables()).map((t) => t.name)).not.toContain(
+      'email_dispatch_secrets',
+    );
 
     const matchStreamUrlDown = await migrateDownOneStep(scratch.db);
     expect(matchStreamUrlDown.error).toBeUndefined();
@@ -1493,9 +1496,8 @@ describe('api readiness check (integration)', () => {
   });
 
   it('reports ready once the schema matches the expected version', async () => {
-    scratch = await createScratchDatabase('ready-migrated');
+    scratch = await createMigratedDatabase('ready-migrated');
     if (scratch.dialect === 'sqlite') return;
-    await migrateToLatest(scratch.db);
     const report = await checkReadinessAgainst(scratch.connectionString);
     expect(report).toMatchObject({
       ready: true,

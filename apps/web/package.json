@@ -1,6 +1,6 @@
 {
   "name": "@copalibre/web",
-  "version": "2.0.1",
+  "version": "2.0.5",
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
@@ -18,13 +18,13 @@
     "verify:docs": "node -e 'if (![\"1\",\"true\"].includes(process.env.WEB_EXISTING_BUILD)) { const { execSync } = require(\"node:child_process\"); execSync(\"yarn run build\", { stdio: \"inherit\" }); }' && node scripts/verify-help-build.mjs"
   },
   "dependencies": {
-    "@astrojs/check": "^0.9.12",
     "@astrojs/node": "^11.1.14",
     "@astrojs/react": "^7.1.9",
     "@astrojs/starlight": "0.43.2",
     "@cfworker/json-schema": "4.1.6",
     "@copalibre/contracts": "workspace:^",
     "@copalibre/design-tokens": "workspace:^",
+    "@copalibre/domain": "workspace:^",
     "@copalibre/realtime": "workspace:^",
     "@copalibre/routing": "workspace:^",
     "@copalibre/tournament-engine": "workspace:^",
@@ -56,7 +56,7 @@
     "uuid": "^14.0.3"
   },
   "devDependencies": {
-    "@copalibre/domain": "workspace:^",
+    "@astrojs/check": "^0.9.12",
     "@copalibre/rules": "workspace:^",
     "@storybook/react-vite": "10.6.9",
     "@testing-library/dom": "^10.4.2",

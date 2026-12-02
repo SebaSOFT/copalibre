@@ -663,6 +663,21 @@ export class CompetitionRepository {
     return this.matches.findMatch(matchId, uow);
   }
 
+  findMatchInTournament(
+    tournamentId: string,
+    matchId: string,
+    uow?: UnitOfWork,
+  ): Promise<
+    | {
+        readonly match: Match;
+        readonly stageId: string;
+        readonly fixtureId: string;
+      }
+    | undefined
+  > {
+    return this.matches.findMatchInTournament(tournamentId, matchId, uow);
+  }
+
   /** The stages of one edition, in order. */
   listStages(seasonId: string): Promise<readonly Stage[]> {
     return this.stages.listStages(seasonId);

@@ -1,4 +1,9 @@
-import { OutboxRelay, withTransaction, type ClaimedJob } from '@copalibre/persistence';
+import {
+  EmailDispatchSecretRepository,
+  OutboxRelay,
+  withTransaction,
+  type ClaimedJob,
+} from '@copalibre/persistence';
 import { randomUUID } from 'node:crypto';
 import {
   createMigratedDatabase,
@@ -427,12 +432,20 @@ describe('email notifications through the relay (integration)', () => {
     expect(recipients()).toEqual(['Admin2@liga.example', 'admin1@liga.example']);
   });
 
-  it('sends the invitation in the organization language, once, however often the row is delivered', async () => {
+  it('sends the invitation in the organization language, once, and scrubs its dispatch secret', async () => {
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const dispatchId = await withTransaction(scratch.db, (uow) =>
+      new EmailDispatchSecretRepository(scratch.db).store(uow, {
+        kind: 'invitation',
+        secretToken: 'opaque',
+        expiresAt,
+      }),
+    );
     const eventId = await publish('organization.invite.requested', organizationEs, {
       invitationId: randomUUID(),
       recipientEmail: 'new@liga.example',
-      token: 'opaque',
-      expiresAt: '2026-12-01T00:00:00.000Z',
+      dispatchId,
+      expiresAt,
     });
     const job = (await relay.claim({ worker: 'w', limit: 50 })).find(
       (row) => row.eventId === eventId,
@@ -443,12 +456,27 @@ describe('email notifications through the relay (integration)', () => {
 
     expect(sent).toHaveLength(1);
     expect(sent[0]?.subject).toBe('Invitación a CopaLibre');
-    expect(sent[0]?.text).toContain('Esta invitación vence el 30 nov 2026, 21:00 GMT-3.');
     expect(sent[0]?.html).toContain('token=opaque');
     expect(sent[0]?.html).toContain('>Liga &lt;Cuyana&gt;</span>');
+
+    const storedSecret = await scratch.db
+      .selectFrom('email_dispatch_secrets')
+      .select(['secret_token', 'consumed_at'])
+      .where('dispatch_id', '=', dispatchId)
+      .executeTakeFirstOrThrow();
+    expect(storedSecret.secret_token).toBe('');
+    expect(storedSecret.consumed_at).not.toBeNull();
   });
 
-  it('sends the password reset in English with the CopaLibre mark only, once', async () => {
+  it('sends the password reset in English with the CopaLibre mark only, once, and scrubs its dispatch secret', async () => {
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const dispatchId = await withTransaction(scratch.db, (uow) =>
+      new EmailDispatchSecretRepository(scratch.db).store(uow, {
+        kind: 'password-reset',
+        secretToken: 'reset-token',
+        expiresAt,
+      }),
+    );
     // A reset is published under the system organization, which has no `organizations` row, so it
     // reaches the handler directly, as the dispatcher would hand it over. The marker still needs a
     // real outbox row, so one is published under an organization this test then ignores.
@@ -463,8 +491,8 @@ describe('email notifications through the relay (integration)', () => {
       payload: {
         verificationId: randomUUID(),
         recipientEmail: 'operator@liga.example',
-        token: 'reset-token',
-        expiresAt: '2026-12-01T00:00:00.000Z',
+        dispatchId,
+        expiresAt,
       },
       createdAt: new Date().toISOString(),
       attempts: 1,
@@ -479,5 +507,48 @@ describe('email notifications through the relay (integration)', () => {
     expect(sent[0]?.subject).toBe('CopaLibre password reset');
     expect(sent[0]?.html).toContain('alt="CopaLibre" width="40"');
     expect(sent[0]?.html).toContain('token=reset-token');
+
+    const storedSecret = await scratch.db
+      .selectFrom('email_dispatch_secrets')
+      .select(['secret_token', 'consumed_at'])
+      .where('dispatch_id', '=', dispatchId)
+      .executeTakeFirstOrThrow();
+    expect(storedSecret.secret_token).toBe('');
+    expect(storedSecret.consumed_at).not.toBeNull();
+  });
+
+  it('purges expired email dispatch secrets while keeping unconsumed active ones', async () => {
+    const secrets = new EmailDispatchSecretRepository(scratch.db);
+    const expiredId = await withTransaction(scratch.db, (uow) =>
+      secrets.store(uow, {
+        kind: 'password-reset',
+        secretToken: 'expired-token',
+        expiresAt: new Date(Date.now() - 60_000),
+      }),
+    );
+    const activeId = await withTransaction(scratch.db, (uow) =>
+      secrets.store(uow, {
+        kind: 'password-reset',
+        secretToken: 'active-token',
+        expiresAt: new Date(Date.now() + 60_000),
+      }),
+    );
+
+    const purged = await secrets.purgeExpired();
+    expect(purged).toBeGreaterThanOrEqual(1);
+    expect(
+      await scratch.db
+        .selectFrom('email_dispatch_secrets')
+        .select('dispatch_id')
+        .where('dispatch_id', '=', expiredId)
+        .executeTakeFirst(),
+    ).toBeUndefined();
+    expect(
+      await scratch.db
+        .selectFrom('email_dispatch_secrets')
+        .select('dispatch_id')
+        .where('dispatch_id', '=', activeId)
+        .executeTakeFirst(),
+    ).toBeDefined();
   });
 });

@@ -172,7 +172,7 @@ describe('MatchConsolePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Negative' }));
 
     await waitFor(() => expect(requests).toEqual(['clock', 'timer']));
-    expect(screen.queryByText('goal · half 1')).toBeNull();
+    expect(screen.queryByText('Gol · Half 1')).toBeNull();
     expect(
       (screen.getByRole('button', { name: 'Finalize match' }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -358,7 +358,7 @@ describe('MatchConsolePage', () => {
     });
 
     expect(screen.queryByRole('button', { name: 'Gol' })).toBeNull();
-    expect(screen.getByText('goal · Unknown segment')).toBeDefined();
+    expect(screen.getByText('Gol · Unknown segment')).toBeDefined();
   });
 
   it('does not offer finalization for a completed match and records descriptions only when supported', async () => {

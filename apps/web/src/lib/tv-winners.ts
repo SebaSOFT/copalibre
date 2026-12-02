@@ -1,5 +1,5 @@
 import type { SupportedLanguage } from '@copalibre/domain';
-import type { PublicTournamentWinnerZoneResponse } from '@copalibre/api/src/dto/public-tournament.dto.js';
+import type { PublicTournamentWinnerZoneResponse } from '@copalibre/contracts';
 import type { TvWinnerZone } from '../components/tv/tv-types.js';
 import { messages as publicMessages } from './i18n/public-messages.en.js';
 import { publicIntl } from './i18n/public-intl.js';

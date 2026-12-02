@@ -11,6 +11,27 @@ import { fileURLToPath } from 'node:url';
 /** Long enough to name who decided and on what evidence, short enough not to demand an essay. */
 export const MINIMUM_REASON_LENGTH = 60;
 
+function isValidTimestamp(value) {
+  return typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Date.parse(value));
+}
+
+function rationaleProblems(label, record) {
+  const problems = [];
+  if (!record || typeof record !== 'object') {
+    problems.push(`${label} has no rationale record (expected reason and createdAt)`);
+    return problems;
+  }
+  if (typeof record.reason !== 'string' || record.reason.trim().length < MINIMUM_REASON_LENGTH) {
+    problems.push(
+      `${label} has no reason of at least ${MINIMUM_REASON_LENGTH} characters: say who decided and on what evidence`,
+    );
+  }
+  if (!isValidTimestamp(record.createdAt)) {
+    problems.push(`${label} records no valid createdAt timestamp`);
+  }
+  return problems;
+}
+
 /** Each way an `ignoreValues` entry fails to be a recorded decision, naming it for the reader. */
 export function problemsWith(entry, index) {
   const label = `ignoreValues[${index}] (${entry.rule ?? 'no rule'}${
@@ -25,7 +46,7 @@ export function problemsWith(entry, index) {
       `${label} has no reason of at least ${MINIMUM_REASON_LENGTH} characters: say who decided and on what evidence`,
     );
   }
-  if (typeof entry.createdAt !== 'string' || entry.createdAt.trim() === '') {
+  if (!isValidTimestamp(entry.createdAt)) {
     problems.push(`${label} records no createdAt`);
   }
   const files = Array.isArray(entry.files) ? entry.files : [];
@@ -37,10 +58,56 @@ export function problemsWith(entry, index) {
 
 /** Every problem in a parsed `.impeccable/config.json`, in entry order. */
 export function configProblems(config) {
-  const entries = config?.detector?.ignoreValues;
-  if (entries === undefined) return [];
-  if (!Array.isArray(entries)) return ['detector.ignoreValues is not a list'];
-  return entries.flatMap((entry, index) => problemsWith(entry, index));
+  const detector = config?.detector;
+  if (!detector || typeof detector !== 'object') return [];
+
+  const problems = [];
+  const entries = detector.ignoreValues;
+  if (entries !== undefined) {
+    if (!Array.isArray(entries)) {
+      problems.push('detector.ignoreValues is not a list');
+    } else {
+      problems.push(...entries.flatMap((entry, index) => problemsWith(entry, index)));
+    }
+  }
+
+  const ignoreFiles = detector.ignoreFiles;
+  if (ignoreFiles !== undefined) {
+    if (!Array.isArray(ignoreFiles)) {
+      problems.push('detector.ignoreFiles is not a list');
+    } else {
+      const reasons = detector.ignoreFileReasons ?? {};
+      for (let index = 0; index < ignoreFiles.length; index += 1) {
+        const file = ignoreFiles[index];
+        const label = `ignoreFiles[${index}] (${typeof file === 'string' ? file : 'invalid'})`;
+        if (typeof file !== 'string' || file.trim() === '') {
+          problems.push(`${label} must be a non-empty file path string`);
+          continue;
+        }
+        problems.push(...rationaleProblems(label, reasons[file]));
+      }
+    }
+  }
+
+  const ignoreRules = detector.ignoreRules;
+  if (ignoreRules !== undefined) {
+    if (!Array.isArray(ignoreRules)) {
+      problems.push('detector.ignoreRules is not a list');
+    } else {
+      const reasons = detector.ignoreRuleReasons ?? {};
+      for (let index = 0; index < ignoreRules.length; index += 1) {
+        const rule = ignoreRules[index];
+        const label = `ignoreRules[${index}] (${typeof rule === 'string' ? rule : 'invalid'})`;
+        if (typeof rule !== 'string' || rule.trim() === '') {
+          problems.push(`${label} must be a non-empty rule id string`);
+          continue;
+        }
+        problems.push(...rationaleProblems(label, reasons[rule]));
+      }
+    }
+  }
+
+  return problems;
 }
 
 function main() {
@@ -55,8 +122,11 @@ function main() {
     process.exitCode = 1;
     return;
   }
+  const valueCount = config.detector?.ignoreValues?.length ?? 0;
+  const fileCount = config.detector?.ignoreFiles?.length ?? 0;
+  const ruleCount = config.detector?.ignoreRules?.length ?? 0;
   process.stdout.write(
-    `Detector exceptions OK: ${config.detector?.ignoreValues?.length ?? 0} entries, each with a reason.\n`,
+    `Detector exceptions OK: ${valueCount} ignoreValues, ${fileCount} ignoreFiles, ${ruleCount} ignoreRules, each with a reason.\n`,
   );
 }
 

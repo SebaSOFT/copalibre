@@ -13,7 +13,12 @@ import { EntrantName } from '../atoms/EntrantName.tsx';
 import EmblemImage from '../atoms/EmblemImage.astro';
 import { Popover } from '../atoms/Popover.tsx';
 import { ResponsivePlayerName } from '../atoms/ResponsivePlayerName.tsx';
-import { deriveStandingsView, type StandingsTableProps } from './standings-table-model.ts';
+import {
+  deriveStandingsView,
+  standingsCellClass,
+  standingsHeaderClass,
+  type StandingsTableProps,
+} from './standings-table-model.ts';
 
 type Props = StandingsTableProps;
 
@@ -218,18 +223,16 @@ const {
                   {displayColumns.map((column, columnIndex) => {
                     const { label, hint } = hints[columnIndex] ?? { label: '' };
                     const bubbleId = `column-hint-${idPrefix}-${column.code}`;
-                    const columnAriaSort = isSortableColumn(column.code)
-                      ? column.code === initialSortColumnCode
-                        ? 'ascending'
-                        : 'none'
-                      : undefined;
                     const sortIndicatorDirection =
                       column.code === initialSortColumnCode ? 'ascending' : 'none';
+                    const columnAriaSort = isSortableColumn(column.code)
+                      ? sortIndicatorDirection
+                      : undefined;
                     return (
                       <th
                         scope="col"
                         aria-sort={columnAriaSort}
-                        class={columnIndex === fillColumnIndex ? 'cl-table__fill' : undefined}
+                        class={standingsHeaderClass(columnIndex === fillColumnIndex, column.format)}
                         data-priority={priorityOf(column.code)}
                         title={column.code === '__promotionOrder' ? hint : undefined}
                       >
@@ -466,13 +469,10 @@ const {
                         );
                         return (
                           <td
-                            class={
-                              isPlayerNameCell || isNameCell
-                                ? 'cl-cell-name'
-                                : column.format === 'text'
-                                  ? 'cl-table__num'
-                                  : 'cl-table__num cl-tabular-nums'
-                            }
+                            class={standingsCellClass(
+                              isPlayerNameCell || isNameCell,
+                              column.format,
+                            )}
                             data-priority={priorityOf(column.code)}
                             data-sort-value={cellMissing ? undefined : String(cellRaw)}
                             data-sort-type={isNumericSort ? 'number' : 'text'}

@@ -142,7 +142,7 @@ test.describe('series games on the match page', () => {
       'href',
       `${PAGE}?game=2`,
     );
-    await expect(page.locator('.cl-badge--upcoming')).toHaveCount(1);
+    await expect(page.locator('.cl-match-hero .cl-state--upcoming')).toHaveCount(1);
     // A game not played yet shows no score, not 0–0.
     await expect(page.locator('.cl-scoreboard .cl-team-score')).toHaveText(['—', '—']);
     await expect(page.getByRole('link', { name: 'Ver transmisión' })).toHaveAttribute(

@@ -738,3 +738,24 @@ The console's Reopen segment SHALL ask the operator for a reason before sending,
 
 - **WHEN** the operator reopens a half while the console is offline
 - **THEN** the reopen is queued, the queue count rises, and on reconnection one reopen is recorded
+
+### Requirement: Match console prioritizes control-table ergonomics, 1-click scoring, and localized labels
+The live match console (optimized primarily for notebook/tablet control tables) SHALL render scores at display/figure scale (`>= 32px`), place 1-click primary scoring actions beside the on-field player grid above optional attribution fields, baseline-align `TIEMPO (MM:SS)` with `CORREGIR`, and localize all segment, event, timer, and staff labels without raw keys (`half 2`, `goal`).
+
+#### Scenario: Operator operates a live match from a control-table notebook with 1-click actions
+- **WHEN** an operator views an in-progress match in `locale=es` at `1440×900`
+- **THEN** scoreboard numerals render at display/figure scale (`>= 32px`), primary scoring actions appear directly beside player selection with visible shortcut hints, segment and ledger entries display localized labels instead of `half 2` or `goal`, and `CORREGIR` aligns horizontally with the clock correction input
+
+### Requirement: Match console provides guarded control-table keyboard shortcuts
+The live match console SHALL provide discoverable keyboard shortcuts (such as `Space` to pause/resume clock and `Esc` to clear selection) that SHALL NOT trigger while keyboard focus is inside a text input, textarea, or select control.
+
+#### Scenario: Keyboard shortcuts never hijack text input typing
+- **WHEN** focus is inside the clock correction input or event log note textarea and the operator presses `Space`
+- **THEN** the space character is typed into the field and the match clock is not toggled
+
+### Requirement: Destructive finalize action uses destructive-outline styling and safe layout ordering
+`FINALIZAR PARTIDO` SHALL use destructive-outline styling and SHALL appear after active timers and the event ledger in narrow single-column layouts (`375px`) without introducing a dedicated mobile bottom action bar.
+
+#### Scenario: Narrow layout places destructive finalize section at bottom
+- **WHEN** the live match console renders at `375×812`
+- **THEN** `FINALIZAR PARTIDO` uses destructive-outline styling and appears below `TIMERS ACTIVOS` and `REGISTRO DE EVENTOS`

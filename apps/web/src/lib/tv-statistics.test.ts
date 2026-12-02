@@ -5,7 +5,7 @@ import {
   tvTournamentState,
 } from './tv-statistics.js';
 import { publicIntl, tvStatisticsLabels } from './i18n/public-intl.js';
-import type { TableProjectionResponse } from '@copalibre/api/src/dto/table-projections.dto.js';
+import type { TableProjectionResponse } from '@copalibre/contracts';
 import type { OverviewMatch, StandingsRowView } from './overview.js';
 import type { LiveMatch } from './live-state.js';
 
@@ -42,7 +42,7 @@ describe('tv-statistics', () => {
     it('derives top performers from a TableProjectionResponse', () => {
       const projection: TableProjectionResponse = {
         layoutCode: 'top-scorers',
-        target: 'tournament',
+        target: 'player-ranking',
         label: 'Goleadores',
         defaultSort: [],
         projectionVersion: 1,
@@ -93,7 +93,7 @@ describe('tv-statistics', () => {
     it('handles column with empty header or localized header', () => {
       const projection: TableProjectionResponse = {
         layoutCode: 'top-scorers',
-        target: 'tournament',
+        target: 'player-ranking',
         label: 'Goleadores',
         defaultSort: [],
         projectionVersion: 1,
@@ -120,7 +120,7 @@ describe('tv-statistics', () => {
     it('replaces an opted-out performer and removes identifying affiliation', () => {
       const projection: TableProjectionResponse = {
         layoutCode: 'top-scorers',
-        target: 'tournament',
+        target: 'player-ranking',
         label: 'Goals',
         projectionVersion: 1,
         defaultSort: [],

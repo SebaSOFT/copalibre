@@ -100,7 +100,7 @@
 .tv-presentation-match__clock {
   color: var(--tv-live-cyan);
   font-family: var(--cl-font-mono);
-  font-size: max(var(--tv-min-clock-size), 6vmin);
+  font-size: max(var(--tv-min-clock-size, 6vmin), 6vmin);
   font-variant-numeric: tabular-nums;
 }
 
@@ -119,7 +119,7 @@
 }
 
 .tv-presentation-standings .tv-standings-table {
-  font-size: max(var(--tv-min-table-body-size), 1.6vmin);
+  font-size: max(var(--tv-min-table-body-size, 2.2vmin), 1.6vmin);
 }
 
 .tv-next-match-crawl {
@@ -243,7 +243,7 @@
   min-width: 0;
   overflow: hidden;
   font-family: var(--cl-font-display);
-  font-size: max(var(--tv-min-team-name-size), 1.6vmin);
+  font-size: max(var(--tv-min-team-name-size, 3.5vmin), 1.6vmin);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -252,7 +252,7 @@
 .tv-dashboard-match__scoreline strong {
   color: var(--tv-text-primary);
   font-family: var(--cl-font-display);
-  font-size: max(var(--tv-min-score-size), 9vmin);
+  font-size: max(var(--tv-min-score-size, 12vmin), 9vmin);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -263,7 +263,7 @@
 }
 
 .tv-dashboard-match .tv-event-ticker__item {
-  font-size: max(var(--tv-min-table-body-size), 1.3vmin);
+  font-size: max(var(--tv-min-table-body-size, 2.2vmin), 1.3vmin);
 }
 
 .tv-dashboard-standings {
@@ -271,7 +271,7 @@
 }
 
 .tv-dashboard-standings .tv-standings-table {
-  font-size: max(var(--tv-min-table-body-size), 1.6vmin);
+  font-size: max(var(--tv-min-table-body-size, 2.2vmin), 1.6vmin);
 }
 
 .tv-dashboard-standings .tv-standings-table__club-name {
@@ -288,7 +288,7 @@
 .tv-dashboard-standings__page {
   color: var(--tv-text-secondary);
   font-family: var(--cl-font-mono);
-  font-size: max(var(--tv-min-table-body-size), 1.4vmin);
+  font-size: max(var(--tv-min-table-body-size, 2.2vmin), 1.4vmin);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

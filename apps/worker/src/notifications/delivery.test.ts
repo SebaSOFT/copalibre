@@ -4,7 +4,12 @@ import {
   type EmailMessage,
   type FetchLike,
 } from '../invitations/email-delivery.js';
-import { deliverOnce, recipientConsumer } from './delivery.js';
+import {
+  deliverOnce,
+  deliverWithSecretOnce,
+  MissingDispatchSecretError,
+  recipientConsumer,
+} from './delivery.js';
 import { DeliveryOutcomeCounters } from './delivery-outcomes.js';
 
 const config: EmailDeliveryConfig = {
@@ -225,5 +230,103 @@ describe('deliverOnce outcome counters', () => {
         message(),
       ),
     ).resolves.toBe('sent');
+  });
+});
+
+describe('deliverWithSecretOnce', () => {
+  it('settles the secret on delivery and skips buildMessage on duplicate attempts', async () => {
+    const relay = memoryRelay();
+    let settled = 0;
+    let built = 0;
+    const deps = { relay, fetcher: recorder(202).fetcher };
+
+    const first = await deliverWithSecretOnce(
+      deps,
+      config,
+      'event-1',
+      'admin@liga.example',
+      async () => {
+        built += 1;
+        return message();
+      },
+      async () => {
+        settled += 1;
+      },
+    );
+    const second = await deliverWithSecretOnce(
+      deps,
+      config,
+      'event-1',
+      'admin@liga.example',
+      async () => {
+        built += 1;
+        return message();
+      },
+      async () => {
+        settled += 1;
+      },
+    );
+
+    expect(first).toBe('sent');
+    expect(second).toBe('already-sent');
+    expect(built).toBe(1);
+    expect(settled).toBe(1);
+  });
+
+  it('keeps the secret and releases the reservation on provider 503 refusal', async () => {
+    const relay = memoryRelay();
+    let settled = 0;
+
+    await expect(
+      deliverWithSecretOnce(
+        { relay, fetcher: recorder(503).fetcher },
+        config,
+        'event-1',
+        'admin@liga.example',
+        async () => message(),
+        async () => {
+          settled += 1;
+        },
+      ),
+    ).rejects.toBeInstanceOf(EmailRejectedError);
+
+    expect(settled).toBe(0);
+    expect(relay.held.size).toBe(0);
+  });
+
+  it('settles the secret on unknown failure and releases reservation if secret is missing', async () => {
+    const relay = memoryRelay();
+    let settled = 0;
+
+    await expect(
+      deliverWithSecretOnce(
+        { relay, fetcher: recorder(202).fetcher },
+        config,
+        'event-1',
+        'admin@liga.example',
+        async () => {
+          throw new MissingDispatchSecretError('d-1');
+        },
+        async () => {
+          settled += 1;
+        },
+      ),
+    ).rejects.toBeInstanceOf(MissingDispatchSecretError);
+    expect(relay.held.size).toBe(0);
+    expect(settled).toBe(0);
+
+    await expect(
+      deliverWithSecretOnce(
+        { relay, fetcher: recorder('throw').fetcher, warn: () => {} },
+        config,
+        'event-2',
+        'admin@liga.example',
+        async () => message(),
+        async () => {
+          settled += 1;
+        },
+      ),
+    ).resolves.toBe('unknown');
+    expect(settled).toBe(1);
   });
 });

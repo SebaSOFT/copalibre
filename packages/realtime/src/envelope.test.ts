@@ -1,5 +1,7 @@
 import {
+  CONTROL_STREAM_EVENT_TYPES,
   PUBLIC_EVENT_FIELDS,
+  isControlEventType,
   isPublicEventType,
   sanitiseForPublic,
   toEnvelope,
@@ -152,5 +154,40 @@ describe('what a public stream may say', () => {
       ),
     ).toBeUndefined();
     expect(isPublicEventType('match.console-projection')).toBe(false);
+  });
+});
+
+describe('what a control stream may emit', () => {
+  it('allows every public event type on the control stream as well', () => {
+    for (const eventType of Object.keys(PUBLIC_EVENT_FIELDS)) {
+      expect(isControlEventType(eventType)).toBe(true);
+    }
+  });
+
+  it('allows control-only operational events consumed by admin UIs', () => {
+    for (const eventType of [
+      'match.console-projection',
+      'match.stream-url-changed',
+      'schedule.conflict-arose',
+      'organization.created',
+      'tournament.created',
+      'person.registered',
+    ]) {
+      expect(CONTROL_STREAM_EVENT_TYPES.has(eventType)).toBe(true);
+      expect(isControlEventType(eventType)).toBe(true);
+    }
+  });
+
+  it.each([
+    'password-reset-requested',
+    'organization.invite.requested',
+    'security.refusals.check',
+    'privacy.soft-deletes.purge',
+    'csv-import.validation-requested',
+    'object-storage.processing-requested',
+    'report-evidence.validation-requested',
+    'outbox.re-enqueued',
+  ])('excludes internal worker/maintenance event %s from control streams', (eventType) => {
+    expect(isControlEventType(eventType)).toBe(false);
   });
 });

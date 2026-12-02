@@ -5,7 +5,7 @@ import type { TagDeclaration } from '../statistics/tags.js';
 import type { ConfigFieldPolicies, RulesetConfig } from './override-policy.js';
 import type { TableLayoutDefinition } from './table-layout.js';
 import type { LocalizedLabel } from '../i18n-label.js';
-import type { ObjectReference } from '@copalibre/object-storage';
+import type { ObjectReference } from '../object-reference.js';
 import type { SeriesDeclaration } from '../aggregates/series.js';
 
 /**

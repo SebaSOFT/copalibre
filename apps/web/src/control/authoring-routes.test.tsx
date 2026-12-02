@@ -69,20 +69,15 @@ function client(overrides: Partial<ControlApiClient> = {}): ControlApiClient {
     ...overrides,
   };
 }
-function continueWizardWithAdultParticipants(): void {
-  let noMinors = screen.queryByRole('radio', {
-    name: 'No, this tournament has no minor participants',
-  });
-  if (!noMinors && screen.queryByLabelText('Name')) {
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to the next step' }));
-    noMinors = screen.queryByRole('radio', {
-      name: 'No, this tournament has no minor participants',
-    });
-  }
-  if (noMinors && !screen.queryByRole('radio', { checked: true })) {
-    fireEvent.click(noMinors);
-  }
+function clickContinue(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Continue to the next step' }));
+}
+
+function fillIdentityWithAdultParticipants(name: string): void {
+  fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: name } });
+  fireEvent.click(
+    screen.getByRole('radio', { name: 'No, this tournament has no minor participants' }),
+  );
 }
 
 describe('the tournament authoring route container', () => {
@@ -105,14 +100,10 @@ describe('the tournament authoring route container', () => {
       );
     });
 
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Verano' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-verano' } });
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
+    clickContinue();
+    fillIdentityWithAdultParticipants('Copa Verano');
+    clickContinue();
+    clickContinue();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
     });
@@ -124,7 +115,7 @@ describe('the tournament authoring route container', () => {
     });
   });
 
-  /** Picks and crops an emblem in the wizard's first step through the real crop dialog. */
+  /** Picks and crops an emblem in the wizard's identity step through the real crop dialog. */
   async function pickEmblem(): Promise<void> {
     const file = new File(['fake-image'], 'emblem.png', { type: 'image/png' });
     fireEvent.change(screen.getByLabelText('Upload emblem'), { target: { files: [file] } });
@@ -151,31 +142,34 @@ describe('the tournament authoring route container', () => {
         />,
       ),
     );
-    await screen.findByLabelText('Name');
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Verano' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-verano' } });
+    await screen.findByRole('radiogroup', { name: 'Choose a discipline' });
+    clickContinue();
+    fillIdentityWithAdultParticipants('Copa Verano');
     await pickEmblem();
-    for (let step = 0; step < 6; step += 1) continueWizardWithAdultParticipants();
+    clickContinue();
+    clickContinue();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
     });
   }
 
-  it('offers the emblem beside the name fields in the first step, as an optional pick', async () => {
+  it('offers the emblem beside the name fields in the identity step, as an optional pick', async () => {
     render(
       withIntl(
         <TournamentAuthoringTemplate organizationAlias="liga-mendocina" client={client()} />,
       ),
     );
 
-    await screen.findByLabelText('Name');
+    await screen.findByRole('radiogroup', { name: 'Choose a discipline' });
+    clickContinue();
+    await screen.findByLabelText(/^Name/i);
     expect(screen.getByRole('heading', { level: 3, name: 'Tournament emblem' })).toBeDefined();
     expect(screen.getByLabelText('Upload emblem')).toBeDefined();
     expect(screen.getByText('Optional. It is added once the tournament is created.')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Remove emblem' })).toBeNull();
   });
 
-  it('uploads the emblem picked in the first step once the tournament is created', async () => {
+  it('uploads the emblem picked in the identity step once the tournament is created', async () => {
     const uploadTournamentEmblem = jest.fn<NonNullable<ControlApiClient['uploadTournamentEmblem']>>(
       () => Promise.resolve({ objectId: 'emblem-1' }),
     );
@@ -227,10 +221,11 @@ describe('the tournament authoring route container', () => {
         />,
       ),
     );
-    await screen.findByLabelText('Name');
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Verano' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-verano' } });
-    for (let step = 0; step < 6; step += 1) continueWizardWithAdultParticipants();
+    await screen.findByRole('radiogroup', { name: 'Choose a discipline' });
+    clickContinue();
+    fillIdentityWithAdultParticipants('Copa Verano');
+    clickContinue();
+    clickContinue();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
     });
@@ -257,15 +252,11 @@ describe('the tournament authoring route container', () => {
       ),
     );
 
-    await screen.findByLabelText('Name');
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Inválida' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-invalida' } });
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
+    await screen.findByRole('radiogroup', { name: 'Choose a discipline' });
+    clickContinue();
+    fillIdentityWithAdultParticipants('Copa Inválida');
+    clickContinue();
+    clickContinue();
     fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
 
     expect(

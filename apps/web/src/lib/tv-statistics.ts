@@ -1,4 +1,4 @@
-import type { TableProjectionResponse } from '@copalibre/api/src/dto/table-projections.dto.js';
+import type { TableProjectionResponse } from '@copalibre/contracts';
 import { resolveLabel, type SupportedLanguage } from '@copalibre/domain';
 import type { OverviewMatch, StandingsRowView } from './overview.js';
 import type { LiveMatch } from './live-state.js';

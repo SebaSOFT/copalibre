@@ -1,5 +1,6 @@
 import {
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   Inject,
@@ -15,12 +16,14 @@ import {
 import {
   DisplayTokenRepository,
   OrganizationRepository,
+  SYSTEM_ORGANIZATION,
   type Database,
 } from '@copalibre/persistence';
 import type { RequestWithSubject } from '@copalibre/auth';
 import type { Kysely } from 'kysely';
 import { DATABASE } from './database.token.js';
 import { ConnectionLimiter } from './stream/connection-limits.js';
+import { assertControlOrganizationAccess } from './stream/control-access.js';
 import { RealtimeTelemetry, type StreamSurface } from './stream/realtime-telemetry.js';
 import {
   DisplayTokenAuthGuard,
@@ -52,21 +55,36 @@ interface RawReply {
 interface ClosableRequest extends RequestWithSubject {
   readonly ip?: string;
   readonly query?: Record<string, unknown>;
-  readonly raw?: { on(event: 'close', listener: () => void): void };
+  readonly raw?: {
+    on(event: 'close', listener: () => void): void;
+    removeListener?(event: 'close', listener: () => void): void;
+  };
 }
 
 const PROXY_DIAGNOSTIC_HEARTBEAT_MS = 2_000;
+const LONG_POLL_DEFAULT_WAIT_SECONDS = 25;
+const LONG_POLL_MAX_WAIT_SECONDS = 60;
+
+export function parseLongPollWaitSeconds(wait: string | undefined): number {
+  if (wait === undefined || wait.trim() === '') return LONG_POLL_DEFAULT_WAIT_SECONDS;
+  const parsed = Number(wait);
+  return Number.isFinite(parsed)
+    ? Math.min(Math.max(parsed, 0), LONG_POLL_MAX_WAIT_SECONDS)
+    : LONG_POLL_DEFAULT_WAIT_SECONDS;
+}
 
 @Controller('events')
 export class EventsController {
   private readonly subscriptions: SubscriptionService;
-  private readonly limiter = new ConnectionLimiter();
+  private readonly limiter: ConnectionLimiter;
 
   constructor(
     @Inject(DATABASE) private readonly db: Kysely<Database>,
     @Optional() @Inject(RealtimeTelemetry) private readonly telemetry?: RealtimeTelemetry,
+    @Optional() @Inject(ConnectionLimiter) limiter?: ConnectionLimiter,
   ) {
     this.subscriptions = SubscriptionService.fromDatabase(this.db);
+    this.limiter = limiter ?? new ConnectionLimiter();
   }
 
   /**
@@ -138,7 +156,11 @@ export class EventsController {
     @Req() request: ClosableRequest,
     @Res() reply: RawReply,
   ): Promise<void> {
-    const organizationId = await this.organizationIdOf(organizationAlias);
+    const organizationId = await assertControlOrganizationAccess(
+      this.db,
+      request.subject,
+      organizationAlias,
+    );
     await this.stream(
       request,
       reply,
@@ -176,7 +198,9 @@ export class EventsController {
     const organizationId = await this.organizationIdOf(organizationAlias);
     if (request.displayTokenId !== undefined) {
       // Fire-and-forget: the device-health heartbeat never gates the stream.
-      void new DisplayTokenRepository(this.db).touchLastSeen(request.displayTokenId);
+      void new DisplayTokenRepository(this.db)
+        .touchLastSeen(request.displayTokenId)
+        .catch(() => undefined);
     }
     // The guard already resolved the URL's tournament alias to its real id
     // (it had to, to compare against the token's stored scope) — reused here
@@ -202,6 +226,9 @@ export class EventsController {
   }
 
   private async organizationIdOf(alias: string): Promise<string> {
+    if (alias === SYSTEM_ORGANIZATION) {
+      throw new ForbiddenException('System organization cannot be streamed');
+    }
     const organization = await new OrganizationRepository(this.db).findByAlias(alias);
     if (!organization) throw new NotFoundException(`No organization with alias "${alias}"`);
     return organization.organizationId;
@@ -270,9 +297,14 @@ function delay(milliseconds: number): Promise<void> {
 @Controller('events/poll')
 export class LongPollController {
   private readonly subscriptions: SubscriptionService;
+  private readonly limiter: ConnectionLimiter;
 
-  constructor(@Inject(DATABASE) private readonly db: Kysely<Database>) {
+  constructor(
+    @Inject(DATABASE) private readonly db: Kysely<Database>,
+    @Optional() @Inject(ConnectionLimiter) limiter?: ConnectionLimiter,
+  ) {
     this.subscriptions = SubscriptionService.fromDatabase(this.db);
+    this.limiter = limiter ?? new ConnectionLimiter();
   }
 
   @Get()
@@ -281,44 +313,84 @@ export class LongPollController {
     @Query('after') after: string | undefined,
     @Query('wait') wait: string | undefined,
     @Query('organization') organizationAlias: string | undefined,
-    @Req() request: RequestWithSubject,
+    @Req() request: ClosableRequest,
   ): Promise<{
     readonly events: readonly unknown[];
     readonly cursor?: string;
     readonly action?: string;
     readonly reason?: string;
   }> {
-    const alias = organizationAlias ?? request.subject?.organizationId;
-    if (alias === undefined) throw new NotFoundException('No organization named');
+    const organizationId = await assertControlOrganizationAccess(
+      this.db,
+      request.subject,
+      organizationAlias,
+    );
 
-    const organization = await new OrganizationRepository(this.db).findByAlias(alias);
-    const organizationId = organization?.organizationId ?? alias;
+    const admission = this.limiter.admit(request.ip ?? 'unknown', organizationId);
+    if (!admission.admitted) {
+      throw new ServiceUnavailableException(admission.reason);
+    }
 
-    const waitSeconds = Math.min(Math.max(Number(wait ?? 25), 0), 60);
+    const waitSeconds = parseLongPollWaitSeconds(wait);
     const deadline = Date.now() + waitSeconds * 1000;
     let cursor = after;
+    let closed = false;
+    let sleepTimer: ReturnType<typeof setTimeout> | undefined;
+    let wakeSleep: (() => void) | undefined;
 
-    for (;;) {
-      const batch = await this.subscriptions.next({
-        organizationId,
-        visibility: 'control',
-        ...(cursor === undefined ? {} : { afterEventId: cursor }),
-      });
+    const onClose = (): void => {
+      closed = true;
+      if (sleepTimer !== undefined) {
+        clearTimeout(sleepTimer);
+        sleepTimer = undefined;
+      }
+      wakeSleep?.();
+      wakeSleep = undefined;
+    };
+    request.raw?.on('close', onClose);
 
-      if (batch.kind === 'expired') {
-        return { events: [], action: 'fetch-projection', reason: batch.reason };
-      }
-      if (batch.events.length > 0) {
-        return { events: batch.events, ...(batch.cursor ? { cursor: batch.cursor } : {}) };
-      }
-      if (Date.now() >= deadline) {
-        // An empty batch and the cursor it came in with: the client asks again
-        // with the same position rather than having to reason about a timeout.
-        return { events: [], ...(cursor ? { cursor } : {}) };
-      }
+    try {
+      for (;;) {
+        if (closed) return { events: [] };
 
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      cursor = batch.cursor ?? cursor;
+        const batch = await this.subscriptions.next({
+          organizationId,
+          visibility: 'control',
+          ...(cursor === undefined ? {} : { afterEventId: cursor }),
+        });
+
+        if (batch.kind === 'expired') {
+          return { events: [], action: 'fetch-projection', reason: batch.reason };
+        }
+        if (batch.events.length > 0) {
+          return { events: batch.events, ...(batch.cursor ? { cursor: batch.cursor } : {}) };
+        }
+        if (closed) {
+          return { events: [] };
+        }
+        if (Date.now() >= deadline) {
+          // An empty batch and the cursor it came in with: the client asks again
+          // with the same position rather than having to reason about a timeout.
+          return { events: [], ...(cursor ? { cursor } : {}) };
+        }
+
+        await new Promise<void>((resolve) => {
+          wakeSleep = resolve;
+          sleepTimer = setTimeout(() => {
+            sleepTimer = undefined;
+            wakeSleep = undefined;
+            resolve();
+          }, 500);
+        });
+        if (closed) return { events: [] };
+        cursor = batch.cursor ?? cursor;
+      }
+    } finally {
+      request.raw?.removeListener?.('close', onClose);
+      if (sleepTimer !== undefined) {
+        clearTimeout(sleepTimer);
+      }
+      admission.release();
     }
   }
 }

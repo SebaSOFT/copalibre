@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { resolveLabel, type SupportedLanguage } from '@copalibre/domain';
 import type { ConsoleSegment, MatchConsoleResponse } from '../../lib/api-client.js';
 import {
@@ -14,7 +14,7 @@ import { Input } from '../ui/atoms/input.js';
 import { Select } from '../ui/atoms/select.js';
 import { Field } from '../ui/molecules/field.js';
 import { messages } from '../../i18n/messages.en.js';
-import { variantOf } from './match-console-model.js';
+import { segmentTypeFallbackMessage, variantOf } from './match-console-model.js';
 
 /** The line under the clock card while no segment exists: what Start creates, else that there are none. */
 export function NoSegmentsLine({
@@ -24,16 +24,24 @@ export function NoSegmentsLine({
   readonly language: SupportedLanguage;
   readonly projection: MatchConsoleResponse;
 }) {
+  const intl = useIntl();
   const regulation = projection.segmentPlan.regulation;
   if (projection.status !== 'scheduled' || regulation === undefined) {
     return <FormattedMessage {...messages.matchConsoleNoSegments} />;
   }
+  const fallback = segmentTypeFallbackMessage(regulation.type);
+  const typeText =
+    regulation.typeLabel !== undefined
+      ? resolveLabel(regulation.typeLabel, language)
+      : fallback
+        ? intl.formatMessage(fallback)
+        : regulation.type;
   return (
     <FormattedMessage
       {...messages.matchConsoleStartCreates}
       values={{
         count: regulation.count,
-        type: resolveLabel(regulation.typeLabel ?? regulation.type, language),
+        type: typeText,
       }}
     />
   );
@@ -157,7 +165,7 @@ export function ClockCorrectionForm({
 }: ClockCorrectionFormProps) {
   if (!visible) return null;
   return (
-    <div className="cl-platform-form-grid">
+    <div className="cl-match-console__inline-field-row">
       <Field id="console-clock-time" label={labels.field}>
         <Input
           aria-label={labels.field}
@@ -194,7 +202,7 @@ export function AddSegmentField({
   if (!visible || options.length === 0) return null;
   const value = options.some((option) => option.value === pick) ? pick : (options[0]?.value ?? '');
   return (
-    <div className="cl-platform-form-grid">
+    <div className="cl-match-console__inline-field-row">
       <Field id="console-add-segment" label={labels.field}>
         <Select
           aria-label={labels.field}

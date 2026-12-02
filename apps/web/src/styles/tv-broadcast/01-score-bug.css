@@ -152,16 +152,15 @@
 }
 
 .tv-scorebug__badge--live {
-  background: color-mix(in srgb, var(--cl-state-destructive) 15%, transparent);
-  border-color: var(--tv-live-red);
-  /* Red on its own tint falls below AA; the border and the tint carry the signal. */
-  color: var(--cl-text-primary);
+  background: var(--cl-surface-raised);
+  border-color: var(--cl-state-live);
+  color: var(--cl-state-live);
 }
 
 .tv-scorebug__badge--final {
-  background: color-mix(in srgb, var(--cl-primary) 12%, transparent);
-  border-color: var(--tv-live-cyan);
-  color: var(--cl-primary);
+  background: var(--tv-bg-elevated);
+  border-color: var(--cl-state-positive);
+  color: var(--cl-state-positive);
 }
 
 .tv-scorebug__badge--upcoming {

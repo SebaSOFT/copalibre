@@ -50,34 +50,80 @@ const HOOK_VOCABULARY: HookScriptVocabulary = {
     },
   ],
 };
-function continueWizardWithAdultParticipants(): void {
-  let noMinors = screen.queryByRole('radio', {
-    name: 'No, this tournament has no minor participants',
-  });
-  if (!noMinors && screen.queryByLabelText('Name')) {
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to the next step' }));
-    noMinors = screen.queryByRole('radio', {
-      name: 'No, this tournament has no minor participants',
-    });
-  }
-  if (noMinors && !screen.queryByRole('radio', { checked: true })) {
-    fireEvent.click(noMinors);
-  }
+
+function openDisclosure(testId: string): HTMLElement {
+  const details = screen.getByTestId(testId);
+  const summary = details.querySelector('summary');
+  if (!summary) throw new Error(`Missing <summary> in ${testId}`);
+  fireEvent.click(summary);
+  return details;
+}
+
+function clickContinue(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Continue to the next step' }));
 }
 
-describe('the tournament setup wizard screen', () => {
-  it('asks whether minors participate without preselecting either answer', () => {
-    render(withIntl(<TournamentSetupWizard disciplines={sampleDisciplines()} />));
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Privacidad' } });
-    fireEvent.change(screen.getByLabelText('Alias'), {
-      target: { value: 'copa-privacidad' },
-    });
+function fillIdentityStep(name: string, capacity?: string): void {
+  fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: name } });
+  if (capacity !== undefined) {
+    fireEvent.change(screen.getByLabelText('Capacity'), { target: { value: capacity } });
+  }
+  fireEvent.click(
+    screen.getByRole('radio', { name: 'No, this tournament has no minor participants' }),
+  );
+}
 
-    expect(
-      screen.queryByRole('radio', { name: 'No, this tournament has no minor participants' }),
-    ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to the next step' }));
+describe('the 4-step tournament setup wizard screen', () => {
+  it('renders Step 1 discipline radio cards and template cards with custom fallback', () => {
+    const profiles = [
+      {
+        profileId: 'prof-1',
+        alias: 'grupos-y-copas',
+        version: '1.0.0',
+        name: 'Groups & Gold Cup',
+        stages: [
+          { number: 1, name: 'Groups', format: 'round-robin' },
+          { number: 2, name: 'Gold Cup', format: 'single-elimination' },
+        ],
+      },
+    ];
+    render(
+      withIntl(<TournamentSetupWizard disciplines={sampleDisciplines()} profiles={profiles} />),
+    );
+
+    expect(screen.getByRole('radiogroup', { name: 'Choose a discipline' })).toBeDefined();
+    expect(screen.getByRole('radio', { name: /Football/i })).toBeDefined();
+    expect(screen.getByRole('radio', { name: /Natación/i })).toBeDefined();
+    expect(screen.getByText('Groups → Gold Cup')).toBeDefined();
+    expect(screen.getByRole('radio', { name: /Build structure from scratch/i })).toBeDefined();
+  });
+
+  it('auto-generates alias from name behind Edit URL disclosure and keeps manual edits', () => {
+    render(withIntl(<TournamentSetupWizard disciplines={sampleDisciplines()} />));
+    clickContinue();
+
+    const nameInput = screen.getByLabelText(/^Name/i);
+    fireEvent.change(nameInput, { target: { value: 'Panamericano Clubes 2026' } });
+    expect(screen.getByTestId('wizard-url-preview').textContent).toContain(
+      'panamericano-clubes-2026',
+    );
+    expect(screen.queryByLabelText('Alias')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit URL' }));
+    const aliasInput = screen.getByLabelText('Alias') as HTMLInputElement;
+    expect(aliasInput.value).toBe('panamericano-clubes-2026');
+
+    fireEvent.change(aliasInput, { target: { value: 'pana-2026' } });
+    fireEvent.change(nameInput, { target: { value: 'Panamericano Modificado' } });
+    expect((screen.getByLabelText('Alias') as HTMLInputElement).value).toBe('pana-2026');
+    expect(screen.getByTestId('wizard-url-preview').textContent).toContain('pana-2026');
+  });
+
+  it('asks whether minors participate without preselecting either answer on Step 2', () => {
+    render(withIntl(<TournamentSetupWizard disciplines={sampleDisciplines()} />));
+    clickContinue();
+
+    fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: 'Copa Privacidad' } });
 
     const noMinors = screen.getByRole('radio', {
       name: 'No, this tournament has no minor participants',
@@ -92,64 +138,154 @@ describe('the tournament setup wizard screen', () => {
     expect(continueButton.disabled).toBe(false);
   });
 
-  it('shows the privacy decision in the summary and lets the operator review it', () => {
+  it('propagates capacity from Step 2 into Step 3 stage structure preview immediately', () => {
+    render(withIntl(<TournamentSetupWizard disciplines={sampleDisciplines()} />));
+    clickContinue();
+    fillIdentityStep('Copa Capacidad', '16');
+    clickContinue();
+
+    expect(screen.getByTestId('stage-structure-preview')).toBeDefined();
+    expect(screen.queryByTestId('wizard-preview-demonstration')).toBeNull();
+    expect(screen.getByTestId('wizard-preview-capacity').textContent).toContain('16 entrants');
+  });
+
+  it('keeps discipline overrides and advanced event rules collapsed by default on Step 3', () => {
+    render(
+      withIntl(
+        <TournamentSetupWizard disciplines={sampleDisciplines()} vocabulary={HOOK_VOCABULARY} />,
+      ),
+    );
+    clickContinue();
+    fillIdentityStep('Copa Reglas');
+    clickContinue();
+
+    const rulesDisclosure = screen.getByTestId('wizard-rules-disclosure') as HTMLDetailsElement;
+    const advancedDisclosure = screen.getByTestId(
+      'wizard-advanced-rules-disclosure',
+    ) as HTMLDetailsElement;
+    expect(rulesDisclosure.open).toBe(false);
+    expect(advancedDisclosure.open).toBe(false);
+    expect(rulesDisclosure.textContent).toContain('0 changes');
+    expect(advancedDisclosure.textContent).toContain('0 rules');
+  });
+
+  it('forks a selected profile into editable stages when Customize stages is clicked', () => {
+    const submitted: unknown[] = [];
+    const profiles = [
+      {
+        profileId: '01890000-0000-7000-8000-000000000099',
+        alias: 'grupos-y-playoff',
+        version: '1.0.0',
+        name: 'Groups and playoff',
+        stages: [
+          { number: 1, name: 'Groups', format: 'round-robin' },
+          { number: 2, name: 'Playoff', format: 'single-elimination' },
+        ],
+      },
+    ];
     render(
       withIntl(
         <TournamentSetupWizard
           disciplines={sampleDisciplines()}
-          initialState={{ step: 'summary', includesMinors: true }}
+          onSubmit={(request) => submitted.push(request)}
+          profiles={profiles}
+        />,
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('radio', { name: /Groups and playoff/i }));
+    clickContinue();
+    fillIdentityStep('Torneo Fork', '16');
+    clickContinue();
+
+    const stageNames = screen.getAllByLabelText('Stage name') as HTMLInputElement[];
+    expect(stageNames).toHaveLength(2);
+    expect(stageNames[0]?.disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Customize stages' }));
+    const firstEditableStage = screen.getAllByLabelText('Stage name')[0] as
+      HTMLInputElement | undefined;
+    if (!firstEditableStage) throw new Error('Stage name input missing');
+    expect(firstEditableStage.disabled).toBe(false);
+    fireEvent.change(firstEditableStage, {
+      target: { value: 'Zona Única' },
+    });
+
+    clickContinue();
+    fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
+    expect(submitted).toHaveLength(1);
+    expect((submitted[0] as { profileId?: string }).profileId).toBeUndefined();
+    expect((submitted[0] as { stages: readonly { name?: string }[] }).stages[0]?.name).toBe(
+      'Zona Única',
+    );
+  });
+
+  it('shows the 4-section summary in Step 4 and lets the operator jump back to edit Steps 1–3', () => {
+    render(
+      withIntl(
+        <TournamentSetupWizard
+          disciplines={sampleDisciplines()}
+          initialState={{
+            step: 'registration-and-review',
+            name: 'Copa Resumen',
+            alias: 'copa-resumen',
+            includesMinors: true,
+          }}
         />,
       ),
     );
 
     expect(screen.getByText('Yes, participants include minors')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Review privacy choice' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit identity' }));
 
     expect(
       screen
         .getByRole('radio', { name: 'Yes, participants include minors' })
         .getAttribute('aria-checked'),
     ).toBe('true');
-    expect(screen.getByRole('heading', { name: 'Privacy' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Identity & capacity' })).toBeDefined();
+
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('heading', { name: 'Summary' })).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Review privacy choice' }));
+    expect(screen.getByRole('heading', { name: 'Registration & review' })).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit discipline' }));
+    expect(screen.getByRole('heading', { name: 'Discipline & template' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Return to summary' }));
-    expect(screen.getByRole('heading', { name: 'Summary' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Registration & review' })).toBeDefined();
   });
 
-  it('renders schema-driven rule fields, conditionless guidance, and a removable rule list', () => {
+  it('renders schema-driven rule fields, conditionless guidance, and a removable rule list inside Advanced disclosure', () => {
     render(
       withIntl(
         <TournamentSetupWizard disciplines={sampleDisciplines()} vocabulary={HOOK_VOCABULARY} />,
       ),
     );
 
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Reglas' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-reglas' } });
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    fireEvent.click(screen.getByLabelText('Add rule for every recorded event'));
+    clickContinue();
+    fillIdentityStep('Copa Reglas');
+    clickContinue();
+
+    openDisclosure('wizard-advanced-rules-disclosure');
+    fireEvent.click(screen.getByRole('button', { name: '+ New rule' }));
 
     expect(screen.getByText(/fires for every recorded event/i)).toBeDefined();
+    expect(screen.getByText('Always')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '+ Add action' }));
     fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'notify' } });
-    const add = screen.getByRole('button', { name: 'Add another rule' }) as HTMLButtonElement;
-    expect(add.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Notification title *'), {
+    const continueButton = screen.getByRole('button', {
+      name: 'Continue to the next step',
+    }) as HTMLButtonElement;
+    expect(continueButton.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Notification title'), {
       target: { value: 'Match update' },
     });
-    fireEvent.change(screen.getByLabelText('Notification message *'), {
+    fireEvent.change(screen.getByLabelText('Notification message'), {
       target: { value: '{{ event.definitionCode }}' },
     });
-    expect(add.disabled).toBe(false);
-    fireEvent.click(add);
+    expect(continueButton.disabled).toBe(false);
 
-    // The `notify` entry declares no phraseTemplate here, so the row falls
-    // back to `type — description` rather than the raw type.
-    expect(screen.getByText(/notify — Declare notification/)).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.getAllByText(/notify — Declare notification/).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove rule 1' }));
     expect(screen.queryByText(/notify — Declare notification/)).toBeNull();
   });
 
@@ -186,25 +322,24 @@ describe('the tournament setup wizard screen', () => {
       ),
     );
 
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Reglas' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-reglas' } });
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    fireEvent.click(screen.getByLabelText('Add rule for every recorded event'));
+    clickContinue();
+    fillIdentityStep('Copa Reglas');
+    clickContinue();
+
+    openDisclosure('wizard-advanced-rules-disclosure');
+    fireEvent.click(screen.getByRole('button', { name: '+ New rule' }));
 
     const givenText = screen.getByText(/system supplies the recorded discipline-defined event/i);
-    expect(givenText.textContent).toContain('event.recorded');
+    expect(givenText.parentElement?.textContent).toContain('event.recorded');
     expect(givenText.parentElement?.querySelector('input, select, textarea, button')).toBeNull();
 
+    fireEvent.click(screen.getByRole('button', { name: '+ Add action' }));
     fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'notify' } });
-    fireEvent.change(screen.getByLabelText('Notification title *'), {
+    fireEvent.change(screen.getByLabelText('Notification title'), {
       target: { value: 'Match update' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add another rule' }));
 
-    expect(screen.getByText(/Notify: Match update/)).toBeDefined();
+    expect(screen.getAllByText(/Notify: Match update/).length).toBeGreaterThanOrEqual(1);
   });
 
   it('builds AND conditions and keeps THEN actions in the selected order', () => {
@@ -221,50 +356,50 @@ describe('the tournament setup wizard screen', () => {
       ),
     );
 
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Reglas' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-reglas' } });
-    for (let step = 0; step < 4; step += 1) {
-      continueWizardWithAdultParticipants();
-    }
-    fireEvent.click(screen.getByLabelText('Add rule for every recorded event'));
+    clickContinue();
+    fillIdentityStep('Copa Reglas');
+    clickContinue();
 
-    fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'score-event' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
-    expect(screen.getByText('the event is a score', { selector: 'span' })).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    expect(screen.queryByText('the event is a score', { selector: 'span' })).toBeNull();
+    openDisclosure('wizard-advanced-rules-disclosure');
+    fireEvent.click(screen.getByRole('button', { name: '+ New rule' }));
 
+    fireEvent.click(screen.getByRole('button', { name: '+ Add condition' }));
     fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'score-event' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
-    fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'score-event' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
-    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'notify' } });
-    fireEvent.change(screen.getByLabelText('Notification title *'), {
+    expect(screen.getAllByText(/the event is a score/).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove condition 1' }));
+    expect(screen.queryByText(/the event is a score/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Add condition' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add condition' }));
+    const [firstCondSelect, secondCondSelect] = screen.getAllByLabelText('Condition');
+    if (!firstCondSelect || !secondCondSelect) throw new Error('Condition selects missing');
+    fireEvent.change(firstCondSelect, { target: { value: 'score-event' } });
+    fireEvent.change(secondCondSelect, { target: { value: 'score-event' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Add action' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add action' }));
+    const [firstActionSelect, secondActionSelect] = screen.getAllByLabelText('Action');
+    if (!firstActionSelect || !secondActionSelect) throw new Error('Action selects missing');
+    fireEvent.change(firstActionSelect, { target: { value: 'notify' } });
+    fireEvent.change(screen.getByLabelText('Notification title'), {
       target: { value: 'First action' },
     });
-    fireEvent.change(screen.getByLabelText('Notification message *'), {
+    fireEvent.change(screen.getByLabelText('Notification message'), {
       target: { value: 'First message' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
-
-    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'audit' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
+    fireEvent.change(secondActionSelect, { target: { value: 'audit' } });
 
     const moveSecondUp = screen.getAllByRole('button', { name: 'Move action up' })[1];
     if (!moveSecondUp) throw new Error('Second action move control is missing');
     fireEvent.click(moveSecondUp);
-    fireEvent.click(screen.getByRole('button', { name: 'Add another rule' }));
 
-    const ruleText = screen
-      .getAllByRole('list')
-      .map((list) => list.textContent ?? '')
-      .find((text) => text.includes('→'));
-    expect(ruleText).toContain('And');
-    expect(ruleText?.indexOf('audit —')).toBeLessThan(ruleText?.indexOf('notify —') ?? -1);
-    const removeRule = screen.getAllByRole('button', { name: 'Remove' }).at(-1);
-    if (!removeRule) throw new Error('Rule remove control is missing');
-    fireEvent.click(removeRule);
-    expect(screen.queryByText(/the event is a score.*AND/)).toBeNull();
+    const sentence = screen
+      .getAllByText(/the event is a score And the event is a score →/)
+      .at(-1)?.textContent;
+    expect(sentence).toBeDefined();
+    expect(sentence?.indexOf('audit —')).toBeLessThan(sentence?.indexOf('notify —') ?? -1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove rule 1' }));
+    expect(screen.queryByText(/the event is a score And/)).toBeNull();
   });
 
   it('gates progression and submits the descriptor version', () => {
@@ -278,24 +413,19 @@ describe('the tournament setup wizard screen', () => {
       ),
     );
 
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Verano' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-verano' } });
-    continueWizardWithAdultParticipants();
+    expect(screen.getByText('Football')).toBeDefined();
+    expect(
+      screen.getByText('Team discipline with timed halves and goal-based scoring'),
+    ).toBeDefined();
+    clickContinue();
 
-    expect(screen.getByLabelText('Discipline').textContent).toContain('Football');
-    expect(screen.getByLabelText('Discipline').textContent).toContain(
-      'Team discipline with timed halves and goal-based scoring',
-    );
-
-    continueWizardWithAdultParticipants();
+    fillIdentityStep('Copa Verano');
+    clickContinue();
 
     expect(screen.getByLabelText('Stage format').textContent).toContain('Single elimination');
     expect(screen.getByLabelText('Stage format').textContent).not.toContain('placement');
+    clickContinue();
 
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
     fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
 
     expect(submitted).toEqual([
@@ -338,29 +468,20 @@ describe('the tournament setup wizard screen', () => {
       ),
     );
 
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Torneo Apertura' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'torneo-apertura' } });
-    continueWizardWithAdultParticipants();
+    fireEvent.click(screen.getByRole('radio', { name: /Groups and playoff/i }));
+    clickContinue();
 
-    continueWizardWithAdultParticipants();
-
-    expect(screen.getByLabelText('Competition Profile')).toBeDefined();
-    fireEvent.change(screen.getByLabelText('Competition Profile'), {
-      target: { value: '01890000-0000-7000-8000-000000000099' },
-    });
-
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-
+    fillIdentityStep('Torneo Apertura', '16');
     fireEvent.change(screen.getByLabelText('Region'), { target: { value: 'Cuyo' } });
-    fireEvent.change(screen.getByLabelText('Capacity'), { target: { value: '16' } });
+    clickContinue();
+
+    expect(screen.getByTestId('wizard-preview-capacity').textContent).toContain('16 entrants');
+    clickContinue();
+
     fireEvent.click(screen.getByLabelText('Requires check-in'));
     fireEvent.change(screen.getByLabelText('Check-in Deadline'), {
       target: { value: '2026-09-01T12:00' },
     });
-
-    continueWizardWithAdultParticipants();
     fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
 
     expect(submitted).toEqual([
@@ -369,7 +490,6 @@ describe('the tournament setup wizard screen', () => {
         name: 'Torneo Apertura',
         descriptorId: '01890000-0000-7000-8000-000000000001',
         descriptorVersion: '1.2.0',
-        // The wizard submits the selected profile's own stages verbatim.
         stages: [
           { number: 1, name: 'Groups', format: 'round-robin' },
           { number: 2, name: 'Playoff', format: 'single-elimination' },
@@ -391,12 +511,12 @@ describe('the tournament setup wizard screen', () => {
     render(withIntl(<TournamentSetupWizard disciplines={sampleDisciplines()} />));
 
     const progressTile = screen.getByTestId('wizard-progress');
-    expect(progressTile.textContent).toBe('0% configured');
+    expect(progressTile.textContent).toBe('25% configured');
+    clickContinue();
+    expect(progressTile.textContent).toBe('25% configured');
 
-    const nameInput = screen.getByLabelText('Name') as HTMLInputElement;
-    const aliasInput = screen.getByLabelText('Alias') as HTMLInputElement;
+    const nameInput = screen.getByLabelText(/^Name/i) as HTMLInputElement;
     expect(nameInput.id).toBe('wizard-name');
-    expect(aliasInput.id).toBe('wizard-alias');
 
     const continueBtn = screen.getByRole('button', {
       name: 'Continue to the next step',
@@ -406,6 +526,8 @@ describe('the tournament setup wizard screen', () => {
     expect(document.getElementById('wizard-problems')).toBeNull();
 
     fireEvent.change(nameInput, { target: { value: 'Liga San Rafael' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit URL' }));
+    const aliasInput = screen.getByLabelText('Alias') as HTMLInputElement;
     fireEvent.change(aliasInput, { target: { value: 'INVALID ALIAS' } });
     fireEvent.blur(aliasInput);
     expect(continueBtn.disabled).toBe(true);
@@ -413,40 +535,24 @@ describe('the tournament setup wizard screen', () => {
     expect(document.getElementById('wizard-problems')?.textContent).toContain('lowercase letters');
 
     fireEvent.change(aliasInput, { target: { value: 'liga-san-rafael' } });
-    expect(continueBtn.disabled).toBe(false);
-    expect(continueBtn.hasAttribute('aria-describedby')).toBe(false);
-    fireEvent.click(continueBtn);
-    expect(progressTile.textContent).toContain('13%');
-    expect(continueBtn.disabled).toBe(true);
     fireEvent.click(
       screen.getByRole('radio', { name: 'No, this tournament has no minor participants' }),
     );
     expect(continueBtn.disabled).toBe(false);
     expect(continueBtn.hasAttribute('aria-describedby')).toBe(false);
 
-    fireEvent.click(continueBtn);
-    expect(progressTile.textContent).toContain('38%');
-    expect((screen.getByLabelText('Discipline') as HTMLSelectElement).id).toBe('wizard-discipline');
+    clickContinue();
+    expect(progressTile.textContent).toContain('75%');
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(progressTile.textContent).toContain('25%');
-    expect(
-      screen
-        .getByRole('radio', { name: 'No, this tournament has no minor participants' })
-        .getAttribute('aria-checked'),
-    ).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(progressTile.textContent).toContain('13%');
-    expect(screen.getByLabelText('Name')).toBeDefined();
-    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Liga San Rafael');
+    expect((screen.getByLabelText(/^Name/i) as HTMLInputElement).value).toBe('Liga San Rafael');
   });
 
   it('offers the accounting-grain control only once series is enabled, preselecting match grain', () => {
     render(withIntl(<TournamentSetupWizard disciplines={sampleDisciplines()} />));
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Grano' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-grano' } });
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
+    clickContinue();
+    fillIdentityStep('Copa Grano');
+    clickContinue();
 
     expect(screen.queryByLabelText('Count standings per series, not per match')).toBeNull();
 
@@ -463,10 +569,9 @@ describe('the tournament setup wizard screen', () => {
 
   it('captures an explicit choice of series grain in the control’s own value', () => {
     render(withIntl(<TournamentSetupWizard disciplines={sampleDisciplines()} />));
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Grano' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-grano' } });
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
+    clickContinue();
+    fillIdentityStep('Copa Grano');
+    clickContinue();
     fireEvent.click(screen.getByLabelText('Settle this stage’s crosses with a series'));
 
     const grainCheckbox = screen.getByLabelText(
@@ -475,9 +580,6 @@ describe('the tournament setup wizard screen', () => {
     fireEvent.click(grainCheckbox);
     expect(grainCheckbox.checked).toBe(true);
 
-    // Toggling series off hides the control without discarding its value —
-    // re-enabling shows the same choice, the same way span and resolution
-    // class already survive a toggle.
     fireEvent.click(screen.getByLabelText('Settle this stage’s crosses with a series'));
     fireEvent.click(screen.getByLabelText('Settle this stage’s crosses with a series'));
     expect(
@@ -510,25 +612,26 @@ describe('discipline rule overrides at creation', () => {
     },
   ] as const;
 
-  it('offers a control per eligible discipline field, excluding the wizard’s own dedicated fields and forbidden/inherited ones', () => {
+  it('offers grouped controls per eligible discipline field behind the disclosure, excluding reserved and inherited ones', () => {
     render(withIntl(<TournamentSetupWizard disciplines={DISCIPLINE_WITH_RULESET_FIELDS} />));
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Reglas' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-reglas' } });
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
+    clickContinue();
+    fillIdentityStep('Copa Reglas');
+    clickContinue();
 
-    // Eligible: not reserved by a dedicated control, and not forbidden/inherited.
+    const rulesDisclosure = screen.getByTestId('wizard-rules-disclosure') as HTMLDetailsElement;
+    expect(rulesDisclosure.open).toBe(false);
+    openDisclosure('wizard-rules-disclosure');
+
+    expect(screen.getByText('Scoring')).toBeDefined();
     const control = screen.getByLabelText('Points Per Win') as HTMLInputElement;
-    expect(control.value).toBe('3'); // reflects the discipline default when untouched
+    expect(control.value).toBe('3');
 
-    // Reserved (dedicated FormatStep/WindowStep controls) and inherited fields offer no control here.
     expect(screen.queryByLabelText('Format')).toBeNull();
     expect(screen.queryByLabelText('Registration › Capacity')).toBeNull();
     expect(screen.queryByLabelText('Venue Policy › Neutral Ground')).toBeNull();
   });
 
-  it('folds a discipline field set on this step into the create request as ruleOverrides', () => {
+  it('folds a discipline field set on Step 3 into the create request as ruleOverrides', () => {
     const submitted: unknown[] = [];
     render(
       withIntl(
@@ -538,19 +641,17 @@ describe('discipline rule overrides at creation', () => {
         />,
       ),
     );
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Reglas' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-reglas' } });
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
+    clickContinue();
+    fillIdentityStep('Copa Reglas');
+    clickContinue();
 
+    const rulesDisclosure = openDisclosure('wizard-rules-disclosure');
     fireEvent.change(screen.getByLabelText('Points Per Win'), {
       target: { value: '4' },
     });
+    expect(rulesDisclosure.textContent).toContain('1 change');
 
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
+    clickContinue();
     fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
 
     expect(submitted).toHaveLength(1);
@@ -559,13 +660,13 @@ describe('discipline rule overrides at creation', () => {
     });
   });
 
-  it('renders an empty-state message when the discipline declares no eligible fields', () => {
+  it('renders an empty-state message inside the rules disclosure when the discipline declares no eligible fields', () => {
     render(withIntl(<TournamentSetupWizard disciplines={sampleDisciplines()} />));
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Simple' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-simple' } });
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
+    clickContinue();
+    fillIdentityStep('Copa Simple');
+    clickContinue();
+
+    openDisclosure('wizard-rules-disclosure');
 
     expect(
       screen.getByText('This discipline declares no additional rules to configure here.'),
@@ -593,10 +694,9 @@ describe('decision descriptions', () => {
 
   it('states a blocked_after_results field cannot change once a result exists, before it is chosen, naming the audited correction workflow', () => {
     render(withIntl(<TournamentSetupWizard disciplines={DISCIPLINE_WITH_DESCRIPTIONS} />));
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Chukka' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-chukka' } });
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
+    clickContinue();
+    fillIdentityStep('Copa Chukka');
+    clickContinue();
 
     const formatSelect = screen.getByLabelText('Stage format') as HTMLSelectElement;
     const hintId = formatSelect.getAttribute('aria-describedby');
@@ -608,13 +708,7 @@ describe('decision descriptions', () => {
 
   it('states a requires_rebuild field warns about regenerating fixtures, reachable from the control via aria-describedby', () => {
     render(withIntl(<TournamentSetupWizard disciplines={DISCIPLINE_WITH_DESCRIPTIONS} />));
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Chukka' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-chukka' } });
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
+    clickContinue();
 
     const capacityInput = screen.getByLabelText('Capacity') as HTMLInputElement;
     const hintId = capacityInput.getAttribute('aria-describedby');
@@ -623,14 +717,11 @@ describe('decision descriptions', () => {
     );
   });
 
-  it('shows an explanation, reachable via aria-describedby with no pointer, for every decision on every step', () => {
+  it('shows an explanation, reachable via aria-describedby with no pointer, for every decision on Step 1', () => {
     render(withIntl(<TournamentSetupWizard disciplines={sampleDisciplines()} />));
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Copa Explicada' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'copa-explicada' } });
-    continueWizardWithAdultParticipants();
 
-    const disciplineSelect = screen.getByLabelText('Discipline');
-    const disciplineHintId = disciplineSelect.getAttribute('aria-describedby');
+    const disciplineGroup = screen.getByRole('radiogroup', { name: 'Choose a discipline' });
+    const disciplineHintId = disciplineGroup.getAttribute('aria-describedby');
     expect(disciplineHintId).toBeTruthy();
     expect(document.getElementById(disciplineHintId ?? '')?.textContent).toBeTruthy();
   });
@@ -640,27 +731,10 @@ describe('wizard state transitions and validators', () => {
   it('computes step problems, progress, and steps navigation', () => {
     const disciplines = sampleDisciplines();
     let state = initialWizard();
-    expect(state.step).toBe('name');
+    expect(state.step).toBe('discipline');
     expect(progress(state, false)).toBe(0);
     expect(canContinue(state, disciplines)).toBe(false);
     expect(stepProblems(state, disciplines).length).toBeGreaterThan(0);
-
-    state = { ...state, name: 'Test Cup', alias: 'invalid_alias' };
-    expect(stepProblems(state, disciplines).length).toBeGreaterThan(0);
-
-    state = { ...state, alias: 'test-cup', includesMinors: false };
-    expect(canContinue(state, disciplines)).toBe(true);
-    expect(progress(state, stepProblems(state, disciplines).length === 0)).toBe(13);
-
-    const step2 = nextStep(state);
-    expect(step2).toBe('privacy');
-    state = { ...state, step: step2 };
-    expect(stepProblems(state, disciplines)).toHaveLength(0);
-    expect(progress(state, stepProblems(state, disciplines).length === 0)).toBe(25);
-    const step3 = nextStep(state);
-    expect(step3).toBe('discipline');
-    state = { ...state, step: step3 };
-    expect(stepProblems(state, disciplines).length).toBe(1);
 
     state = {
       ...state,
@@ -668,46 +742,37 @@ describe('wizard state transitions and validators', () => {
       descriptorVersion: disciplines[0]?.version,
     };
     expect(canContinue(state, disciplines)).toBe(true);
+    expect(progress(state, stepProblems(state, disciplines).length === 0)).toBe(25);
 
-    const step4 = nextStep(state);
-    expect(step4).toBe('format');
+    const step2 = nextStep(state);
+    expect(step2).toBe('identity');
+    state = { ...state, step: step2, name: 'Test Cup', alias: 'invalid_alias' };
+    expect(stepProblems(state, disciplines).length).toBeGreaterThan(0);
+
+    state = { ...state, alias: 'test-cup', capacity: 8, includesMinors: false };
+    expect(canContinue(state, disciplines)).toBe(true);
+    expect(progress(state, stepProblems(state, disciplines).length === 0)).toBe(50);
+
+    const step3 = nextStep(state);
+    expect(step3).toBe('structure-and-rules');
     state = {
       ...state,
-      step: step4,
+      step: step3,
       stages: [{ number: 1, name: '', format: 'invalid-format' }],
     };
     expect(stepProblems(state, disciplines).length).toBe(1);
 
     state = { ...state, stages: [{ number: 1, name: '', format: 'round-robin' }] };
     expect(canContinue(state, disciplines)).toBe(true);
+    expect(progress(state, stepProblems(state, disciplines).length === 0)).toBe(75);
+    expect(previousStep(state)).toBe('identity');
 
-    const step5 = nextStep(state);
-    expect(step5).toBe('ruleset');
-    state = { ...state, step: step5 };
-    expect(canContinue(state, disciplines)).toBe(true);
-
-    const step6 = nextStep(state);
-    expect(step6).toBe('rules');
-    state = { ...state, step: step6 };
-    expect(canContinue(state, disciplines)).toBe(true);
-
-    const step7 = nextStep(state);
-    expect(step7).toBe('window');
-    state = { ...state, step: step7, capacity: 1 };
-    expect(stepProblems(state, disciplines).length).toBe(1);
-
-    state = { ...state, capacity: 8 };
-    expect(canContinue(state, disciplines)).toBe(true);
-    expect(progress(state, stepProblems(state, disciplines).length === 0)).toBe(88);
-
-    expect(previousStep(state)).toBe('rules');
-
-    const step8 = nextStep(state);
-    expect(step8).toBe('summary');
-    state = { ...state, step: step8 };
+    const step4 = nextStep(state);
+    expect(step4).toBe('registration-and-review');
+    state = { ...state, step: step4 };
     expect(canContinue(state, disciplines)).toBe(true);
     expect(progress(state, stepProblems(state, disciplines).length === 0)).toBe(100);
-    expect(nextStep(state)).toBe('summary');
+    expect(nextStep(state)).toBe('registration-and-review');
 
     expect(() => toCreateRequest(initialWizard())).toThrow('The wizard is not complete');
 
@@ -794,15 +859,11 @@ describe('TournamentAuthoringTemplate component', () => {
       withIntl(<TournamentAuthoringTemplate organizationAlias="liga-mendocina" client={client} />),
     );
 
-    await screen.findByLabelText('Name');
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Liga A' } });
-    fireEvent.change(screen.getByLabelText('Alias'), { target: { value: 'liga-a' } });
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
-    continueWizardWithAdultParticipants();
+    await screen.findByRole('radiogroup', { name: 'Choose a discipline' });
+    clickContinue();
+    fillIdentityStep('Liga A');
+    clickContinue();
+    clickContinue();
     fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
 
     await waitFor(() => {
@@ -864,13 +925,13 @@ describe('the registration review screen', () => {
     ).toBe(true);
   });
 
-  it('renders structure preview for stage 1 on the format step and updates on format change', () => {
+  it('renders structure preview for stage 1 on Step 3 and updates on format change', () => {
     const { container } = render(
       withIntl(
         <TournamentSetupWizard
           disciplines={sampleDisciplines()}
           initialState={{
-            step: 'format',
+            step: 'structure-and-rules',
             stages: [{ number: 1, name: 'Main Stage', format: 'single-elimination' }],
           }}
           vocabulary={HOOK_VOCABULARY}
@@ -885,12 +946,10 @@ describe('the registration review screen', () => {
     expect(container.querySelectorAll('.cl-bracket-slot-skeleton').length).toBeGreaterThan(0);
     expect(screen.queryByText('SE-R3-M1')).toBeNull();
 
-    // Select round-robin
     fireEvent.change(screen.getByLabelText('Stage format'), {
       target: { value: 'round-robin' },
     });
 
-    // Round-robin renders match-card skeletons without exposing engine identifiers.
     expect(container.querySelectorAll('.cl-match-card--skeleton').length).toBeGreaterThan(0);
     expect(screen.queryByText('RR-R1-M1')).toBeNull();
   });
@@ -901,7 +960,7 @@ describe('the registration review screen', () => {
         <TournamentSetupWizard
           disciplines={sampleDisciplines()}
           initialState={{
-            step: 'format',
+            step: 'structure-and-rules',
             capacity: 4,
             stages: [{ number: 1, name: 'Main Stage', format: 'single-elimination' }],
           }}
@@ -914,7 +973,6 @@ describe('the registration review screen', () => {
     expect(screen.queryByTestId('wizard-preview-demonstration')).toBeNull();
     expect(screen.getByTestId('wizard-preview-capacity')).toBeDefined();
     expect(screen.getByText('4 entrants')).toBeDefined();
-    // 4 entrants in single elimination has 2 rounds: final is SE-R2-M1
     expect(container.querySelectorAll('.cl-bracket-slot-skeleton').length).toBeGreaterThan(0);
     expect(screen.queryByText('SE-R2-M1')).toBeNull();
   });
@@ -925,7 +983,7 @@ describe('the registration review screen', () => {
         <TournamentSetupWizard
           disciplines={sampleDisciplines()}
           initialState={{
-            step: 'format',
+            step: 'structure-and-rules',
             stages: [
               { number: 1, name: 'Stage 1', format: 'round-robin' },
               { number: 2, name: 'Stage 2', format: 'single-elimination' },

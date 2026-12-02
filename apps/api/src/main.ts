@@ -21,6 +21,7 @@ async function bootstrap(): Promise<void> {
       trustProxy: trustedProxiesFromEnv() as string[] | false,
     }),
   );
+  app.enableShutdownHooks();
   applyApiPathPrefix(app);
   await applyApiSecurityHeaders(app);
   if (process.env.COPALIBRE_APP_URL) {
