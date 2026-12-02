@@ -180,9 +180,9 @@ Use the workbench toolbar controls during UI review:
   text comes from real message descriptors (`ui/story-text.ts`), never literals, so switching to
   German or Russian shows what a real translation does to the layout. A component whose text is
   hardcoded stays English under every selection, which is how the workbench makes that visible.
-- **Viewport** — 1440px, the 767px and 374px breakpoints `control.css` declares, and the **188px**
-  zoom floor the token generator names as its narrowest reference. German at 188px is the worst case
-  for nearly every component, and it is one selection away rather than a build.
+- **Viewport** — 1440px, 768px tablet, and modern high-resolution mobile CSS viewports (**390px–414px**,
+  e.g. `390×844`, `393×873`, `414×896`). German at 390px is the narrowest mobile target for layout
+  review; sub-390px / 188px zoom floors are not a design target.
 - **TV background** — story default, neutral, green chroma, bright football field or dark basketball
   court. Bundled images are preview-only; switching backgrounds leaves discipline, match data and
   layout mode intact. Opaque kiosk panels still cover the backdrop.
