@@ -1810,7 +1810,7 @@ export const messages = defineMessages({
   },
   stagePreviewDropFromUpper: {
     id: 'control.stageEditor.preview.dropFromUpper',
-    defaultMessage: '↓ WB R{round}',
+    defaultMessage: '↓ Upper R{round}',
   },
   stagePreviewMatchday: {
     id: 'control.stageEditor.preview.matchday',

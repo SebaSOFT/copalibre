@@ -691,7 +691,7 @@ export const messages: Record<string, string> = {
   'control.stageEditor.preview.lowerBracket': 'Verliererbaum',
   'control.stageEditor.preview.grandFinal': 'Großes Finale',
   'control.stageEditor.preview.conditionalReset': 'Bedingtes Rückspiel',
-  'control.stageEditor.preview.dropFromUpper': '↓ SB R{round}',
+  'control.stageEditor.preview.dropFromUpper': '↓ Obere R{round}',
   'control.stageEditor.seriesToggle': 'Begegnungen dieser Phase mit einer Serie entscheiden',
   'control.stageEditor.seriesSpan': 'Spiele',
   'control.stageEditor.seriesResolutionClass': 'Entscheidung',

@@ -102,10 +102,10 @@ describe('BracketCanvas', () => {
     expect(bounds.style.width).toBe(`${(expectedLayout.width + 16) * 0.5}px`);
     expect(bounds.style.height).toBe(`${(expectedLayout.height + 16) * 0.5}px`);
 
-    expect(matchNode('LB-R1-M1').textContent).toContain('↓ WB R1');
-    expect(matchNode('LB-R2-M1').textContent).toContain('↓ WB R2');
-    expect(matchNode('LB-R3-M1').textContent).not.toContain('↓ WB');
-    expect(matchNode('LB-R4-M1').textContent).toContain('↓ WB R3');
+    expect(matchNode('LB-R1-M1').textContent).toContain('↓ Upper R1');
+    expect(matchNode('LB-R2-M1').textContent).toContain('↓ Upper R2');
+    expect(matchNode('LB-R3-M1').textContent).not.toContain('↓ Upper');
+    expect(matchNode('LB-R4-M1').textContent).toContain('↓ Upper R3');
   });
 
   it('links a node with a persisted match id to the URL matchUrl builds', () => {

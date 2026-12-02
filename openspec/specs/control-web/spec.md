@@ -1,7 +1,7 @@
 # control-web Specification
 
 ## Purpose
-TBD - created by archiving change 0491-fix-wizard-rules-table-and-tiebreakers-display. Update Purpose after archive.
+Control web operator interface requirements for tournament setup, ruleset overrides, and structure previews.
 
 ## Requirements
 
