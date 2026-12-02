@@ -659,6 +659,7 @@ export const messages: Record<string, string> = {
   'control.stageEditor.preview.lowerBracket': '败者组',
   'control.stageEditor.preview.grandFinal': '总决赛',
   'control.stageEditor.preview.conditionalReset': '条件重置决赛',
+  'control.stageEditor.preview.dropFromUpper': '↓ 胜 R{round}',
   'control.stageEditor.seriesToggle': '用系列赛决定本阶段的对局',
   'control.stageEditor.seriesSpan': '场次',
   'control.stageEditor.seriesResolutionClass': '判定方式',

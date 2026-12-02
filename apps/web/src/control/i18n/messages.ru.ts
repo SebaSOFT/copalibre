@@ -686,6 +686,7 @@ export const messages: Record<string, string> = {
   'control.stageEditor.preview.lowerBracket': 'Нижняя сетка',
   'control.stageEditor.preview.grandFinal': 'Большой финал',
   'control.stageEditor.preview.conditionalReset': 'Условный переигровочный финал',
+  'control.stageEditor.preview.dropFromUpper': '↓ Верх. р.{round}',
   'control.stageEditor.seriesToggle': 'Определять пары этого этапа серией матчей',
   'control.stageEditor.seriesSpan': 'Матчи',
   'control.stageEditor.seriesResolutionClass': 'Тип решения',

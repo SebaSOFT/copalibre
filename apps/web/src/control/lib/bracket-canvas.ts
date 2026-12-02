@@ -17,6 +17,8 @@ import {
   snap,
   type BracketGeometry,
   type Connector,
+  type PlaceOptions,
+  type PlacedBand,
 } from '../../lib/bracket-layout.js';
 
 export type CanvasSeriesState = components['schemas']['PublicSeriesStateResponse'];
@@ -84,7 +86,7 @@ export interface CanvasMatch {
 
 export type CanvasGeometry = BracketGeometry;
 export { DEFAULT_GEOMETRY, snap };
-export type { Connector };
+export type { Connector, PlaceOptions, PlacedBand };
 
 export interface LaidOutSlot {
   /** What feeds this seat; the canvas words it per locale at render time. */
@@ -110,6 +112,7 @@ export interface LaidOutMatch {
   readonly status: string;
   readonly format?: string;
   readonly series?: CanvasSeriesState;
+  readonly dropSourceRound?: number;
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -122,6 +125,7 @@ export interface BracketLayout {
   readonly connectors: readonly Connector[];
   readonly width: number;
   readonly height: number;
+  readonly bands?: readonly PlacedBand[];
 }
 
 /**
@@ -132,8 +136,9 @@ export interface BracketLayout {
 export function layoutBracket(
   matches: readonly CanvasMatch[],
   geometry: CanvasGeometry = DEFAULT_GEOMETRY,
+  options?: PlaceOptions,
 ): BracketLayout {
-  const placed = placeBracket(matches, geometry);
+  const placed = placeBracket(matches, geometry, options);
   const byId = new Map(matches.map((match) => [match.matchId, match]));
 
   return {
@@ -151,6 +156,7 @@ export function layoutBracket(
         status: match.status,
         ...(match.format === undefined ? {} : { format: match.format }),
         ...(match.series === undefined ? {} : { series: match.series }),
+        ...(node.dropSourceRound === undefined ? {} : { dropSourceRound: node.dropSourceRound }),
         x: node.x,
         y: node.y,
         width: node.width,
@@ -179,6 +185,7 @@ export function layoutBracket(
     connectors: placed.connectors,
     width: placed.width,
     height: placed.height,
+    ...(placed.bands === undefined ? {} : { bands: placed.bands }),
   };
 }
 

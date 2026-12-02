@@ -2,7 +2,8 @@ import { jest } from '@jest/globals';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { BracketCanvas } from './BracketCanvas.js';
 import { withIntl } from '../i18n/test-support.js';
-import type { CanvasMatch } from '../lib/bracket-canvas.js';
+import { layoutBracket, type CanvasMatch } from '../lib/bracket-canvas.js';
+import { generatePreviewEntrants, generatePreviewMatches } from '../lib/wizard-preview.js';
 
 const matches: readonly CanvasMatch[] = [
   {
@@ -62,6 +63,49 @@ describe('BracketCanvas', () => {
     expect(screen.getByText("Losers' bracket")).toBeTruthy();
     expect(screen.getByText('Grand final')).toBeTruthy();
     expect(screen.getByText('Conditional reset final')).toBeTruthy();
+
+    expect(document.querySelector('[data-bracket-band="winners"]')?.textContent).toBe(
+      "Winners' bracket",
+    );
+    expect(document.querySelector('[data-bracket-band="losers"]')?.textContent).toBe(
+      "Losers' bracket",
+    );
+    expect(document.querySelector('[data-bracket-band="grand-final"]')?.textContent).toBe(
+      'Grand final',
+    );
+    expect(matchNode('WB-R1-M1').textContent).not.toContain("Winners' bracket");
+    expect(matchNode('GF-R1-M1').textContent).not.toContain('Grand final');
+  });
+
+  it('renders unclipped SVG connectors, drop tags, and zoom-scaled scroll bounds for double elimination', () => {
+    const deMatches = generatePreviewMatches('double-elimination', generatePreviewEntrants(8));
+    const expectedLayout = layoutBracket(deMatches, undefined, { compactDoubleElimination: true });
+
+    render(
+      withIntl(
+        <BracketCanvas
+          compactDoubleElimination
+          matches={deMatches}
+          showBracketLabels
+          skeletonMode
+          zoom={0.5}
+        />,
+      ),
+    );
+
+    const svg = screen.getByRole('group').querySelector('svg');
+    expect(svg).not.toBeNull();
+    expect(svg?.style.maxWidth).toBe('none');
+    expect(svg?.style.overflow).toBe('visible');
+
+    const bounds = screen.getByTestId('bracket-zoom-bounds');
+    expect(bounds.style.width).toBe(`${(expectedLayout.width + 16) * 0.5}px`);
+    expect(bounds.style.height).toBe(`${(expectedLayout.height + 16) * 0.5}px`);
+
+    expect(matchNode('LB-R1-M1').textContent).toContain('↓ Upper R1');
+    expect(matchNode('LB-R2-M1').textContent).toContain('↓ Upper R2');
+    expect(matchNode('LB-R3-M1').textContent).not.toContain('↓ Upper');
+    expect(matchNode('LB-R4-M1').textContent).toContain('↓ Upper R3');
   });
 
   it('links a node with a persisted match id to the URL matchUrl builds', () => {

@@ -17,6 +17,7 @@ import {
   zoomOut,
   type CanvasMatch,
   type LaidOutMatch,
+  type PlacedBand,
 } from '../lib/bracket-canvas.js';
 import { Button } from './ui/atoms/button.js';
 import { Icon } from './ui/atoms/icon.js';
@@ -73,6 +74,7 @@ export function BracketCanvas({
   names = {},
   organizationAlias,
   showBracketLabels = false,
+  compactDoubleElimination = showBracketLabels,
   skeletonMode = false,
 }: {
   readonly matches: readonly CanvasMatch[];
@@ -94,6 +96,8 @@ export function BracketCanvas({
   readonly organizationAlias?: string;
   /** Label winners, losers, and grand-final bands in a double-elimination preview. */
   readonly showBracketLabels?: boolean;
+  /** Place double-elimination as separated Upper/Lower bands with a centred Grand Final. */
+  readonly compactDoubleElimination?: boolean;
   /** Replace entrants, structural ids, and scores with neutral slot skeletons. */
   readonly skeletonMode?: boolean;
 }): React.JSX.Element {
@@ -110,10 +114,20 @@ export function BracketCanvas({
       : hasSeries
         ? { ...DEFAULT_GEOMETRY, nodeHeight: 104 }
         : DEFAULT_GEOMETRY,
+    { compactDoubleElimination },
   );
   const path =
     highlightEntrantId === undefined ? undefined : canvasEntrantPath(matches, highlightEntrantId);
   const padding = DEFAULT_GEOMETRY.grid * 2;
+  const canvasWidth = layout.width + padding;
+  const canvasHeight = layout.height + padding;
+  const scaledBoxStyle: React.CSSProperties = {
+    position: 'relative',
+    width: canvasWidth * zoom,
+    height: canvasHeight * zoom,
+    maxWidth: 'none',
+  };
+  const hasBandHeaders = layout.bands !== undefined && layout.bands.length > 0;
   const focusedNodeRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -158,70 +172,84 @@ export function BracketCanvas({
         <p style={mutedStyle}>{emptyMessage ?? <FormattedMessage {...messages.bracketEmpty} />}</p>
       ) : (
         <div style={scrollStyle}>
-          <div
-            aria-label={intl.formatMessage(messages.bracketGroupLabel)}
-            role="group"
-            style={{
-              position: 'relative',
-              width: layout.width + padding,
-              height: layout.height + padding,
-              transform: `scale(${zoom})`,
-              transformOrigin: 'top left',
-            }}
-          >
-            <svg
-              aria-hidden="true"
-              height={layout.height + padding}
-              style={svgStyle}
-              width={layout.width + padding}
+          <div data-testid="bracket-zoom-bounds" style={scaledBoxStyle}>
+            <div
+              aria-label={intl.formatMessage(messages.bracketGroupLabel)}
+              role="group"
+              style={{
+                position: 'relative',
+                width: canvasWidth,
+                height: canvasHeight,
+                maxWidth: 'none',
+                transform: `scale(${zoom})`,
+                transformOrigin: 'top left',
+              }}
             >
-              {layout.connectors.map((connector) => (
-                <polyline
-                  fill="none"
-                  key={`${connector.fromMatchId}->${connector.toMatchId}-${connector.kind}`}
-                  points={connector.points.map((point) => `${point.x},${point.y}`).join(' ')}
-                  stroke={
-                    connector.kind === 'loser-of'
-                      ? 'var(--cl-border-muted)'
-                      : 'var(--cl-border-strong)'
+              <svg aria-hidden="true" height={canvasHeight} style={svgStyle} width={canvasWidth}>
+                {layout.connectors.map((connector) => (
+                  <polyline
+                    fill="none"
+                    key={`${connector.fromMatchId}->${connector.toMatchId}-${connector.kind}`}
+                    points={connector.points.map((point) => `${point.x},${point.y}`).join(' ')}
+                    stroke={
+                      connector.kind === 'loser-of'
+                        ? 'var(--cl-border-muted)'
+                        : 'var(--cl-border-strong)'
+                    }
+                    strokeDasharray={connector.kind === 'loser-of' ? '4 4' : undefined}
+                    strokeWidth={2}
+                  />
+                ))}
+              </svg>
+
+              {layout.bands?.map((band) => {
+                const labelKey = BAND_LABEL_KEYS[band.bracket];
+                if (labelKey === undefined) return null;
+                return (
+                  <div
+                    data-bracket-band={band.bracket}
+                    key={band.bracket}
+                    role="presentation"
+                    style={bandHeaderStyle(band)}
+                  >
+                    <Badge label={intl.formatMessage(labelKey)} variant="section" />
+                  </div>
+                );
+              })}
+
+              {layout.matches.map((node) => (
+                <BracketNode
+                  focused={focusMatchId !== undefined && node.persistedMatchId === focusMatchId}
+                  focusedRef={
+                    focusMatchId !== undefined && node.persistedMatchId === focusMatchId
+                      ? focusedNodeRef
+                      : undefined
                   }
-                  strokeDasharray={connector.kind === 'loser-of' ? '4 4' : undefined}
-                  strokeWidth={2}
+                  href={
+                    node.persistedMatchId === undefined
+                      ? undefined
+                      : matchUrl?.(node.persistedMatchId)
+                  }
+                  key={node.matchId}
+                  node={node}
+                  finalRound={finalRound}
+                  pathState={
+                    path?.size ? (path.has(node.matchId) ? 'included' : 'excluded') : undefined
+                  }
+                  highlightEntrantId={highlightEntrantId}
+                  onHighlightEntrant={onHighlightEntrant}
+                  names={names}
+                  organizationAlias={organizationAlias}
+                  showBracketLabel={
+                    !hasBandHeaders &&
+                    showBracketLabels &&
+                    layout.matches.find((match) => match.bracket === node.bracket)?.matchId ===
+                      node.matchId
+                  }
+                  skeletonMode={skeletonMode}
                 />
               ))}
-            </svg>
-
-            {layout.matches.map((node) => (
-              <BracketNode
-                focused={focusMatchId !== undefined && node.persistedMatchId === focusMatchId}
-                focusedRef={
-                  focusMatchId !== undefined && node.persistedMatchId === focusMatchId
-                    ? focusedNodeRef
-                    : undefined
-                }
-                href={
-                  node.persistedMatchId === undefined
-                    ? undefined
-                    : matchUrl?.(node.persistedMatchId)
-                }
-                key={node.matchId}
-                node={node}
-                finalRound={finalRound}
-                pathState={
-                  path?.size ? (path.has(node.matchId) ? 'included' : 'excluded') : undefined
-                }
-                highlightEntrantId={highlightEntrantId}
-                onHighlightEntrant={onHighlightEntrant}
-                names={names}
-                organizationAlias={organizationAlias}
-                showBracketLabel={
-                  showBracketLabels &&
-                  layout.matches.find((match) => match.bracket === node.bracket)?.matchId ===
-                    node.matchId
-                }
-                skeletonMode={skeletonMode}
-              />
-            ))}
+            </div>
           </div>
         </div>
       )}
@@ -291,6 +319,16 @@ function BracketNode({
         )}
         {skeletonMode || node.format === undefined ? null : (
           <span className="cl-badge">{formatEnum(intl, 'format', node.format)}</span>
+        )}
+        {node.dropSourceRound !== undefined && (
+          <Badge
+            data-drop-source-round={node.dropSourceRound}
+            label={intl.formatMessage(messages.stagePreviewDropFromUpper, {
+              round: node.dropSourceRound,
+            })}
+            style={dropBadgeStyle}
+            variant="eyebrow"
+          />
         )}
         {node.conditional === 'bracket-reset' && (
           <Badge
@@ -485,6 +523,24 @@ function BracketNode({
   );
 }
 
+const BAND_LABEL_KEYS: Readonly<Record<string, (typeof messages)['stagePreviewUpperBracket']>> = {
+  winners: messages.stagePreviewUpperBracket,
+  losers: messages.stagePreviewLowerBracket,
+  'grand-final': messages.stagePreviewGrandFinal,
+};
+
+function bandHeaderStyle(band: PlacedBand): React.CSSProperties {
+  return {
+    position: 'absolute',
+    left: band.x,
+    top: band.y,
+    minWidth: band.width,
+    maxWidth: 'none',
+    display: 'flex',
+    alignItems: 'center',
+  };
+}
+
 /** Shared so the source only names `cl-card` once — see check-ui-ownership.mjs's per-file ratchet. */
 const NODE_CLASS_NAME = 'cl-card cl-chamfer';
 
@@ -492,6 +548,7 @@ const nodeContentStyle: React.CSSProperties = {
   padding: 'var(--cl-space-2)',
   display: 'grid',
   gap: 2,
+  overflow: 'hidden',
 };
 
 const wrapperStyle: React.CSSProperties = {
@@ -510,14 +567,25 @@ const zoomLabelStyle: React.CSSProperties = {
   textAlign: 'center',
 };
 const scrollStyle: React.CSSProperties = { overflow: 'auto', maxHeight: '70vh' };
-const svgStyle: React.CSSProperties = { position: 'absolute', inset: 0, pointerEvents: 'none' };
+const svgStyle: React.CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  pointerEvents: 'none',
+  maxWidth: 'none',
+  overflow: 'visible',
+};
 const nodeHeaderStyle: React.CSSProperties = {
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
+  gap: 'var(--cl-space-1)',
   fontFamily: 'var(--cl-font-mono)',
   fontSize: 'var(--cl-font-size-xs)',
   color: 'var(--cl-text-muted)',
+};
+const dropBadgeStyle: React.CSSProperties = {
+  flexShrink: 0,
+  whiteSpace: 'nowrap',
 };
 const slotStyle: React.CSSProperties = {
   display: 'flex',

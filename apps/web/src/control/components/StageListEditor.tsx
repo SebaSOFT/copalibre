@@ -10,8 +10,11 @@ import type {
   WizardZoneDraft,
 } from '../lib/stage-authoring.js';
 import {
+  ALLOCATION_MODES,
+  SERIES_RESOLUTION_CLASSES,
   addZone,
   appendStage,
+  emptySeriesDraft,
   removeStage,
   removeZone,
   replaceStage,
@@ -24,6 +27,7 @@ import {
   derivePreviewPlaceholders,
   generatePreviewMatches,
   generatePreviewNames,
+  groupLetter,
   groupSlotCounts,
   isIllustrativePreview,
 } from '../lib/wizard-preview.js';
@@ -39,11 +43,6 @@ import { Stack } from './ui/atoms/layout/stack.js';
 import { Label } from './ui/atoms/label.js';
 import { Select } from './ui/atoms/select.js';
 import { Field } from './ui/molecules/field.js';
-import {
-  ALLOCATION_MODES,
-  SERIES_RESOLUTION_CLASSES,
-  emptySeriesDraft,
-} from '../lib/stage-authoring.js';
 
 const ALLOCATION_MODE_LABELS: Record<
   AllocationMode,
@@ -815,7 +814,12 @@ function StageStructurePreview({
   readonly groupConfiguration?: WizardStageDraft['groupConfiguration'];
 }): React.JSX.Element {
   const intl = useIntl();
-  const [zoom, setZoom] = useState(1);
+  const [zoomState, setZoomState] = useState({
+    format,
+    zoom: format === 'double-elimination' ? 0.75 : 1,
+  });
+  const zoom =
+    zoomState.format === format ? zoomState.zoom : format === 'double-elimination' ? 0.75 : 1;
   const entrants = useMemo(() => derivePreviewPlaceholders(capacity), [capacity]);
   const matches = useMemo(() => generatePreviewMatches(format, entrants), [format, entrants]);
   const names = useMemo(() => generatePreviewNames(entrants), [entrants]);
@@ -889,7 +893,7 @@ function StageStructurePreview({
           <BracketCanvas
             matches={matches}
             names={names}
-            onZoomChange={setZoom}
+            onZoomChange={(nextZoom) => setZoomState({ format, zoom: nextZoom })}
             showBracketLabels={format === 'double-elimination'}
             skeletonMode
             zoom={zoom}
@@ -927,15 +931,4 @@ function GroupStructurePreview({
       ))}
     </div>
   );
-}
-
-function groupLetter(index: number): string {
-  let value = index + 1;
-  let label = '';
-  while (value > 0) {
-    value -= 1;
-    label = String.fromCharCode(65 + (value % 26)) + label;
-    value = Math.floor(value / 26);
-  }
-  return label;
 }

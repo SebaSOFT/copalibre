@@ -679,6 +679,7 @@ export const messages: Record<string, string> = {
   'control.stageEditor.preview.lowerBracket': 'Chave inferior',
   'control.stageEditor.preview.grandFinal': 'Grande final',
   'control.stageEditor.preview.conditionalReset': 'Final de reinício condicional',
+  'control.stageEditor.preview.dropFromUpper': '↓ Sup. R{round}',
   'control.stageEditor.seriesToggle': 'Decidir os confrontos desta fase por uma série',
   'control.stageEditor.seriesSpan': 'Partidas',
   'control.stageEditor.seriesResolutionClass': 'Resolução',
