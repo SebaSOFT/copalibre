@@ -61,5 +61,10 @@ ENTRYPOINT ["node", "apps/copalibre/dist/container-entrypoint.js"]
 
 FROM caddy:2.11-alpine AS web
 
+# `apk upgrade` applies Alpine security updates published after the base tag
+# was built (mirrors `apt-get upgrade` in the runtime stage), so the release
+# scan does not stop on a fixed advisory the base image has not picked up yet.
+RUN apk upgrade --no-cache
+
 COPY --from=build /app/apps/web/dist/client /srv
 COPY deploy/web/Caddyfile /etc/caddy/Caddyfile
