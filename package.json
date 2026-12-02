@@ -84,7 +84,6 @@
     "http-cache-semantics@npm:^4.1.1": "4.3.0",
     "handlebars@npm:^4.7.7": "4.7.10",
     "handlebars@npm:^4.7.9": "4.7.10",
-    "undici@npm:^6.25.0": "6.29.1",
     "undici@npm:^7.19.0": "8.13.1",
     "undici@npm:^8.0.0": "8.13.1",
     "undici@npm:^8.4.1": "8.13.1",
@@ -97,10 +96,12 @@
     "storybook@npm:10.6.2": "10.6.9",
     "tmp@npm:^0.0.33": "0.2.7",
     "tmp@npm:^0.1.0": "0.2.7",
-    "tar": "7.5.21",
+    "tar": "8.0.4",
     "uuid@npm:^8.3.1": "11.1.1",
     "ws": "8.23.0",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "node-gyp@npm:latest": "patch:node-gyp@npm%3A13.0.1#~/.yarn/patches/node-gyp-npm-13.0.1-b64b93933d.patch",
+    "node-gyp@npm:^12.1.0": "patch:node-gyp@npm%3A13.0.1#~/.yarn/patches/node-gyp-npm-13.0.1-b64b93933d.patch"
   },
   "type": "module"
 }
