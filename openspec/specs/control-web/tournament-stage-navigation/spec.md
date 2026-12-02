@@ -102,3 +102,21 @@ first can still rename or remove the stage.
 - **WHEN** an operator is on a stage's zones-and-groups screen, having navigated there without
   first visiting the stage hub
 - **THEN** a link to that stage's hub is present and reachable
+
+### Requirement: Tournament hub surfaces prioritized actions requiring operator attention
+The tournament hub (`/control/{organizationAlias}/tournaments/{tournamentAlias}`) SHALL display an attention/quick-actions section whenever operational actions need attention — including live matches in progress, unseeded stages requiring seeding/draw, downstream stages awaiting qualification confirmation, pending registrations, or unscheduled matches — with each item linking directly to the exact control-web screen that resolves it.
+
+#### Scenario: Unseeded stage and pending registrations surface actionable prompts
+- **WHEN** an organizer opens the tournament hub for a tournament with 3 pending registrations and an unseeded Stage 2 (`Playoffs`)
+- **THEN** the Needs-Attention section displays direct action cards linking to Registration Review and Stage 2 Seeding without hiding the stage list
+
+#### Scenario: Tournament with no urgent actions omits clutter
+- **WHEN** all stages are seeded, no registrations are pending, and no matches are live or unscheduled
+- **THEN** the tournament hub renders no false-alarm attention cards while preserving stage cards and tournament progress
+
+### Requirement: Tournament hub renders operational stage cards with progress and direct tool links
+Each stage on the tournament hub SHALL render as an operational card displaying stage number, name, format, semantic seeding status badge, match resolution progress when available, a context-sensitive primary action (such as `Seed stage` when unseeded), and direct links to the stage's hub, seeding, zones/groups, standings, and schedule screens.
+
+#### Scenario: Stage card exposes direct shortcuts without extra clicks
+- **WHEN** an organizer views Stage 1 (`Fase de grupos`, seeded, 12 of 18 matches resolved) on the tournament hub
+- **THEN** the card displays its progress (`12 / 18`), semantic seeded badge, and direct links to Stage Hub, Zones, Schedule, Standings, and Matches

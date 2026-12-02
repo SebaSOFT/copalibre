@@ -1,3 +1,29 @@
+## [2.0.5](https://github.com/SebaSOFT/copalibre/compare/v2.0.1...v2.0.5) (2026-12-02)
+
+From 2.0.1 or 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.
+
+### Control web & authoring
+
+- **Tournament Hub Operational Command Center.** Replaced the bare stage link list with a tournament cockpit featuring lifecycle status, completion KPIs, prioritized Needs-Attention quick actions (live matches, unseeded stages, pending qualification, pending registrations, unscheduled matches), and stage cards with progress bars and direct tool links, backed by grouped stage stats on `StageResponse` ([#645](https://github.com/SebaSOFT/copalibre/pull/645)).
+- **4-step human-first Tournament Setup Wizard.** Redesigned tournament creation from 8 schema-mirroring steps to 4 logical steps (`Discipline & Template` → `Identity, Capacity & Minors` → `Stages & Rules` → `Registration & Review`), collecting capacity before stage previews, auto-generating kebab-case URL aliases behind an optional edit toggle, and adding compact expandable discipline-rule summaries ([#644](https://github.com/SebaSOFT/copalibre/pull/644)).
+- **Dynamic GIVEN / WHEN / THEN Rule Editor.** Added the reusable `RuleCanvasEditor` organism with inline typed parameter controls, growing `AND`-joined condition chains, ordered action pipelines with keyboard reordering, live natural-language previews, and inline clause validation across both the setup wizard and post-creation ruleset editor ([#643](https://github.com/SebaSOFT/copalibre/pull/643)).
+
+### Public, TV & control surfaces
+
+- **Surface visual & UX polish.** Resolved TV typography token hoisting and active-match deduplication, synthesized standings names and polished `MatchHero`/`BracketView` on public web, improved live `MatchConsole` control-table ergonomics and localization, and polished dark navigation, dashboard cards, wizard layout, and SSR login shell ([#642](https://github.com/SebaSOFT/copalibre/pull/642)).
+- **TV live badges.** Unified TV live indicators to Signal Cyan and aligned final badges ([#641](https://github.com/SebaSOFT/copalibre/pull/641)).
+
+### Security, runtime & reliability
+
+- **Tenant isolation & authentication hardening.** Enforced subject organization scope on events before super-admin checks and hardened tenant isolation, outbox secrets, and auth flows ([#638](https://github.com/SebaSOFT/copalibre/pull/638)).
+- **Runtime lifecycle & service boundaries.** Enabled graceful shutdown hooks, drained database pools and worker ticks, released leases on shutdown, cleaned up superseded identity media blobs, moved `ObjectReference` to `@copalibre/domain`, stabilized `Select` DOM shim with 401 token renewal, and returned localized 503 unavailability responses on public API outages ([#640](https://github.com/SebaSOFT/copalibre/pull/640)).
+
+### Self-hosted CLI, CI & dependencies
+
+- `copalibre upgrade` recognizes 2.0.1 installations by their Compose and gateway fingerprints, and every release candidate upgrades a published 2.0.1 installation ([#636](https://github.com/SebaSOFT/copalibre/pull/636)).
+- Optimized CI and local test suite runtime via template databases and Jest worker tuning ([#639](https://github.com/SebaSOFT/copalibre/pull/639)).
+- Security dependency resolutions: `cross-spawn` 7.1.0 ([#640](https://github.com/SebaSOFT/copalibre/pull/640)), `ws` 8.23.0 ([#644](https://github.com/SebaSOFT/copalibre/pull/644)), and `tar` 7.5.21 ([#645](https://github.com/SebaSOFT/copalibre/pull/645)).
+
 ## [2.0.1](https://github.com/SebaSOFT/copalibre/compare/v2.0.0...v2.0.1) (2026-11-29)
 
 From 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.
