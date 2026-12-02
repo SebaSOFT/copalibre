@@ -1808,6 +1808,10 @@ export const messages = defineMessages({
     id: 'control.stageEditor.preview.conditionalReset',
     defaultMessage: 'Conditional reset final',
   },
+  stagePreviewDropFromUpper: {
+    id: 'control.stageEditor.preview.dropFromUpper',
+    defaultMessage: '↓ WB R{round}',
+  },
   stagePreviewMatchday: {
     id: 'control.stageEditor.preview.matchday',
     defaultMessage: 'Matchday {number}',

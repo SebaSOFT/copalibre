@@ -94,13 +94,17 @@ describe('StageListEditor', () => {
       ),
     );
 
-    // The double-elimination skeleton includes both bracket branches and final states.
+    // The double-elimination skeleton includes both bracket branches, band headers, drop tags, and 75% zoom.
     expect(container.querySelectorAll('.cl-bracket-node__title-skeleton').length).toBeGreaterThan(
       0,
     );
     expect(container.querySelectorAll('.cl-bracket-slot-skeleton').length).toBeGreaterThan(0);
     expect(screen.queryByText(/LB-R/)).toBeNull();
     expect(screen.getByText('Conditional reset final')).toBeDefined();
+    expect(screen.getByText('75%')).toBeDefined();
+    expect(container.querySelector('[data-bracket-band="winners"]')).not.toBeNull();
+    expect(container.querySelector('[data-bracket-band="losers"]')).not.toBeNull();
+    expect(container.querySelector('[data-bracket-band="grand-final"]')).not.toBeNull();
   });
 
   it('renders explicit group cards using the configured count and manual capacities', () => {

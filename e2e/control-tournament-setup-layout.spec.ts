@@ -434,3 +434,110 @@ test('wizard Step 3 compact rules table contains long tiebreakers and tiebreaker
   expect(addButtonMetrics.height).toBeLessThanOrEqual(52);
   expect(addButtonMetrics.scrollWidth).toBeLessThanOrEqual(addButtonMetrics.clientWidth + 1);
 });
+
+test('wizard Step 3 double-elimination preview separates bands, unclips connectors, and scales zoom bounds', async ({
+  page,
+}) => {
+  await mockApi(page, {
+    disciplines: [
+      {
+        descriptorId: 'football.default',
+        version: '1.0.0',
+        name: 'Futbol',
+        supportedFormats: ['round-robin', 'double-elimination'],
+      },
+    ],
+  });
+  await page.setViewportSize(DESKTOP);
+  await open(page, SCREENS[2][1], 'es');
+
+  // Step 1 -> Step 2 -> Step 3
+  await page.getByRole('button', { name: 'Continuar al siguiente paso' }).click();
+  await page.getByLabel(/^Nombre/).fill('Apertura 2026');
+  await page
+    .getByRole('radio', { name: 'No, este torneo no tiene participantes menores de edad' })
+    .check();
+  await page.getByRole('button', { name: 'Continuar al siguiente paso' }).click();
+
+  await page.locator('#stage-1-format').selectOption('double-elimination');
+
+  const preview = page.getByTestId('stage-structure-preview');
+  await expect(preview).toBeVisible();
+  await expect(preview.getByText('75%')).toBeVisible();
+
+  const bands = [
+    ['winners', 'Llave superior'],
+    ['losers', 'Llave inferior'],
+    ['grand-final', 'Gran final'],
+  ] as const;
+
+  for (const [bracket, label] of bands) {
+    const header = preview.locator(`[data-bracket-band="${bracket}"]`);
+    await expect(header).toBeVisible();
+    await expect(header).toHaveText(label);
+
+    const headerBox = await header.boundingBox();
+    if (headerBox === null) throw new Error(`Missing band header box for ${bracket}`);
+
+    const nodes = preview.locator(`[data-bracket="${bracket}"]`);
+    const nodeCount = await nodes.count();
+    expect(nodeCount).toBeGreaterThan(0);
+
+    let minNodeY = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < nodeCount; index += 1) {
+      const node = nodes.nth(index);
+      await expect(node).not.toContainText(label);
+      const box = await node.boundingBox();
+      if (box === null) throw new Error(`Missing node box in ${bracket}`);
+      minNodeY = Math.min(minNodeY, box.y);
+    }
+    expect(headerBox.y + headerBox.height).toBeLessThanOrEqual(minNodeY + 1);
+  }
+
+  // Minor losers cards carry compact upper-bracket drop tags; major round does not.
+  await expect(preview.locator('[data-match="LB-R1-M1"]')).toContainText('↓ Sup. R1');
+  await expect(preview.locator('[data-match="LB-R2-M1"]')).toContainText('↓ Sup. R2');
+  await expect(preview.locator('[data-match="LB-R3-M1"]')).not.toContainText('↓ Sup.');
+  await expect(preview.locator('[data-match="LB-R4-M1"]')).toContainText('↓ Sup. R3');
+
+  // Grand final sits right of both finals and vertically between them.
+  const [wbFinalBox, lbFinalBox, gf1Box] = await Promise.all([
+    preview.locator('[data-match="WB-R3-M1"]').boundingBox(),
+    preview.locator('[data-match="LB-R4-M1"]').boundingBox(),
+    preview.locator('[data-match="GF-R1-M1"]').boundingBox(),
+  ]);
+  if (wbFinalBox === null || lbFinalBox === null || gf1Box === null) {
+    throw new Error('Missing final node bounding boxes');
+  }
+  expect(gf1Box.x).toBeGreaterThan(wbFinalBox.x + wbFinalBox.width);
+  expect(gf1Box.x).toBeGreaterThan(lbFinalBox.x + lbFinalBox.width);
+  expect(gf1Box.y).toBeGreaterThan(wbFinalBox.y);
+  expect(gf1Box.y).toBeLessThan(lbFinalBox.y);
+
+  // SVG connectors are unclipped and span every LB round + Grand Final without cross-band lines.
+  const svg = preview.locator('[role="group"] svg');
+  const svgStyle = await svg.evaluate((el) => {
+    const computed = getComputedStyle(el);
+    return {
+      maxWidth: computed.maxWidth,
+      overflow: computed.overflow,
+      attrWidth: Number(el.getAttribute('width')),
+      attrHeight: Number(el.getAttribute('height')),
+    };
+  });
+  expect(svgStyle.maxWidth).toBe('none');
+  expect(svgStyle.overflow).toBe('visible');
+
+  const polylineCount = await svg.locator('polyline').count();
+  // 8-entrant DE without cross-band drops: 6 (WB) + 5 (LB) + 2 (GF-R1) + 2 (GF-R2) = 15 polylines
+  expect(polylineCount).toBe(15);
+
+  // Zooming out to 50% sizes the scroll bounds to half of the canvas dimensions.
+  await preview.getByRole('button', { name: 'Alejar' }).click();
+  await expect(preview.getByText('50%')).toBeVisible();
+  const boundsSize = await preview
+    .getByTestId('bracket-zoom-bounds')
+    .evaluate((el) => ({ width: el.clientWidth, height: el.clientHeight }));
+  expect(boundsSize.width).toBeCloseTo(svgStyle.attrWidth * 0.5, 0);
+  expect(boundsSize.height).toBeCloseTo(svgStyle.attrHeight * 0.5, 0);
+});

@@ -684,6 +684,7 @@ export const messages: Record<string, string> = {
   'control.stageEditor.preview.lowerBracket': 'Tabellone perdenti',
   'control.stageEditor.preview.grandFinal': 'Finale',
   'control.stageEditor.preview.conditionalReset': 'Finale di reset condizionale',
+  'control.stageEditor.preview.dropFromUpper': '↓ Vinc. T{round}',
   'control.stageEditor.seriesToggle': 'Decidi gli incroci di questa fase con una serie',
   'control.stageEditor.seriesSpan': 'Partite',
   'control.stageEditor.seriesResolutionClass': 'Risoluzione',

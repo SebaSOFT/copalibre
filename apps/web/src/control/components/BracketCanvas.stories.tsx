@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { referenceJourneyBracket, REFERENCE_ENTRANTS } from '../../lib/reference-fixtures.js';
 import type { CanvasMatch } from '../lib/bracket-canvas.js';
+import {
+  generatePreviewEntrants,
+  generatePreviewMatches,
+  generatePreviewNames,
+} from '../lib/wizard-preview.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BracketCanvas } from './BracketCanvas.js';
 import {
@@ -171,4 +176,23 @@ export const EntrantJourneyChampion: Story = {
 export const EntrantJourneyEliminated: Story = {
   args: { matches: journeyMatches(false), highlightEntrantId: REFERENCE_ENTRANTS[7].id },
   render: JourneyStory,
+};
+
+const doubleEliminationEntrants = generatePreviewEntrants(8);
+const doubleEliminationPreviewMatches = generatePreviewMatches(
+  'double-elimination',
+  doubleEliminationEntrants,
+);
+const doubleEliminationNames = generatePreviewNames(doubleEliminationEntrants);
+
+/** Double-elimination structure preview with separated bands, drop tags, and centred grand final. */
+export const DoubleEliminationPreview: Story = {
+  args: {
+    matches: doubleEliminationPreviewMatches,
+    names: doubleEliminationNames,
+    showBracketLabels: true,
+    compactDoubleElimination: true,
+    skeletonMode: true,
+    zoom: 0.75,
+  },
 };
