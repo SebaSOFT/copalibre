@@ -43,6 +43,52 @@ function humanizeCode(value: string): string {
     .join(' ');
 }
 
+function safePlainValue(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) return value.map(safePlainValue).filter(Boolean).join(', ');
+  if (isPlainObject(value)) {
+    return Object.entries(value)
+      .map(([key, item]) => {
+        const formatted = safePlainValue(item);
+        return formatted === '' ? humanizeCode(key) : `${humanizeCode(key)}: ${formatted}`;
+      })
+      .join(', ');
+  }
+  return '';
+}
+
+function defaultTiebreakerEntryLabel(
+  entry: unknown,
+  tiebreakerLabel: (code: string) => string,
+): string {
+  if (typeof entry === 'string') return tiebreakerLabel(entry);
+  if (isPlainObject(entry)) {
+    if (typeof entry.label === 'string' && entry.label.trim() !== '') return entry.label;
+    if (isPlainObject(entry.label)) {
+      const firstLabel = Object.values(entry.label).find(
+        (value): value is string => typeof value === 'string' && value.trim() !== '',
+      );
+      if (firstLabel !== undefined) return firstLabel;
+    }
+    if (typeof entry.statisticCode === 'string' && entry.statisticCode.trim() !== '') {
+      return tiebreakerLabel(entry.statisticCode);
+    }
+  }
+  const formatted = safePlainValue(entry);
+  return formatted === '' ? '—' : formatted;
+}
+
+function tiebreakerEntryKey(entry: unknown, index: number): string {
+  if (typeof entry === 'string') return `${entry}-${index}`;
+  if (isPlainObject(entry)) {
+    if (typeof entry.statisticCode === 'string') return `${entry.statisticCode}-${index}`;
+    if (typeof entry.label === 'string') return `${entry.label}-${index}`;
+  }
+  return `entry-${index}`;
+}
+
 export interface RulesetFieldControlProps {
   readonly id: string;
   readonly dotPath: string;
@@ -65,6 +111,8 @@ export interface RulesetFieldControlProps {
   readonly formatLabel?: (format: string) => string;
   /** A tiebreaker code's name; absent, the code reads as capitalised words. */
   readonly tiebreakerLabel?: (code: string) => string;
+  /** A tiebreaker entry's label (code or comparator object); absent, uses a safe plain-text fallback. */
+  readonly tiebreakerEntryLabel?: (entry: unknown) => string;
 }
 
 export function RulesetFieldControl({
@@ -84,6 +132,7 @@ export function RulesetFieldControl({
   unknownTypeText,
   formatLabel = (format) => format,
   tiebreakerLabel = humanizeCode,
+  tiebreakerEntryLabel,
 }: RulesetFieldControlProps): React.JSX.Element {
   const observedValue = overrideValue !== undefined ? overrideValue : disciplineDefaultValue;
   const kind = chooseControlKind(policy, observedValue, dotPath);
@@ -140,21 +189,26 @@ export function RulesetFieldControl({
         />
       );
     case 'add-to-list': {
-      const inherited = Array.isArray(disciplineDefaultValue) ? disciplineDefaultValue : [];
-      const added = Array.isArray(overrideValue) ? overrideValue : [];
-      if (
-        dotPath === 'tiebreakers' &&
-        [...inherited, ...added].every((entry) => typeof entry === 'string')
-      ) {
-        const ordered = [...inherited, ...added] as string[];
+      const inherited: readonly unknown[] = Array.isArray(disciplineDefaultValue)
+        ? disciplineDefaultValue
+        : [];
+      const added: readonly unknown[] = Array.isArray(overrideValue) ? overrideValue : [];
+      if (dotPath === 'tiebreakers') {
+        const ordered: readonly unknown[] = [...inherited, ...added];
+        const resolveEntryLabel =
+          tiebreakerEntryLabel ??
+          ((entry: unknown) => defaultTiebreakerEntryLabel(entry, tiebreakerLabel));
         return (
           <Stack gap="2">
             {ordered.length > 0 && (
               <ol aria-label={`${label} order`} className="cl-tiebreaker-editor__list">
                 {ordered.map((entry, index) => (
-                  <li key={`${entry}-${index}`}>
-                    <Inline align="center" gap="2">
-                      <Badge label={`${index + 1}. ${tiebreakerLabel(entry)}`} variant="section" />
+                  <li key={tiebreakerEntryKey(entry, index)}>
+                    <Inline align="center" gap="2" wrap>
+                      <Badge
+                        label={`${index + 1}. ${resolveEntryLabel(entry)}`}
+                        variant="section"
+                      />
                       {index >= inherited.length && (
                         <Button
                           onClick={() =>
@@ -175,7 +229,7 @@ export function RulesetFieldControl({
                 ))}
               </ol>
             )}
-            <Inline gap="2">
+            <Inline className="cl-list-editor__add-row" gap="2" wrap>
               <Input
                 aria-label={label}
                 onChange={(event) => setTiebreakerDraft(event.target.value)}
@@ -202,13 +256,13 @@ export function RulesetFieldControl({
         <Stack gap="2">
           {inherited.length > 0 && (
             <p>
-              {inheritedHeading} {inherited.join(', ')}
+              {inheritedHeading} {inherited.map((item) => safePlainValue(item)).join(', ')}
             </p>
           )}
           <StringListInput
             addLabel={addLabel}
             aria-label={label}
-            items={added.map(String)}
+            items={added.map((item) => safePlainValue(item))}
             onAdd={(item) => onChange([...added, item])}
             onRemove={(index) => onChange(added.filter((_entry, i) => i !== index))}
             removeLabel={removeLabel}

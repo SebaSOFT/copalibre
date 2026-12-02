@@ -95,6 +95,28 @@ export const AddToList: Story = {
   render: (args) => <Controlled {...args} />,
 };
 
+export const MixedTiebreakers: Story = {
+  name: 'Union-list (mixed string + comparator objects)',
+  args: {
+    dotPath: 'tiebreakers',
+    label: 'Tiebreakers',
+    policy: UNION_LIST,
+    disciplineDefaultValue: [
+      'points',
+      'score-difference',
+      {
+        label: { en: 'Goal Average', es: 'Promedio de goles' },
+        ratio: { numerator: 'goals-for', denominator: 'goals-against' },
+        statisticCode: 'goal-average',
+      },
+      'goals-for',
+      { direction: 'lower_wins', statisticCode: 'goals-against' },
+    ],
+    overrideValue: ['head-to-head'],
+  },
+  render: (args) => <Controlled {...args} />,
+};
+
 export const PatchObject: Story = {
   name: 'Shallow-object (per-subkey patch)',
   args: {

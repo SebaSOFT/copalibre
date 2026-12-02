@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { jest } from '@jest/globals';
+import { createIntl } from 'react-intl';
 import { withIntl } from '../../../i18n/test-support.js';
+import { messages } from '../../../i18n/messages.en.js';
+import { formatTiebreakerEntry } from '../../../lib/tiebreaker-labels.js';
 import { RulesetFieldControl } from './ruleset-field-control.js';
 import type { FieldPolicy } from '@copalibre/domain';
 
@@ -132,6 +135,109 @@ describe('RulesetFieldControl', () => {
     fireEvent.change(screen.getByLabelText('Tiebreakers'), { target: { value: 'goals-against' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(onChange).toHaveBeenCalledWith(['goals-against']);
+  });
+
+  it('renders mixed string and comparator-object tiebreakers via tiebreakerEntryLabel and preserves delta add/remove', () => {
+    const onChange = jest.fn();
+    const intl = createIntl({ locale: 'en', messages: messages as never });
+    const { container } = render(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue={[
+            'points',
+            {
+              label: { en: 'Goal Average', es: 'Promedio de goles' },
+              statisticCode: 'goal-average',
+            },
+            { direction: 'lower_wins', statisticCode: 'goals-against' },
+          ]}
+          dotPath="tiebreakers"
+          id="field-5b"
+          label="Tiebreakers"
+          onChange={onChange}
+          overrideValue={['head-to-head']}
+          policy={UNION_LIST}
+          tiebreakerEntryLabel={(entry) => formatTiebreakerEntry(intl, entry) ?? ''}
+        />,
+      ),
+    );
+
+    expect(container.textContent).not.toContain('[object Object]');
+    expect(screen.getByText('1. Points')).toBeDefined();
+    expect(screen.getByText('2. Goal Average')).toBeDefined();
+    expect(screen.getByText('3. Goals against')).toBeDefined();
+    expect(screen.getByText('4. Head-to-head')).toBeDefined();
+    expect(container.querySelector('.cl-list-editor__add-row')).not.toBeNull();
+
+    // Only the operator-added item (4th) is removable, never the 3 inherited ones.
+    const removeButtons = screen.getAllByRole('button', { name: 'Remove' });
+    expect(removeButtons).toHaveLength(1);
+    fireEvent.click(removeButtons[0] as HTMLElement);
+    expect(onChange).toHaveBeenCalledWith([]);
+
+    fireEvent.change(screen.getByLabelText('Tiebreakers'), { target: { value: 'goals-for' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onChange).toHaveBeenCalledWith(['head-to-head', 'goals-for']);
+  });
+
+  it('falls back safely without emitting [object Object] when tiebreakerEntryLabel is omitted', () => {
+    const { container } = render(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue={[
+            'points',
+            { label: 'Direct Label' },
+            { label: { en: 'Localized Object Label', es: 'Etiqueta' } },
+            { direction: 'lower_wins', statisticCode: 'goals-against' },
+            { kind: 'custom', weight: 2, tags: ['a', 'b'], flag: true, empty: null },
+            {},
+            42,
+          ]}
+          dotPath="tiebreakers"
+          id="field-5c"
+          label="Tiebreakers"
+          onChange={() => undefined}
+          overrideValue={undefined}
+          policy={UNION_LIST}
+        />,
+      ),
+    );
+
+    expect(container.textContent).not.toContain('[object Object]');
+    expect(screen.getByText('1. Points')).toBeDefined();
+    expect(screen.getByText('2. Direct Label')).toBeDefined();
+    expect(screen.getByText('3. Localized Object Label')).toBeDefined();
+    expect(screen.getByText('4. Goals Against')).toBeDefined();
+    expect(
+      screen.getByText('5. Kind: custom, Weight: 2, Tags: a, b, Flag: true, Empty'),
+    ).toBeDefined();
+    expect(screen.getByText('6. —')).toBeDefined();
+    expect(screen.getByText('7. 42')).toBeDefined();
+  });
+
+  it('formats non-tiebreaker add-to-list objects safely without [object Object]', () => {
+    const { container } = render(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue={[{ code: 'alpha' }]}
+          dotPath="customTags"
+          id="field-5d"
+          label="Custom Tags"
+          onChange={() => undefined}
+          overrideValue={[{ code: 'beta' }]}
+          policy={UNION_LIST}
+        />,
+      ),
+    );
+    expect(container.textContent).not.toContain('[object Object]');
+    expect(screen.getByText(/Code: alpha/)).toBeDefined();
+    expect(screen.getByText('Code: beta')).toBeDefined();
   });
 
   it('reports only the touched subkey for a shallow-object field', () => {

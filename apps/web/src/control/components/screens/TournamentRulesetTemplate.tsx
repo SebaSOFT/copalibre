@@ -13,7 +13,11 @@ import { SectionTabList } from '../ui/organisms/section-tabs.js';
 import { UnsavedChangesBar } from '../ui/organisms/unsaved-changes-bar.js';
 import { RulesetFieldControl } from '../ui/molecules/ruleset-field-control.js';
 import { PageHeaderTemplate } from './PageHeaderTemplate.js';
-import { formatTiebreakerCode } from '../../lib/tiebreaker-labels.js';
+import {
+  formatTiebreakerCode,
+  formatTiebreakerEntry,
+  humanizeCode,
+} from '../../lib/tiebreaker-labels.js';
 import { TournamentSummary } from '../ui/organisms/tournament-summary.js';
 import {
   chooseControlKind,
@@ -294,6 +298,10 @@ export function TournamentRulesetTemplate({
             policy={policy}
             removeLabel={intl.formatMessage(messages.rulesetOverridesRemoveField)}
             selectPlaceholder={intl.formatMessage(messages.selectPlaceholder)}
+            tiebreakerEntryLabel={(entry) =>
+              formatTiebreakerEntry(intl, entry) ??
+              (typeof entry === 'string' ? humanizeCode(entry) : formatFieldValue(entry, intl))
+            }
             tiebreakerLabel={(code) => formatTiebreakerCode(intl, code)}
             unknownTypeText={intl.formatMessage(messages.rulesetFieldUnknownType)}
             unrecognizedText={intl.formatMessage(messages.rulesetFieldUnrecognized)}

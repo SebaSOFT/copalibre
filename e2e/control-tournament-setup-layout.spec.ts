@@ -37,7 +37,10 @@ const FIELD_POLICIES = {
   },
 };
 
-async function mockApi(page: Page): Promise<{ readonly saved: Record<string, unknown>[] }> {
+async function mockApi(
+  page: Page,
+  options: { readonly disciplines?: readonly Record<string, unknown>[] } = {},
+): Promise<{ readonly saved: Record<string, unknown>[] }> {
   const saved: Record<string, unknown>[] = [];
   await page.addInitScript(
     ({ tokenEndpoint }) => {
@@ -116,7 +119,7 @@ async function mockApi(page: Page): Promise<{ readonly saved: Record<string, unk
     }
     if (url === '/api/disciplines' && method === 'GET') {
       return {
-        body: [
+        body: options.disciplines ?? [
           {
             descriptorId: 'football.default',
             version: '1.0.0',
@@ -322,4 +325,112 @@ test('the tournament overview meets AA contrast in dark and light themes', async
       expect.soft(violations.map(({ nodes }) => nodes.map(({ target }) => target))).toEqual([]);
     });
   }
+});
+
+test('wizard Step 3 compact rules table contains long tiebreakers and tiebreakers editor renders objects without [object Object]', async ({
+  page,
+}) => {
+  await mockApi(page, {
+    disciplines: [
+      {
+        descriptorId: 'football.default',
+        version: '1.0.0',
+        name: 'Futbol',
+        supportedFormats: ['round-robin'],
+        defaults: {
+          scoring: { pointsPerWin: 3 },
+          tiebreakers: [
+            'points',
+            'score-difference',
+            {
+              label: { en: 'Goal Average', es: 'Promedio de goles' },
+              ratio: { numerator: 'goals-for', denominator: 'goals-against' },
+              statisticCode: 'goal-average',
+            },
+            'goals-for',
+            { direction: 'lower_wins', statisticCode: 'goals-against' },
+          ],
+        },
+        fieldPolicies: {
+          'scoring.pointsPerWin': {
+            permission: { kind: 'replaced' },
+            mutationClass: 'blocked_after_results',
+            label: { en: 'Points per win', es: 'Puntos por victoria' },
+          },
+          tiebreakers: {
+            permission: { kind: 'merged', strategy: 'union-list' },
+            mutationClass: 'requires_rebuild',
+            label: { en: 'Tiebreakers', es: 'Desempates' },
+          },
+        },
+      },
+    ],
+  });
+  await page.setViewportSize(DESKTOP);
+  await open(page, SCREENS[2][1], 'es');
+
+  // Step 1 -> Step 2 -> Step 3
+  await page.getByRole('button', { name: 'Continuar al siguiente paso' }).click();
+  await page.getByLabel(/^Nombre/).fill('Apertura 2026');
+  await page
+    .getByRole('radio', { name: 'No, este torneo no tiene participantes menores de edad' })
+    .check();
+  await page.getByRole('button', { name: 'Continuar al siguiente paso' }).click();
+
+  const rulesTable = page.locator('.cl-rule-summary-table');
+  await expect(rulesTable).toBeVisible();
+
+  const tiebreakerRow = rulesTable
+    .locator('.cl-rule-summary-row')
+    .filter({ hasText: 'Desempates' });
+  await expect(tiebreakerRow).toContainText(
+    'Puntos, Diferencia de marcador, Promedio de goles, Goles a favor, Goles en contra',
+  );
+
+  for (const [viewportName, viewport] of [
+    ['desktop', DESKTOP],
+    ['mobile', MOBILE],
+  ] as const) {
+    await test.step(`compact rules table layout at ${viewportName}`, async () => {
+      await page.setViewportSize(viewport);
+      const overflow = await rulesTable.evaluate((el) => ({
+        tableOverflow: el.scrollWidth > el.clientWidth,
+        docOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      }));
+      expect(overflow).toEqual({ tableOverflow: false, docOverflow: false });
+
+      const [rowBox, labelBox, valueBox] = await Promise.all([
+        tiebreakerRow.boundingBox(),
+        tiebreakerRow.locator('.cl-rule-summary-row__label').boundingBox(),
+        tiebreakerRow.locator('.cl-rule-summary-row__value').boundingBox(),
+      ]);
+      if (rowBox === null || labelBox === null || valueBox === null) {
+        throw new Error('tiebreaker summary row boxes not laid out');
+      }
+      expect(labelBox.width).toBeGreaterThanOrEqual(80);
+      expect(labelBox.height).toBeLessThanOrEqual(44);
+      expect(valueBox.x + valueBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 1);
+    });
+  }
+
+  await page.setViewportSize(DESKTOP);
+  const rulesDisclosure = page.getByTestId('wizard-rules-disclosure');
+  await rulesDisclosure.locator('summary').click();
+
+  const tiebreakersList = rulesDisclosure.getByRole('list', { name: 'Desempates order' });
+  await expect(tiebreakersList).toBeVisible();
+  await expect(rulesDisclosure).not.toContainText('[object Object]');
+  await expect(tiebreakersList).toContainText('1. Puntos');
+  await expect(tiebreakersList).toContainText('3. Promedio de goles');
+  await expect(tiebreakersList).toContainText('5. Goles en contra');
+
+  const addButton = rulesDisclosure.locator('.cl-list-editor__add-row > .cl-btn');
+  await expect(addButton).toBeVisible();
+  const addButtonMetrics = await addButton.evaluate((el) => ({
+    height: el.getBoundingClientRect().height,
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+  }));
+  expect(addButtonMetrics.height).toBeLessThanOrEqual(52);
+  expect(addButtonMetrics.scrollWidth).toBeLessThanOrEqual(addButtonMetrics.clientWidth + 1);
 });
