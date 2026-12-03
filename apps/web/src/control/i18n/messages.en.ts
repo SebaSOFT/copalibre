@@ -6552,4 +6552,161 @@ export const messages = defineMessages({
     id: 'control.ruleCanvas.vocab.param.winner',
     defaultMessage: 'Winner entrant ID',
   },
+  rulesetFieldWinCondition: {
+    id: 'control.rulesetField.winCondition',
+    defaultMessage: 'Win condition',
+  },
+  rulesetFieldTableLayouts: {
+    id: 'control.rulesetField.tableLayouts',
+    defaultMessage: 'Table layouts',
+  },
+  winConditionSummaryHeading: {
+    id: 'control.winCondition.summaryHeading',
+    defaultMessage: 'Rule summary',
+  },
+  winConditionCustomSummary: {
+    id: 'control.winCondition.customSummary',
+    defaultMessage: 'Custom win condition',
+  },
+  winConditionSummaryMatchFullTime: {
+    id: 'control.winCondition.summary.matchFullTime',
+    defaultMessage: 'Highest {unit} at full time',
+  },
+  winConditionSummaryMatchTarget: {
+    id: 'control.winCondition.summary.matchTarget',
+    defaultMessage: 'First to {target} {unit}',
+  },
+  winConditionSummaryWithMargin: {
+    id: 'control.winCondition.summary.withMargin',
+    defaultMessage: '{rule} (min. margin {margin})',
+  },
+  winConditionSummarySegment: {
+    id: 'control.winCondition.summary.segment',
+    defaultMessage: '{segment} to {target}',
+  },
+  winConditionSummarySegmentTiebreak: {
+    id: 'control.winCondition.summary.segmentTiebreak',
+    defaultMessage: 'tiebreak at {tiebreakAt} to {tiebreakTarget}',
+  },
+  winConditionMatchSection: {
+    id: 'control.winCondition.matchSection',
+    defaultMessage: 'Match victory rule',
+  },
+  winConditionModeLabel: {
+    id: 'control.winCondition.modeLabel',
+    defaultMessage: 'Victory mode',
+  },
+  winConditionModeFullTime: {
+    id: 'control.winCondition.modeFullTime',
+    defaultMessage: 'Highest score at full time',
+  },
+  winConditionModeTarget: {
+    id: 'control.winCondition.modeTarget',
+    defaultMessage: 'First to target',
+  },
+  winConditionUnitLabel: {
+    id: 'control.winCondition.unitLabel',
+    defaultMessage: 'Counted unit',
+  },
+  winConditionTargetLabel: {
+    id: 'control.winCondition.targetLabel',
+    defaultMessage: 'Target',
+  },
+  winConditionMarginLabel: {
+    id: 'control.winCondition.marginLabel',
+    defaultMessage: 'Minimum margin (optional)',
+  },
+  winConditionSegmentsSection: {
+    id: 'control.winCondition.segmentsSection',
+    defaultMessage: 'Segment rules',
+  },
+  winConditionAddSegment: {
+    id: 'control.winCondition.addSegment',
+    defaultMessage: 'Add segment rule',
+  },
+  winConditionRemoveSegment: {
+    id: 'control.winCondition.removeSegment',
+    defaultMessage: 'Remove segment rule',
+  },
+  winConditionSegmentNameLabel: {
+    id: 'control.winCondition.segmentNameLabel',
+    defaultMessage: 'Segment name',
+  },
+  winConditionSegmentTargetLabel: {
+    id: 'control.winCondition.segmentTargetLabel',
+    defaultMessage: 'Segment target',
+  },
+  winConditionSegmentMarginLabel: {
+    id: 'control.winCondition.segmentMarginLabel',
+    defaultMessage: 'Segment margin (optional)',
+  },
+  winConditionTiebreakAtLabel: {
+    id: 'control.winCondition.tiebreakAtLabel',
+    defaultMessage: 'Tiebreak at (optional)',
+  },
+  winConditionTiebreakTargetLabel: {
+    id: 'control.winCondition.tiebreakTargetLabel',
+    defaultMessage: 'Tiebreak target (optional)',
+  },
+  winConditionTiebreakMarginLabel: {
+    id: 'control.winCondition.tiebreakMarginLabel',
+    defaultMessage: 'Tiebreak margin (optional)',
+  },
+  winConditionCustomScriptNotice: {
+    id: 'control.winCondition.customNotice',
+    defaultMessage:
+      'This discipline defines a custom win condition script that cannot be edited with the guided form.',
+  },
+  winConditionReplaceWithGuided: {
+    id: 'control.winCondition.replaceWithGuided',
+    defaultMessage: 'Replace with guided configuration',
+  },
+  tableLayoutsNoneEnabled: {
+    id: 'control.tableLayouts.noneEnabled',
+    defaultMessage: 'No active tables',
+  },
+  tableLayoutsEmptyHeading: {
+    id: 'control.tableLayouts.emptyHeading',
+    defaultMessage: 'No declared tables',
+  },
+  tableLayoutsEmptyDescription: {
+    id: 'control.tableLayouts.emptyDescription',
+    defaultMessage: 'This discipline does not declare standard rankings or tables to configure.',
+  },
+  tableLayoutsEnableTable: {
+    id: 'control.tableLayouts.enableTable',
+    defaultMessage: 'Include table',
+  },
+  tableLayoutsColumnsSummary: {
+    id: 'control.tableLayouts.columnsSummary',
+    defaultMessage: '{count, plural, one {# column} other {# columns}}: {columns}',
+  },
+  tableLayoutsMoveUp: {
+    id: 'control.tableLayouts.moveUp',
+    defaultMessage: 'Move up',
+  },
+  tableLayoutsMoveDown: {
+    id: 'control.tableLayouts.moveDown',
+    defaultMessage: 'Move down',
+  },
+  tableLayoutsDefaultSortColumn: {
+    id: 'control.tableLayouts.defaultSortColumn',
+    defaultMessage: 'Default sort column',
+  },
+  tableLayoutsDefaultSortDirection: {
+    id: 'control.tableLayouts.defaultSortDirection',
+    defaultMessage: 'Sort direction',
+  },
+  tableLayoutsSortDesc: {
+    id: 'control.tableLayouts.sortDesc',
+    defaultMessage: 'Descending (highest first)',
+  },
+  tableLayoutsSortAsc: {
+    id: 'control.tableLayouts.sortAsc',
+    defaultMessage: 'Ascending (lowest first)',
+  },
+  tableLayoutsDisabledBadge: {
+    id: 'control.tableLayouts.disabledBadge',
+    defaultMessage: 'Hidden',
+  },
 });

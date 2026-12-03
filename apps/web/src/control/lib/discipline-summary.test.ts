@@ -10,11 +10,12 @@ import {
   mergeOverrides,
   observedFieldValue,
   ruleFieldSummaries,
+  withDescriptorDefaults,
   type DisciplineSummaryData,
 } from './discipline-summary.js';
 import { messages } from '../i18n/messages.en.js';
 import { CATALOGS } from '../i18n/ControlIntl.js';
-import type { EventDefinition, FieldPolicy } from '@copalibre/domain';
+import { footballDescriptor, type EventDefinition, type FieldPolicy } from '@copalibre/domain';
 
 const intl = createIntl(
   {
@@ -497,5 +498,41 @@ describe('chooseControlKind', () => {
       mutationClass: 'requires_rebuild',
     };
     expect(chooseControlKind(policy, { overtimeEnabled: false }, 'segments')).toBe('patch-object');
+  });
+
+  it('chooses win-condition and table-layouts for their replaced dotPaths', () => {
+    expect(chooseControlKind(replaced(), undefined, 'winCondition')).toBe('win-condition');
+    expect(chooseControlKind(replaced(), undefined, 'tableLayouts')).toBe('table-layouts');
+  });
+});
+
+describe('winCondition and tableLayouts summary formatting & descriptor defaults', () => {
+  it('resolves localized labels and formatted summaries for winCondition and tableLayouts', () => {
+    const football = footballDescriptor();
+    const policy: FieldPolicy = {
+      permission: { kind: 'replaced' },
+      mutationClass: 'requires_rebuild',
+    };
+
+    expect(formatFieldLabel('winCondition', policy, intl)).toBe('Win condition');
+    expect(formatFieldLabel('tableLayouts', policy, intl)).toBe('Table layouts');
+    expect(formatFieldLabel('winCondition', policy, intlFor('es'))).toBe('Condición de victoria');
+    expect(formatFieldLabel('tableLayouts', policy, intlFor('es'))).toBe('Tablas y rankings');
+
+    expect(formatFieldValue(football.winCondition, intl, 'winCondition')).toBe(
+      'Highest goals at full time',
+    );
+    expect(formatFieldValue(football.tableLayouts, intl, 'tableLayouts')).toBe(
+      'Top Scorers, Assists, Cards',
+    );
+
+    const defaults = withDescriptorDefaults(
+      { format: 'round-robin' },
+      football.winCondition,
+      football.tableLayouts,
+    );
+    expect(fieldValueAt(defaults, 'winCondition')).toEqual(football.winCondition);
+    expect(fieldValueAt(defaults, 'tableLayouts')).toEqual(football.tableLayouts);
+    expect(withDescriptorDefaults({ format: 'round-robin' })).toEqual({ format: 'round-robin' });
   });
 });

@@ -6,9 +6,13 @@ import {
   formatSeriesResolutionClass,
   formatSeriesStandingsAccounting,
 } from '../../../lib/discipline-summary.js';
+import {
+  tableLayoutsEditorConfig,
+  winConditionEditorConfig,
+} from '../../../lib/ruleset-editor-labels.js';
 import { storyText } from '../story-text.js';
 import { RulesetFieldControl } from './ruleset-field-control.js';
-import type { FieldPolicy } from '@copalibre/domain';
+import { footballDescriptor, type FieldPolicy } from '@copalibre/domain';
 
 const REPLACED_BOOLEAN: FieldPolicy = {
   permission: { kind: 'replaced' },
@@ -249,6 +253,48 @@ export const SeriesStandingsAccounting: Story = {
         label={intl.formatMessage(messages.wizardFieldSeriesStandingsAccounting)}
         overrideValue="series"
         policy={SERIES_REBUILD_POLICY}
+      />
+    );
+  },
+};
+
+export const WinCondition: Story = {
+  name: 'Win condition (guided editor)',
+  render: function Render(args) {
+    const intl = useIntl();
+    const football = footballDescriptor();
+    const [value, setValue] = useState<unknown>(undefined);
+    return (
+      <RulesetFieldControl
+        {...args}
+        disciplineDefaultValue={football.winCondition}
+        dotPath="winCondition"
+        label={intl.formatMessage(messages.rulesetFieldWinCondition)}
+        onChange={setValue}
+        overrideValue={value}
+        policy={SERIES_REBUILD_POLICY}
+        winConditionConfig={winConditionEditorConfig(intl)}
+      />
+    );
+  },
+};
+
+export const TableLayouts: Story = {
+  name: 'Table layouts (Option A editor)',
+  render: function Render(args) {
+    const intl = useIntl();
+    const football = footballDescriptor();
+    const [value, setValue] = useState<unknown>(undefined);
+    return (
+      <RulesetFieldControl
+        {...args}
+        disciplineDefaultValue={football.tableLayouts}
+        dotPath="tableLayouts"
+        label={intl.formatMessage(messages.rulesetFieldTableLayouts)}
+        onChange={setValue}
+        overrideValue={value}
+        policy={{ permission: { kind: 'replaced' }, mutationClass: 'safe' }}
+        tableLayoutsConfig={tableLayoutsEditorConfig(intl)}
       />
     );
   },

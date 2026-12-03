@@ -327,6 +327,106 @@
   white-space: nowrap;
 }
 
+.cl-wizard-ruleset-field--wide {
+  grid-column: 1 / -1;
+}
+
+.cl-win-condition-editor,
+.cl-table-layouts-editor {
+  min-width: 0;
+}
+
+.cl-win-condition-editor__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cl-space-2);
+  padding: var(--cl-space-2) var(--cl-space-3);
+  border: 1px solid var(--cl-border-muted);
+  background: var(--cl-surface-base);
+  min-width: 0;
+}
+
+.cl-win-condition-editor__summary-text {
+  margin: 0;
+  color: var(--cl-text-primary);
+  font-size: var(--cl-font-size-sm);
+  font-weight: var(--cl-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.cl-win-condition-editor__section {
+  display: grid;
+  gap: var(--cl-space-2);
+  padding: var(--cl-space-3);
+  border: 1px solid var(--cl-border-muted);
+  background: var(--cl-surface-base);
+  min-width: 0;
+}
+
+.cl-win-condition-editor__section-title {
+  margin: 0;
+  color: var(--cl-text-secondary);
+  font-size: var(--cl-font-size-xs);
+  font-weight: var(--cl-weight-bold);
+  letter-spacing: var(--cl-tracking-wide);
+  text-transform: uppercase;
+}
+
+.cl-win-condition-editor__grid,
+.cl-table-layouts-editor__sort {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--cl-space-3);
+  align-items: end;
+  min-width: 0;
+}
+
+.cl-win-condition-editor__segment {
+  display: grid;
+  gap: var(--cl-space-2);
+  padding: var(--cl-space-3);
+  border: 1px solid var(--cl-border-muted);
+  background: var(--cl-surface-panel);
+  min-width: 0;
+}
+
+.cl-win-condition-editor__segment-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.cl-table-layouts-editor__row {
+  display: grid;
+  gap: var(--cl-space-2);
+  padding: var(--cl-space-3);
+  border: 1px solid var(--cl-border-muted);
+  background: var(--cl-surface-base);
+  min-width: 0;
+}
+
+.cl-table-layouts-editor__row--disabled {
+  background: var(--cl-surface-panel);
+}
+
+.cl-table-layouts-editor__row--disabled .cl-table-layouts-editor__title {
+  color: var(--cl-text-muted);
+}
+
+.cl-table-layouts-editor__title {
+  color: var(--cl-text-primary);
+  font-size: var(--cl-font-size-sm);
+  font-weight: var(--cl-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.cl-table-layouts-editor__columns {
+  margin: 0;
+  color: var(--cl-text-secondary);
+  font-size: var(--cl-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
 @media (width < 768px) {
   .cl-rule-summary-row__summary {
     flex-direction: column;
