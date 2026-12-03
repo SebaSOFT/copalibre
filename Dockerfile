@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1
+
 # One compilation produces every application role. The runtime image selects a
 # role at start, which keeps every role on the same reviewed release version.
 FROM node:26-bookworm-slim AS build
@@ -11,8 +13,38 @@ RUN apt-get update \
     && npm install -g corepack@latest \
     && corepack enable
 
+# Copy root and workspace manifests first so source-only edits reuse the cached
+# dependency install layer.
 COPY package.json yarn.lock .yarnrc.yml ./
 COPY .yarn/patches .yarn/patches
+COPY apps/api/package.json ./apps/api/package.json
+COPY apps/copalibre/package.json ./apps/copalibre/package.json
+COPY apps/doctor/package.json ./apps/doctor/package.json
+COPY apps/events/package.json ./apps/events/package.json
+COPY apps/migrate/package.json ./apps/migrate/package.json
+COPY apps/scheduler/package.json ./apps/scheduler/package.json
+COPY apps/seed/package.json ./apps/seed/package.json
+COPY apps/web/package.json ./apps/web/package.json
+COPY apps/worker/package.json ./apps/worker/package.json
+COPY packages/auth/package.json ./packages/auth/package.json
+COPY packages/contracts/package.json ./packages/contracts/package.json
+COPY packages/demo-datasets/package.json ./packages/demo-datasets/package.json
+COPY packages/design-tokens/package.json ./packages/design-tokens/package.json
+COPY packages/domain/package.json ./packages/domain/package.json
+COPY packages/email-delivery/package.json ./packages/email-delivery/package.json
+COPY packages/module-catalogue/package.json ./packages/module-catalogue/package.json
+COPY packages/module-distribution/package.json ./packages/module-distribution/package.json
+COPY packages/object-storage/package.json ./packages/object-storage/package.json
+COPY packages/persistence/package.json ./packages/persistence/package.json
+COPY packages/realtime/package.json ./packages/realtime/package.json
+COPY packages/routing/package.json ./packages/routing/package.json
+COPY packages/rules/package.json ./packages/rules/package.json
+COPY packages/statistics-refold/package.json ./packages/statistics-refold/package.json
+COPY packages/tournament-engine/package.json ./packages/tournament-engine/package.json
+
+RUN --mount=type=cache,id=copalibre-yarn,target=/root/.yarn/berry/cache \
+    yarn install --immutable
+
 COPY apps apps
 COPY packages packages
 # `scripts` are copied because apps/web/scripts are invoked during web build
@@ -20,13 +52,41 @@ COPY packages packages
 COPY scripts scripts
 COPY tsconfig.json tsconfig.base.json jest.config.base.cjs jest.esm-mapper.cjs ./
 
-RUN yarn install --immutable
 RUN yarn tsc --build tsconfig.json
 RUN yarn workspace @copalibre/design-tokens build:tokens
 RUN yarn workspace @copalibre/web build
 # Keep only runtime dependencies while preserving all workspace links needed by
 # the six process roles and the CLI in the final image.
-RUN yarn workspaces focus --all --production
+RUN --mount=type=cache,id=copalibre-yarn,target=/root/.yarn/berry/cache \
+    yarn workspaces focus --all --production
+
+# Prune strictly dev-only sources, tests, stories, and build metadata before
+# copying into runtime, while preserving apps/web/dist/client (served by web-ssr
+# for static/health routes and copied into the web stage),
+# packages/persistence/dist/test-support/backup-drill.js,
+# packages/contracts/openapi/v1.json, packages/module-catalogue runtime data,
+# and apps/web/scripts/serve-with-security-headers.mjs.
+RUN rm -rf \
+        /app/apps/*/src \
+        /app/packages/*/src \
+        /app/apps/*/.storybook \
+        /app/apps/*/.astro \
+        /app/apps/*/test \
+        /app/apps/*/tests \
+        /app/apps/web/integrations \
+        /app/apps/web/public \
+    && find /app/apps /app/packages -type f \
+        \( -name '*.test.*' \
+           -o -name '*.spec.*' \
+           -o -name '*.stories.*' \
+           -o -name '*.tsbuildinfo' \
+           -o -name 'tsconfig*.json' \
+           -o -name 'jest.config.*' \
+           -o -name 'jest.*.cjs' \
+           -o -name 'jest.*.ts' \
+           -o -name 'vitest*.config.*' \
+           -o -name 'astro.config.*' \) \
+        -delete
 
 FROM node:26-bookworm-slim AS runtime
 
@@ -42,7 +102,7 @@ WORKDIR /app
 # the base image has not picked up yet.
 RUN apt-get update \
     && apt-get upgrade --yes \
-    && apt-get install --yes --no-install-recommends git ca-certificates \
+    && apt-get install --yes --no-install-recommends git ca-certificates tini \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
         /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
@@ -58,7 +118,7 @@ COPY --chown=node:node deploy/postgres/roles.sql ./deploy/postgres/roles.sql
 
 USER node
 
-ENTRYPOINT ["node", "apps/copalibre/dist/container-entrypoint.js"]
+ENTRYPOINT ["/usr/bin/tini", "--", "node", "apps/copalibre/dist/container-entrypoint.js"]
 
 FROM caddy:2.11-alpine AS web
 
