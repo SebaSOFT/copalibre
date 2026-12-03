@@ -19,20 +19,65 @@ name: CopaLibre CLI build check
 # The binary bundles every workspace package the CLI imports, so a change to one can break it with
 # no line of `apps/copalibre/` touched: `object-storage` imported `sharp`, a native module, at module
 # load, and every binary built in the next three days failed at startup because only a change to the
-# CLI ran this check. Hence `packages/**`.
+# CLI ran this check. List `apps/copalibre/**` and its exact transitive workspace dependency closure
+# (guarded by `scripts/check-cli-build-workflows.test.mjs`), plus `yarn.lock` and this workflow.
 on:
   pull_request:
     paths:
       - 'apps/copalibre/**'
-      - 'packages/**'
+      - 'packages/auth/**'
+      - 'packages/domain/**'
+      - 'packages/email-delivery/**'
+      - 'packages/module-catalogue/**'
+      - 'packages/module-distribution/**'
+      - 'packages/object-storage/**'
+      - 'packages/persistence/**'
+      - 'packages/rules/**'
+      - 'packages/statistics-refold/**'
+      - 'packages/tournament-engine/**'
+      - 'yarn.lock'
       - '.github/workflows/copalibre-cli-build-check.yml'
 
 permissions:
   contents: read
 
 jobs:
+  cli-bundle:
+    name: Build CLI bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: corepack enable
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: yarn
+      - name: Cache CLI node_modules
+        id: node-modules-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: cli-node-modules-${{ runner.os }}-node26-${{ hashFiles('yarn.lock', 'apps/copalibre/package.json', 'packages/*/package.json') }}
+      - name: Install CLI workspace dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        run: yarn workspaces focus @copalibre/copalibre
+      - run: yarn workspace @copalibre/copalibre run build
+      - run: yarn workspace @copalibre/copalibre run bundle
+      - name: Upload compiled CLI bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-bundle
+          path: |
+            apps/copalibre/dist
+            !apps/copalibre/dist/binaries
+            packages/*/dist
+          retention-days: 1
+          if-no-files-found: error
+
   build-and-smoke-test:
     name: Build ${{ matrix.target }}
+    needs: cli-bundle
     strategy:
       fail-fast: false
       matrix:
@@ -62,16 +107,34 @@ jobs:
       # `packageManager`) — a current Corepack does override it correctly.
       # `--force`: npm's global install otherwise refuses to overwrite that
       # same pre-installed `yarn` shim it needs to replace.
-      - run: npm install -g corepack@latest --force
+      - if: runner.os == 'Windows'
+        run: npm install -g corepack@latest --force
       - run: corepack enable
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: yarn
-      - run: yarn install --immutable
-      - run: yarn workspace @copalibre/copalibre run build
-      - run: yarn workspace @copalibre/copalibre run bundle
-      - run: yarn workspace @copalibre/copalibre run build:binary --target ${{ matrix.target }}
+      - name: Cache CLI node_modules
+        id: node-modules-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: cli-node-modules-${{ runner.os }}-node26-${{ hashFiles('yarn.lock', 'apps/copalibre/package.json', 'packages/*/package.json') }}
+      - name: Install CLI workspace dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        run: yarn workspaces focus @copalibre/copalibre
+      - name: Download compiled CLI bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-bundle
+      - name: Cache Node.js SEA base archives
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/copalibre-node-cache
+          key: node-sea-${{ matrix.target }}-node26
+      - env:
+          COPALIBRE_NODE_CACHE_DIR: ${{ runner.temp }}/copalibre-node-cache
+        run: yarn workspace @copalibre/copalibre run build:binary --target ${{ matrix.target }}
 
       - name: Smoke test (native, POSIX)
         if: matrix.smoke == 'native' && runner.os != 'Windows'

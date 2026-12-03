@@ -142,6 +142,7 @@ jobs:
         run: node scripts/check-runtime-peers.mjs
       - run: node --test scripts/check-runtime-peers.test.mjs
       - run: node --test scripts/check-dockerfile.test.mjs
+      - run: node --test scripts/check-cli-build-workflows.test.mjs
       - run: node --test apps/copalibre/scripts/build-binary.test.mjs
       - run: node --test apps/copalibre/scripts/build-mcpb.test.mjs
       - run: node --test apps/web/scripts/serve-with-security-headers.test.mjs

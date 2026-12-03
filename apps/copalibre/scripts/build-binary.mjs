@@ -9,10 +9,10 @@
 // SHASUMS256.txt. postject patches the target binary's bytes without
 // executing it, so this works for every target from a single host —
 // including cross-arch and cross-OS.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { createWriteStream, existsSync } from 'node:fs';
-import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -103,20 +103,15 @@ function isHostTarget(target) {
   return hostNodePlatform === nodePlatform && process.arch === nodeArch;
 }
 
-async function downloadFile(url, destination) {
-  const response = await fetch(url);
+async function downloadFile(url, destination, fetchImpl = fetch) {
+  const response = await fetchImpl(url);
   if (!response.ok) throw new Error(`Failed to download ${url}: HTTP ${response.status}`);
   await writeFile(destination, Buffer.from(await response.arrayBuffer()));
 }
 
-async function verifyChecksum(filePath, fileName, checksumsUrl) {
-  const response = await fetch(checksumsUrl);
-  if (!response.ok) {
-    throw new Error(`Failed to download checksums from ${checksumsUrl}: HTTP ${response.status}`);
-  }
-  const checksums = await response.text();
-  const line = checksums.split('\n').find((entry) => entry.trim().endsWith(fileName));
-  if (!line) throw new Error(`No checksum entry for ${fileName} in ${checksumsUrl}`);
+export async function verifyArchiveChecksum(filePath, fileName, checksumsText, sourceLabel) {
+  const line = checksumsText.split('\n').find((entry) => entry.trim().endsWith(fileName));
+  if (!line) throw new Error(`No checksum entry for ${fileName} in ${sourceLabel}`);
   const expected = line.trim().split(/\s+/)[0];
   const actual = createHash('sha256')
     .update(await readFile(filePath))
@@ -126,19 +121,94 @@ async function verifyChecksum(filePath, fileName, checksumsUrl) {
   }
 }
 
+async function writeFileAtomically(destinationPath, data) {
+  const tempPath = join(dirname(destinationPath), `.tmp-${process.pid}-${randomUUID()}`);
+  try {
+    await writeFile(tempPath, data);
+    await rename(tempPath, destinationPath);
+  } catch (error) {
+    await rm(tempPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+/**
+ * Returns a checksum-verified path to `archiveName`. When `cacheDir` is set,
+ * stores `<version>/SHASUMS256.txt` and `<version>/<archiveName>` inside it,
+ * always verifying the cached archive's SHA-256 against the cached
+ * `SHASUMS256.txt` before reusing it, and re-downloading cleanly on cache miss
+ * or verification failure.
+ */
+export async function resolveNodeArchive({
+  archiveName,
+  baseUrl,
+  version,
+  workDir,
+  cacheDir = process.env.COPALIBRE_NODE_CACHE_DIR,
+  fetchImpl = fetch,
+}) {
+  const normalizedCacheDir = typeof cacheDir === 'string' ? cacheDir.trim() : '';
+  const versionCacheDir = normalizedCacheDir ? join(normalizedCacheDir, version) : '';
+  const cachedArchivePath = versionCacheDir ? join(versionCacheDir, archiveName) : '';
+  const cachedChecksumsPath = versionCacheDir ? join(versionCacheDir, 'SHASUMS256.txt') : '';
+
+  if (versionCacheDir && existsSync(cachedArchivePath) && existsSync(cachedChecksumsPath)) {
+    try {
+      const checksumsText = await readFile(cachedChecksumsPath, 'utf8');
+      await verifyArchiveChecksum(
+        cachedArchivePath,
+        archiveName,
+        checksumsText,
+        cachedChecksumsPath,
+      );
+      return cachedArchivePath;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      process.stderr.write(
+        `Cached Node archive ${cachedArchivePath} failed verification (${message}); re-downloading\n`,
+      );
+    }
+  }
+
+  const archivePath = join(workDir, archiveName);
+  await downloadFile(`${baseUrl}/${archiveName}`, archivePath, fetchImpl);
+  const checksumsUrl = `${baseUrl}/SHASUMS256.txt`;
+  const checksumsResponse = await fetchImpl(checksumsUrl);
+  if (!checksumsResponse.ok) {
+    throw new Error(
+      `Failed to download checksums from ${checksumsUrl}: HTTP ${checksumsResponse.status}`,
+    );
+  }
+  const checksumsText = await checksumsResponse.text();
+  await verifyArchiveChecksum(archivePath, archiveName, checksumsText, checksumsUrl);
+
+  if (versionCacheDir) {
+    await mkdir(versionCacheDir, { recursive: true });
+    await writeFileAtomically(cachedChecksumsPath, checksumsText);
+    await writeFileAtomically(cachedArchivePath, await readFile(archivePath));
+  }
+
+  return archivePath;
+}
+
 /** The host's own binary when it matches, otherwise a checksum-verified download from nodejs.org. */
-async function nodeBinaryForTarget(target, workDir) {
+export async function nodeBinaryForTarget(target, workDir, options = {}) {
   if (isHostTarget(target)) return process.execPath;
 
   const { nodePlatform, nodeArch, archiveExt } = TARGETS[target];
-  const version = process.version;
+  const version = options.version ?? process.version;
   const folderName = `node-${version}-${nodePlatform}-${nodeArch}`;
   const archiveName = `${folderName}.${archiveExt}`;
-  const baseUrl = `https://nodejs.org/dist/${version}`;
+  const baseUrl = options.baseUrl ?? `https://nodejs.org/dist/${version}`;
 
-  const archivePath = join(workDir, archiveName);
-  await downloadFile(`${baseUrl}/${archiveName}`, archivePath);
-  await verifyChecksum(archivePath, archiveName, `${baseUrl}/SHASUMS256.txt`);
+  const archivePath = await resolveNodeArchive({
+    archiveName,
+    baseUrl,
+    version,
+    workDir,
+    cacheDir: options.cacheDir,
+    fetchImpl: options.fetchImpl,
+  });
 
   if (archiveExt === 'zip') {
     // The archive is checksum-verified above against nodejs.org's own

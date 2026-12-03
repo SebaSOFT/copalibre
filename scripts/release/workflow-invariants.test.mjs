@@ -162,7 +162,8 @@ export function publicationProblems(workflows) {
 
 /**
  * A build step that runs the MCPB or binary build comes after the steps that compile and bundle the
- * CLI in the same job.
+ * CLI — either earlier in the same job, or in an upstream `needs` job whose compiled bundle
+ * artifact is downloaded before packaging.
  *
  * @param {Map<string, object>} workflows
  * @returns {string[]}
@@ -172,17 +173,39 @@ export function buildOrderProblems(workflows) {
   const BUILD = /\brun build(?![:\w-])/;
   const BUNDLE = /\brun bundle(?![:\w-])/;
   const PACKAGE = /\brun build:(mcpb|binary)\b/;
-  for (const { file, job, steps } of jobsOf(workflows)) {
-    steps.forEach((step, index) => {
-      const lines = runLines(step);
-      if (!lines.some((line) => PACKAGE.test(line))) return;
-      const before = steps.slice(0, index).flatMap(runLines);
-      if (!before.some((line) => BUILD.test(line)) || !before.some((line) => BUNDLE.test(line))) {
-        problems.push(
-          `${file} ${job}: ${lines.find((line) => PACKAGE.test(line)).trim()} has no earlier build and bundle in its job`,
-        );
-      }
-    });
+  const isUpload = (step) => String(step.uses ?? '').startsWith('actions/upload-artifact@');
+  const isDownload = (step) => String(step.uses ?? '').startsWith('actions/download-artifact@');
+  const jobProducesBundle = (jobBody) => {
+    const steps = jobBody?.steps ?? [];
+    const uploadIndex = steps.findIndex(isUpload);
+    if (uploadIndex < 0) return false;
+    const beforeUpload = steps.slice(0, uploadIndex).flatMap(runLines);
+    const buildIndex = beforeUpload.findIndex((line) => BUILD.test(line));
+    const bundleIndex = beforeUpload.findIndex((line) => BUNDLE.test(line));
+    return buildIndex >= 0 && bundleIndex > buildIndex;
+  };
+  for (const [file, workflow] of workflows) {
+    const workflowJobs = workflow.jobs ?? {};
+    for (const [job, body] of Object.entries(workflowJobs)) {
+      const steps = body.steps ?? [];
+      const needs = [body.needs ?? []].flat();
+      const hasUpstreamBundle = needs.some((need) => jobProducesBundle(workflowJobs[need]));
+      steps.forEach((step, index) => {
+        const lines = runLines(step);
+        if (!lines.some((line) => PACKAGE.test(line))) return;
+        const beforeSteps = steps.slice(0, index);
+        const beforeLines = beforeSteps.flatMap(runLines);
+        const builtInJob =
+          beforeLines.some((line) => BUILD.test(line)) &&
+          beforeLines.some((line) => BUNDLE.test(line));
+        const downloadedFromBundleJob = hasUpstreamBundle && beforeSteps.some(isDownload);
+        if (!builtInJob && !downloadedFromBundleJob) {
+          problems.push(
+            `${file} ${job}: ${lines.find((line) => PACKAGE.test(line)).trim()} has no earlier build and bundle in its job or upstream bundle job`,
+          );
+        }
+      });
+    }
   }
   return problems;
 }
@@ -387,6 +410,32 @@ test('a bundle step placed after build:mcpb is reported', () => {
     ],
   ]);
   assert.equal(buildOrderProblems(fixture).length, 1);
+});
+
+test('packaging without downloading an upstream cli-bundle artifact is reported', () => {
+  const missingDownload = new Map([
+    [
+      'release-artifacts.yml',
+      {
+        jobs: {
+          'cli-bundle': {
+            steps: [
+              { run: 'yarn workspace @copalibre/copalibre run build' },
+              { run: 'yarn workspace @copalibre/copalibre run bundle' },
+              { uses: 'actions/upload-artifact@v7' },
+            ],
+          },
+          cli: {
+            needs: 'cli-bundle',
+            steps: [
+              { run: 'yarn workspace @copalibre/copalibre run build:binary --target linux-x86_64' },
+            ],
+          },
+        },
+      },
+    ],
+  ]);
+  assert.equal(buildOrderProblems(missingDownload).length, 1);
 });
 
 test('a step that pipes repair.sh output sets pipefail', () => {
