@@ -149,7 +149,7 @@ function assertDownstreamCliJob(workflowName, jobId, job, { expectNodeSeaCache }
     assert.ok(seaCacheStep, `${workflowName} ${jobId} must cache COPALIBRE_NODE_CACHE_DIR`);
     assert.match(
       String(seaCacheStep.with?.key ?? ''),
-      /^node-sea-\$\{\{ matrix\.target \}\}-node26$/,
+      /^node-sea-\$\{\{ matrix\.target \}\}-\$\{\{ steps\.setup-node\.outputs\.node-version \}\}$/,
     );
 
     const buildBinaryStep = steps.find((step) =>
