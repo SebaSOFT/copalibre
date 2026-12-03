@@ -2,7 +2,9 @@ import type {
   ConfigFieldPolicies,
   LocalizedLabel,
   MutationClass,
+  RuleScript,
   RulesetConfig,
+  TableLayoutDefinition,
 } from '@copalibre/domain';
 import {
   invalidAuthoringInput,
@@ -88,6 +90,10 @@ export interface DisciplineOption {
   readonly fieldPolicies?: ConfigFieldPolicies;
   /** The discipline's own default configuration tree, before any override. */
   readonly defaults?: RulesetConfig;
+  /** Descriptor-level win condition script, outside `defaults`. */
+  readonly winCondition?: RuleScript;
+  /** Descriptor-level standard table layouts, outside `defaults`. */
+  readonly tableLayouts?: readonly TableLayoutDefinition[];
 }
 
 export interface ProfileStageOption {

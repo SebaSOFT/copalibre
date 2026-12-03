@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { footballDescriptor, winConditionScript } from '@copalibre/domain';
 import { RegistrationReviewTemplate } from './components/screens/RegistrationReviewTemplate.js';
 import { TournamentSetupWizard } from './components/TournamentSetupWizard.js';
 import { sampleDisciplines, sampleRegistrations } from './lib/sample.js';
@@ -743,6 +744,68 @@ describe('discipline rule overrides at creation', () => {
       'series.neutralGround': true,
       'series.standingsAccounting': 'series',
     });
+  });
+
+  it('offers guided winCondition and tableLayouts editors using descriptor-level defaults and persists overrides', () => {
+    const submitted: unknown[] = [];
+    const football = footballDescriptor();
+    const discipline = [
+      {
+        descriptorId: 'd-wc-tl',
+        version: '1.0.0',
+        name: 'Football Guided',
+        supportedFormats: ['round-robin'],
+        defaults: {},
+        winCondition: football.winCondition,
+        tableLayouts: football.tableLayouts,
+        fieldPolicies: {
+          winCondition: { permission: { kind: 'replaced' }, mutationClass: 'requires_rebuild' },
+          tableLayouts: { permission: { kind: 'replaced' }, mutationClass: 'safe' },
+        },
+      },
+    ] as const;
+
+    render(
+      withIntl(
+        <TournamentSetupWizard
+          disciplines={discipline}
+          onSubmit={(request) => submitted.push(request)}
+        />,
+      ),
+    );
+    clickContinue();
+    fillIdentityStep('Copa Guided');
+    clickContinue();
+
+    const summaryTable = document.querySelector('.cl-rule-summary-table');
+    expect(summaryTable?.textContent).toContain('Highest goals at full time');
+    expect(summaryTable?.textContent).toContain('Top Scorers, Assists, Cards');
+
+    const rulesDisclosure = openDisclosure('wizard-rules-disclosure');
+    expect(rulesDisclosure.textContent).not.toContain('no supported editor');
+
+    const modeSelect = document
+      .getElementById('wizard-ruleset-winCondition-mode')
+      ?.parentElement?.querySelector('select') as HTMLSelectElement;
+    fireEvent.change(modeSelect, { target: { value: 'target' } });
+    fireEvent.change(screen.getByLabelText('Target'), { target: { value: '5' } });
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include table: Cards' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move up: Assists' }));
+
+    expect(rulesDisclosure.textContent).toContain('2 changes');
+    clickContinue();
+    fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
+
+    const ruleOverrides = (submitted[0] as { ruleOverrides?: Record<string, unknown> })
+      .ruleOverrides;
+    expect(ruleOverrides?.winCondition).toEqual(
+      winConditionScript('football-win-condition', { unit: 'goals', target: 5 }),
+    );
+    expect((ruleOverrides?.tableLayouts as Array<{ code: string }>).map((t) => t.code)).toEqual([
+      'assists',
+      'top-scorers',
+    ]);
   });
 });
 

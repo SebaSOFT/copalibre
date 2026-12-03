@@ -19,7 +19,12 @@ import {
   formatSeriesResolutionClass,
   formatSeriesStandingsAccounting,
   mergeOverrides,
+  withDescriptorDefaults,
 } from '../../lib/discipline-summary.js';
+import {
+  tableLayoutsEditorConfig,
+  winConditionEditorConfig,
+} from '../../lib/ruleset-editor-labels.js';
 import {
   formatTiebreakerCode,
   formatTiebreakerEntry,
@@ -102,6 +107,11 @@ export function StructureAndRulesStep({
 }): React.JSX.Element {
   const fieldPolicies = selectedDiscipline?.fieldPolicies ?? {};
   const defaults = selectedDiscipline?.defaults ?? {};
+  const baseDefaults = withDescriptorDefaults(
+    defaults,
+    selectedDiscipline?.winCondition,
+    selectedDiscipline?.tableLayouts,
+  );
   const eligible = eligibleRulesetFields(selectedDiscipline);
   const overrideCount = activeOverrideCount(state, eligible);
   const groups = groupRulesetFieldsByCategory(eligible);
@@ -169,7 +179,7 @@ export function StructureAndRulesStep({
           compactRules
           data={{
             fieldPolicies,
-            defaults: mergeOverrides(defaults, state.ruleOverrides, fieldPolicies),
+            defaults: mergeOverrides(baseDefaults, state.ruleOverrides, fieldPolicies),
           }}
           headingLevel={3}
           sections={['rules']}
@@ -207,49 +217,59 @@ export function StructureAndRulesStep({
                       const label = formatFieldLabel(dotPath, policy, intl);
                       const fieldId = `wizard-ruleset-${dotPath}`;
                       const hint = fieldHintText(intl, selectedDiscipline, dotPath);
+                      const isWide = dotPath === 'winCondition' || dotPath === 'tableLayouts';
                       return (
-                        <Field id={fieldId} key={dotPath} label={label}>
-                          <RulesetFieldControl
-                            addLabel={intl.formatMessage(messages.rulesetFieldListAdd)}
-                            availableFormats={selectedDiscipline?.supportedFormats ?? []}
-                            disciplineDefaultValue={fieldValueAt(defaults, dotPath)}
-                            dotPath={dotPath}
-                            id={fieldId}
-                            inheritedHeading={intl.formatMessage(
-                              messages.rulesetFieldInheritedHeading,
-                            )}
-                            label={label}
-                            onChange={(value) => {
-                              const nextOverrides = { ...state.ruleOverrides };
-                              if (value === undefined) {
-                                delete nextOverrides[dotPath];
-                              } else {
-                                nextOverrides[dotPath] = value;
+                        <div
+                          className={isWide ? 'cl-wizard-ruleset-field--wide' : undefined}
+                          key={dotPath}
+                        >
+                          <Field id={fieldId} label={label}>
+                            <RulesetFieldControl
+                              addLabel={intl.formatMessage(messages.rulesetFieldListAdd)}
+                              availableFormats={selectedDiscipline?.supportedFormats ?? []}
+                              disciplineDefaultValue={fieldValueAt(baseDefaults, dotPath)}
+                              dotPath={dotPath}
+                              id={fieldId}
+                              inheritedHeading={intl.formatMessage(
+                                messages.rulesetFieldInheritedHeading,
+                              )}
+                              label={label}
+                              onChange={(value) => {
+                                const nextOverrides = { ...state.ruleOverrides };
+                                if (value === undefined) {
+                                  delete nextOverrides[dotPath];
+                                } else {
+                                  nextOverrides[dotPath] = value;
+                                }
+                                patch({ ruleOverrides: nextOverrides });
+                              }}
+                              overrideValue={state.ruleOverrides[dotPath]}
+                              policy={policy}
+                              removeLabel={intl.formatMessage(messages.rulesetOverridesRemoveField)}
+                              selectPlaceholder={intl.formatMessage(messages.selectPlaceholder)}
+                              seriesAccountingLabel={(code) =>
+                                formatSeriesStandingsAccounting(intl, code)
                               }
-                              patch({ ruleOverrides: nextOverrides });
-                            }}
-                            overrideValue={state.ruleOverrides[dotPath]}
-                            policy={policy}
-                            removeLabel={intl.formatMessage(messages.rulesetOverridesRemoveField)}
-                            selectPlaceholder={intl.formatMessage(messages.selectPlaceholder)}
-                            seriesAccountingLabel={(code) =>
-                              formatSeriesStandingsAccounting(intl, code)
-                            }
-                            seriesResolutionLabel={(code) =>
-                              formatSeriesResolutionClass(intl, code)
-                            }
-                            tiebreakerEntryLabel={(entry) =>
-                              formatTiebreakerEntry(intl, entry) ??
-                              (typeof entry === 'string'
-                                ? humanizeCode(entry)
-                                : formatFieldValue(entry, intl))
-                            }
-                            tiebreakerLabel={(code) => formatTiebreakerCode(intl, code)}
-                            unknownTypeText={intl.formatMessage(messages.rulesetFieldUnknownType)}
-                            unrecognizedText={intl.formatMessage(messages.rulesetFieldUnrecognized)}
-                          />
-                          <DecisionHint id={`${fieldId}-hint`} text={hint} />
-                        </Field>
+                              seriesResolutionLabel={(code) =>
+                                formatSeriesResolutionClass(intl, code)
+                              }
+                              tableLayoutsConfig={tableLayoutsEditorConfig(intl)}
+                              tiebreakerEntryLabel={(entry) =>
+                                formatTiebreakerEntry(intl, entry) ??
+                                (typeof entry === 'string'
+                                  ? humanizeCode(entry)
+                                  : formatFieldValue(entry, intl))
+                              }
+                              tiebreakerLabel={(code) => formatTiebreakerCode(intl, code)}
+                              unknownTypeText={intl.formatMessage(messages.rulesetFieldUnknownType)}
+                              unrecognizedText={intl.formatMessage(
+                                messages.rulesetFieldUnrecognized,
+                              )}
+                              winConditionConfig={winConditionEditorConfig(intl)}
+                            />
+                            <DecisionHint id={`${fieldId}-hint`} text={hint} />
+                          </Field>
+                        </div>
                       );
                     })}
                   </div>

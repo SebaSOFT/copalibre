@@ -1,11 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { jest } from '@jest/globals';
-import { createIntl } from 'react-intl';
+import { createIntl, createIntlCache } from 'react-intl';
+import { footballDescriptor, type FieldPolicy } from '@copalibre/domain';
 import { withIntl } from '../../../i18n/test-support.js';
 import { messages } from '../../../i18n/messages.en.js';
+import {
+  tableLayoutsEditorConfig,
+  winConditionEditorConfig,
+} from '../../../lib/ruleset-editor-labels.js';
 import { formatTiebreakerEntry } from '../../../lib/tiebreaker-labels.js';
 import { RulesetFieldControl } from './ruleset-field-control.js';
-import type { FieldPolicy } from '@copalibre/domain';
 
 const REPLACED_BOOLEAN: FieldPolicy = { permission: { kind: 'replaced' }, mutationClass: 'safe' };
 const REPLACED_NUMBER: FieldPolicy = { permission: { kind: 'replaced' }, mutationClass: 'safe' };
@@ -465,5 +469,90 @@ describe('RulesetFieldControl', () => {
     );
     const defaultOptions = screen.getAllByRole('option', { hidden: true }) as HTMLOptionElement[];
     expect(defaultOptions.map((option) => option.textContent)).toEqual(['Series', 'Match']);
+  });
+
+  it('delegates winCondition and tableLayouts to guided editors and falls back cleanly when unconfigured', () => {
+    const intlEn = createIntl(
+      {
+        locale: 'en',
+        messages: Object.fromEntries(
+          Object.values(messages).map((descriptor) => [descriptor.id, descriptor.defaultMessage]),
+        ),
+      },
+      createIntlCache(),
+    );
+    const football = footballDescriptor();
+    const onWinChange = jest.fn();
+    const onLayoutsChange = jest.fn();
+
+    const { rerender } = render(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue={football.winCondition}
+          dotPath="winCondition"
+          id="field-win"
+          onChange={onWinChange}
+          overrideValue={undefined}
+          policy={REPLACED_TEXT}
+        />,
+      ),
+    );
+    expect(screen.getByText('Unknown type')).toBeDefined();
+
+    rerender(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue={football.winCondition}
+          dotPath="winCondition"
+          id="field-win"
+          onChange={onWinChange}
+          overrideValue={undefined}
+          policy={REPLACED_TEXT}
+          winConditionConfig={winConditionEditorConfig(intlEn)}
+        />,
+      ),
+    );
+    expect(screen.getByText('Highest goals at full time')).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Counted unit'), { target: { value: 'points' } });
+    expect(onWinChange).toHaveBeenCalled();
+
+    rerender(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue={football.tableLayouts}
+          dotPath="tableLayouts"
+          id="field-layouts"
+          onChange={onLayoutsChange}
+          overrideValue={undefined}
+          policy={REPLACED_TEXT}
+        />,
+      ),
+    );
+    expect(screen.getByText('Unknown type')).toBeDefined();
+
+    rerender(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue={football.tableLayouts}
+          dotPath="tableLayouts"
+          id="field-layouts"
+          onChange={onLayoutsChange}
+          overrideValue={undefined}
+          policy={REPLACED_TEXT}
+          tableLayoutsConfig={tableLayoutsEditorConfig(intlEn)}
+        />,
+      ),
+    );
+    expect(screen.getByText('Top Scorers')).toBeDefined();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include table: Cards' }));
+    expect(onLayoutsChange).toHaveBeenCalled();
   });
 });

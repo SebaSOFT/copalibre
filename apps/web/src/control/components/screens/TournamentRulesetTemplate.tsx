@@ -28,7 +28,12 @@ import {
   formatSeriesStandingsAccounting,
   mergeOverrides,
   observedFieldValue,
+  withDescriptorDefaults,
 } from '../../lib/discipline-summary.js';
+import {
+  tableLayoutsEditorConfig,
+  winConditionEditorConfig,
+} from '../../lib/ruleset-editor-labels.js';
 import {
   fromHookScriptAttachments,
   toHookScriptAttachments,
@@ -43,7 +48,12 @@ import type {
   RulesetOverridesRequest,
   TournamentSettingsResponse,
 } from '../../lib/api-client.js';
-import type { ConfigFieldPolicies, RulesetConfig } from '@copalibre/domain';
+import type {
+  ConfigFieldPolicies,
+  RuleScript,
+  RulesetConfig,
+  TableLayoutDefinition,
+} from '@copalibre/domain';
 import { messages } from '../../i18n/messages.en.js';
 
 interface FieldDraft {
@@ -91,6 +101,8 @@ export function TournamentRulesetTemplate({
   overrides,
   fieldPolicies,
   disciplineDefaults,
+  disciplineWinCondition,
+  disciplineTableLayouts,
   availableFormats = [],
   settings,
   customScripts,
@@ -104,6 +116,10 @@ export function TournamentRulesetTemplate({
   readonly overrides: Readonly<Record<string, unknown>>;
   readonly fieldPolicies?: ConfigFieldPolicies;
   readonly disciplineDefaults?: RulesetConfig;
+  /** Descriptor-level win condition baseline, outside `disciplineDefaults`. */
+  readonly disciplineWinCondition?: RuleScript;
+  /** Descriptor-level standard table layouts baseline, outside `disciplineDefaults`. */
+  readonly disciplineTableLayouts?: readonly TableLayoutDefinition[];
   /** Constrains the `format` field's control to the installed discipline's declared formats. */
   readonly availableFormats?: readonly string[];
   /** Additive context for the plain-language summary below. */
@@ -118,7 +134,11 @@ export function TournamentRulesetTemplate({
 }): React.JSX.Element {
   const intl = useIntl();
   const resolvedFieldPolicies = fieldPolicies ?? {};
-  const resolvedDefaults = disciplineDefaults ?? {};
+  const resolvedDefaults = withDescriptorDefaults(
+    disciplineDefaults ?? {},
+    disciplineWinCondition,
+    disciplineTableLayouts,
+  );
   const [drafts, setDrafts] = useState<readonly FieldDraft[]>(toDrafts(overrides));
   const [newField, setNewField] = useState('');
   const [preview, setPreview] = useState<readonly MutationFieldPreview[]>([]);
@@ -299,6 +319,7 @@ export function TournamentRulesetTemplate({
             selectPlaceholder={intl.formatMessage(messages.selectPlaceholder)}
             seriesAccountingLabel={(code) => formatSeriesStandingsAccounting(intl, code)}
             seriesResolutionLabel={(code) => formatSeriesResolutionClass(intl, code)}
+            tableLayoutsConfig={tableLayoutsEditorConfig(intl)}
             tiebreakerEntryLabel={(entry) =>
               formatTiebreakerEntry(intl, entry) ??
               (typeof entry === 'string' ? humanizeCode(entry) : formatFieldValue(entry, intl))
@@ -306,12 +327,16 @@ export function TournamentRulesetTemplate({
             tiebreakerLabel={(code) => formatTiebreakerCode(intl, code)}
             unknownTypeText={intl.formatMessage(messages.rulesetFieldUnknownType)}
             unrecognizedText={intl.formatMessage(messages.rulesetFieldUnrecognized)}
+            winConditionConfig={winConditionEditorConfig(intl)}
           />
         );
+        const isWide = controlKind === 'win-condition' || controlKind === 'table-layouts';
         return controlKind === 'raw-json' ? (
           editor
         ) : (
-          <div className="cl-ruleset__value">
+          <div
+            className={isWide ? 'cl-ruleset__value cl-ruleset__value--wide' : 'cl-ruleset__value'}
+          >
             <Label className="cl-visually-hidden" htmlFor={`ruleset-field-${index}`}>
               {label}
             </Label>

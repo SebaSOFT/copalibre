@@ -81,6 +81,86 @@ const disciplineWithSeriesRulesetFixture = [
   },
 ];
 
+/** Declares winCondition and tableLayouts policies with descriptor-level baselines. */
+const disciplineWithWinConditionAndTableLayoutsFixture = [
+  {
+    descriptorId: 'football.default',
+    version: '1.0.0',
+    name: 'Futbol',
+    supportedFormats: ['round-robin'],
+    defaults: {},
+    winCondition: {
+      id: 'football-win-condition',
+      rules: [
+        {
+          id: 'close-match-rule',
+          type: 'simple_rule',
+          options: {},
+          conditions: [],
+          actions: [
+            {
+              id: 'close-match',
+              type: 'winMatch',
+              options: {},
+              params: [
+                { id: 'unit', name: 'unit', type: 'simple_string', value: 'goals', options: {} },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    tableLayouts: [
+      {
+        code: 'top-scorers',
+        target: 'player-ranking',
+        label: { en: 'Top Scorers', es: 'Goleadores' },
+        entityGranularity: 'person',
+        defaultSort: [{ columnCode: 'goals', direction: 'desc' }],
+        columns: [
+          {
+            code: 'player',
+            header: { en: 'Player', es: 'Jugador' },
+            source: { kind: 'actor-name' },
+            format: 'text',
+          },
+          {
+            code: 'goals',
+            header: { en: 'Goals', es: 'Goles' },
+            source: { kind: 'collector', code: 'goals-for' },
+            format: 'number',
+          },
+        ],
+      },
+      {
+        code: 'cards',
+        target: 'player-ranking',
+        label: { en: 'Cards', es: 'Tarjetas' },
+        entityGranularity: 'person',
+        defaultSort: [{ columnCode: 'red-cards', direction: 'desc' }],
+        columns: [
+          {
+            code: 'red-cards',
+            header: { en: 'Red cards', es: 'Tarjetas rojas' },
+            source: { kind: 'collector', code: 'red-cards' },
+            format: 'number',
+          },
+          {
+            code: 'yellow-cards',
+            header: { en: 'Yellow cards', es: 'Tarjetas amarillas' },
+            source: { kind: 'collector', code: 'yellow-cards' },
+            format: 'number',
+          },
+        ],
+      },
+    ],
+    fieldPolicies: {
+      winCondition: { permission: { kind: 'replaced' }, mutationClass: 'requires_rebuild' },
+      tableLayouts: { permission: { kind: 'replaced' }, mutationClass: 'safe' },
+    },
+  },
+];
+
 const hookVocabularyFixture = {
   hooks: ['event.recorded'],
   entries: [
@@ -575,6 +655,79 @@ test('renders typed controls for series.* ruleset overrides without defaults and
             'series.resolutionClass': 'best-of',
             'series.neutralGround': true,
             'series.standingsAccounting': 'series',
+          },
+        }),
+      }),
+    );
+});
+
+test('renders guided winCondition and tableLayouts controls in Step 3 Otras reglas and persists valid overrides', async ({
+  page,
+}) => {
+  await mockControlApi(page, { disciplines: disciplineWithWinConditionAndTableLayoutsFixture });
+  const target = '/control/liga-mendocina/tournaments/new';
+  await seedLoginTransaction(page, target);
+  await page.goto(loginCallbackUrl());
+  await page.waitForURL(`**${target}`);
+
+  await continueFromStep1(page);
+  await fillIdentityStep(page, 'Copa Tablas', { alias: 'copa-tablas' });
+  await page.getByRole('button', { name: 'Continuar' }).click();
+
+  const rulesSummary = page.locator('.cl-rule-summary-table');
+  await expect(rulesSummary).toContainText('Mayor cantidad de goals al finalizar');
+  await expect(rulesSummary).toContainText('Goleadores, Tarjetas');
+
+  const rulesDisclosure = page.getByTestId('wizard-rules-disclosure');
+  await rulesDisclosure.locator('summary').click();
+  await expect(rulesDisclosure).toContainText('Otras reglas');
+  await expect(
+    rulesDisclosure.getByText('Este tipo de valor no tiene un editor compatible.'),
+  ).toHaveCount(0);
+
+  await rulesDisclosure.getByLabel('Modo de victoria').selectOption('target');
+  await rulesDisclosure.getByLabel('Objetivo').fill('3');
+  await rulesDisclosure.getByRole('checkbox', { name: 'Incluir tabla: Tarjetas' }).uncheck();
+  await rulesDisclosure
+    .getByLabel('Columna de orden predeterminada')
+    .first()
+    .selectOption('player');
+
+  await expect(rulesDisclosure).toContainText('2 cambios');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Crear torneo' }).click();
+
+  await expect(page.getByText('Torneo creado: copa-tablas')).toBeVisible();
+  await expect
+    .poll(() => capturedRequests(page))
+    .toContainEqual(
+      expect.objectContaining({
+        url: '/api/organizations/liga-mendocina/tournaments',
+        method: 'POST',
+        body: expect.objectContaining({
+          ruleOverrides: {
+            winCondition: expect.objectContaining({
+              id: 'football-win-condition',
+              rules: [
+                expect.objectContaining({
+                  actions: [
+                    expect.objectContaining({
+                      type: 'winMatch',
+                      params: expect.arrayContaining([
+                        expect.objectContaining({ name: 'unit', value: 'goals' }),
+                        expect.objectContaining({ name: 'target', value: 3 }),
+                      ]),
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            tableLayouts: [
+              expect.objectContaining({
+                code: 'top-scorers',
+                defaultSort: [{ columnCode: 'player', direction: 'desc' }],
+              }),
+            ],
           },
         }),
       }),

@@ -18,7 +18,9 @@ import {
 import { messages } from '../i18n/messages.en.js';
 import { formatEnum } from './presentation-formatting.js';
 import { STAGE_FORMAT_LABELS } from './stage-format-labels.js';
+import { formatTableLayoutsSummary } from './table-layouts-editor.js';
 import { formatTiebreakerEntry, humanizeCode } from './tiebreaker-labels.js';
+import { formatWinConditionSummary } from './win-condition-editor.js';
 
 /**
  * Only the `EventDefinition` fields the summary renders — never the full
@@ -184,11 +186,30 @@ function formatStageFormat(intl: IntlShape, value: string): string {
     : humanizeCode(value);
 }
 
-const SERIES_FIELD_LABELS: Readonly<Record<string, typeof messages.wizardFieldSeriesSpan>> = {
+/** Merges descriptor-level `winCondition` and `tableLayouts` into `defaults` when absent inside `defaults`. */
+export function withDescriptorDefaults(
+  defaults: RulesetConfig,
+  winCondition?: unknown,
+  tableLayouts?: unknown,
+): RulesetConfig {
+  if (winCondition === undefined && tableLayouts === undefined) return defaults;
+  const next: Record<string, unknown> = { ...defaults };
+  if (next.winCondition === undefined && winCondition !== undefined) {
+    next.winCondition = winCondition;
+  }
+  if (next.tableLayouts === undefined && tableLayouts !== undefined) {
+    next.tableLayouts = tableLayouts;
+  }
+  return next;
+}
+
+const KNOWN_FIELD_LABELS: Readonly<Record<string, typeof messages.wizardFieldSeriesSpan>> = {
   'series.span': messages.wizardFieldSeriesSpan,
   'series.resolutionClass': messages.wizardFieldSeriesResolutionClass,
   'series.neutralGround': messages.stageEditorSeriesNeutralGround,
   'series.standingsAccounting': messages.wizardFieldSeriesStandingsAccounting,
+  winCondition: messages.rulesetFieldWinCondition,
+  tableLayouts: messages.rulesetFieldTableLayouts,
 };
 
 const SERIES_RESOLUTION_CLASS_LABELS: Readonly<
@@ -219,7 +240,7 @@ export function formatFieldLabel(
   const shortLocale = intl.locale.split('-')[0];
   const language = isSupportedLanguage(shortLocale) ? shortLocale : 'en';
   if (policy?.label !== undefined) return resolveFieldPolicyLabel(dotPath, policy, language);
-  const descriptor = SERIES_FIELD_LABELS[dotPath];
+  const descriptor = KNOWN_FIELD_LABELS[dotPath];
   if (descriptor !== undefined) return intl.formatMessage(descriptor);
   return policy !== undefined ? resolveFieldPolicyLabel(dotPath, policy, language) : dotPath;
 }
@@ -251,6 +272,8 @@ export function formatSeriesStandingsAccounting(intl: IntlShape, value: string):
  */
 export function formatFieldValue(value: unknown, intl: IntlShape, dotPath?: string): string {
   if (value === undefined || value === null) return '—';
+  if (dotPath === 'winCondition') return formatWinConditionSummary(intl, value);
+  if (dotPath === 'tableLayouts') return formatTableLayoutsSummary(intl, value);
   if (typeof value === 'boolean') {
     return intl.formatMessage(value ? messages.booleanYes : messages.booleanNo);
   }
@@ -316,6 +339,8 @@ export type ControlKind =
   | 'series-span'
   | 'series-resolution-class'
   | 'series-standings-accounting'
+  | 'win-condition'
+  | 'table-layouts'
   | 'add-to-list'
   | 'patch-object'
   | 'raw-json';
@@ -338,6 +363,8 @@ export function chooseControlKind(
   if (dotPath === 'series.resolutionClass') return 'series-resolution-class';
   if (dotPath === 'series.neutralGround') return 'checkbox';
   if (dotPath === 'series.standingsAccounting') return 'series-standings-accounting';
+  if (dotPath === 'winCondition') return 'win-condition';
+  if (dotPath === 'tableLayouts') return 'table-layouts';
   switch (typeof observedValue) {
     case 'boolean':
       return 'checkbox';
