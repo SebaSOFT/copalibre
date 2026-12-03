@@ -51,3 +51,15 @@ When displaying a double-elimination bracket with `showBracketLabels` enabled, `
 #### Scenario: Unknown community-module condition or action falls back gracefully
 - **WHEN** `/custom-script-vocabulary` returns an entry whose `type` is not in the built-in catalogue
 - **THEN** `RuleCanvasEditor` falls back to the server-provided `description`, parameter `description`, and `phraseTemplate` without throwing or rendering blank options.
+
+### Requirement: Series ruleset override fields render typed controls even when defaults are unset
+`RulesetFieldControl` SHALL render typed interactive controls for `series.span`, `series.resolutionClass`, `series.neutralGround`, and `series.standingsAccounting` whenever their field policy permits replacement, even when the discipline's `defaults` omits `series`.
+
+#### Scenario: Operator edits series overrides in wizard Step 3
+- **WHEN** an operator opens `Otras reglas` in Step 3 of the tournament setup wizard for a discipline whose `fieldPolicies` allows overriding `series.*` with no `defaults.series`
+- **THEN** `series.span` renders a numeric input (minimum 2), `series.resolutionClass` renders a localized selector (`Al mejor de`, `Resultado global`, `Puntos por partido`), `series.neutralGround` renders a checkbox, and `series.standingsAccounting` renders a localized selector (`Por serie`, `Por partido`)
+- **AND** none of the four fields display the unsupported-editor fallback message.
+
+#### Scenario: Selected series overrides format cleanly in rules summary
+- **WHEN** an operator sets `series.resolutionClass` to `best-of` and `series.standingsAccounting` to `series`
+- **THEN** `DisciplineSummary` displays their localized human-readable labels rather than raw enum codes.
