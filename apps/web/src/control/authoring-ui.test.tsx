@@ -284,9 +284,9 @@ describe('the 4-step tournament setup wizard screen', () => {
     });
     expect(continueButton.disabled).toBe(false);
 
-    expect(screen.getAllByText(/notify — Declare notification/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Notify: Match update/).length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole('button', { name: 'Remove rule 1' }));
-    expect(screen.queryByText(/notify — Declare notification/)).toBeNull();
+    expect(screen.queryByText(/Notify: Match update/)).toBeNull();
   });
 
   it('renders a configured rule using its phrase template rendered against the operator’s own values', () => {
@@ -397,7 +397,9 @@ describe('the 4-step tournament setup wizard screen', () => {
       .getAllByText(/the event is a score And the event is a score →/)
       .at(-1)?.textContent;
     expect(sentence).toBeDefined();
-    expect(sentence?.indexOf('audit —')).toBeLessThan(sentence?.indexOf('notify —') ?? -1);
+    expect(sentence?.indexOf('audit —')).toBeLessThan(
+      sentence?.indexOf('Notify: First action') ?? -1,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Remove rule 1' }));
     expect(screen.queryByText(/the event is a score And/)).toBeNull();
   });

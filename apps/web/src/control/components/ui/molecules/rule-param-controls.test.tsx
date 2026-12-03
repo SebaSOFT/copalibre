@@ -127,4 +127,24 @@ describe('RuleParamControls', () => {
 
     expect(container.firstChild).toBeNull();
   });
+
+  it('uses formatParamLabel when provided', () => {
+    render(
+      <RuleParamControls
+        entry={ENTRY_WITH_PARAMS}
+        formatParamLabel={(param) => `Custom:${param.name}`}
+        idPrefix="param-custom"
+        kind="condition"
+        onOptionsChange={jest.fn()}
+        onValueChange={jest.fn()}
+        options={{}}
+        optionsLabel="Options (JSON)"
+        selectPlaceholder="Select…"
+        values={{}}
+      />,
+    );
+
+    expect(screen.getByLabelText('Custom:code')).toBeTruthy();
+    expect(screen.getByLabelText('Custom:threshold')).toBeTruthy();
+  });
 });

@@ -1,5 +1,5 @@
 import { Validator, type Schema } from '@cfworker/json-schema';
-import { renderTemplate } from '@copalibre/rules';
+import { splitTemplate } from '@copalibre/rules';
 import type {
   HookScriptAttachment,
   HookScriptVocabulary,
@@ -35,11 +35,19 @@ export interface RuleClauseError {
   readonly message: string;
 }
 
+export type RulePhraseRenderer = (
+  kind: 'condition' | 'action',
+  type: string,
+  entry: HookVocabularyEntry | undefined,
+  clause: RuleClauseDraft,
+) => string;
+
 export interface RuleSentenceLabels {
   readonly alwaysLabel: string;
   readonly andLabel: string;
   readonly chooseActionLabel: string;
   readonly chooseConditionLabel?: string;
+  readonly renderPhrase?: RulePhraseRenderer;
 }
 
 export interface RuleValidationLabels {
@@ -142,6 +150,7 @@ export function renderRulePhrase(
   type: string,
   entry: HookVocabularyEntry | undefined,
   draft: RuleClauseDraft,
+  unsetPlaceholder = '…',
 ): string {
   if (entry === undefined) return type;
   if (entry.phraseTemplate === undefined) return `${entry.type} — ${entry.description}`;
@@ -152,7 +161,15 @@ export function renderRulePhrase(
     const raw = draft.values[parameterValueKey(kind, entry.type, parameter.name)];
     if (raw !== undefined) values[parameter.name] = raw;
   }
-  return renderTemplate(entry.phraseTemplate, values);
+  return splitTemplate(entry.phraseTemplate)
+    .map((segment) => {
+      if (segment.kind === 'literal') return segment.text;
+      const value = values[segment.source];
+      if (value === undefined || value === null) return unsetPlaceholder;
+      const text = String(value);
+      return text.trim() === '' ? unsetPlaceholder : text;
+    })
+    .join('');
 }
 
 export function defaultHookFor(vocabulary?: HookScriptVocabulary): string {
@@ -369,6 +386,7 @@ export function formatRuleSentence(
   labels: RuleSentenceLabels,
 ): string {
   const entries = vocabulary?.entries ?? [];
+  const phraseOf = labels.renderPhrase ?? renderRulePhrase;
   const conditionPhrase =
     rule.conditions.length === 0
       ? labels.alwaysLabel
@@ -378,7 +396,7 @@ export function formatRuleSentence(
             const entry = entries.find(
               (candidate) => candidate.kind === 'condition' && candidate.type === condition.type,
             );
-            return renderRulePhrase('condition', condition.type, entry, condition);
+            return phraseOf('condition', condition.type, entry, condition);
           })
           .join(` ${labels.andLabel} `);
   const actionPhrase =
@@ -390,7 +408,7 @@ export function formatRuleSentence(
             const entry = entries.find(
               (candidate) => candidate.kind === 'action' && candidate.type === action.type,
             );
-            return renderRulePhrase('action', action.type, entry, action);
+            return phraseOf('action', action.type, entry, action);
           })
           .join('; ');
   return `${conditionPhrase} → ${actionPhrase}`;

@@ -717,7 +717,9 @@ describe('TournamentRulesetPage', () => {
     fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'is_goal' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Add action' }));
     fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'notify' } });
-    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Goal scored' } });
+    fireEvent.change(screen.getByLabelText('Notification title'), {
+      target: { value: 'Goal scored' },
+    });
 
     expect(
       screen.getAllByText('event is goal → Notify: Goal scored').length,

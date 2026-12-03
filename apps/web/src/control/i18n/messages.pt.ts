@@ -2106,4 +2106,77 @@ export const messages: Record<string, string> = {
   'control.wizard.summary.capacityOpen': 'Vagas: Ilimitadas',
   'control.wizard.summary.ruleOverridesLine': 'Alterações nas regras da disciplina: {count}',
   'control.wizard.summary.eventRulesLine': 'Regras por evento: {count}',
+  'control.ruleCanvas.vocab.unsetPlaceholder': '…',
+  'control.ruleCanvas.vocab.cond.compareTwoNumbers.label': 'Comparar números',
+  'control.ruleCanvas.vocab.cond.compareTwoNumbers.hint':
+    'Compara dois valores numéricos ou expressões com um operador.',
+  'control.ruleCanvas.vocab.cond.compareTwoNumbers.phrase': '{op1} {comp} {op2}',
+  'control.ruleCanvas.vocab.cond.compareTwoStrings.label': 'Comparar texto',
+  'control.ruleCanvas.vocab.cond.compareTwoStrings.hint':
+    'Compara dois valores de texto por igualdade ou ordem.',
+  'control.ruleCanvas.vocab.cond.compareTwoStrings.phrase': '{op1} {comp} {op2}',
+  'control.ruleCanvas.vocab.cond.valueInSet.label': 'Valor na lista',
+  'control.ruleCanvas.vocab.cond.valueInSet.hint':
+    'Verifica se um valor corresponde a algum item da lista.',
+  'control.ruleCanvas.vocab.cond.valueInSet.phrase': '{value} está na lista declarada',
+  'control.ruleCanvas.vocab.cond.valueExists.label': 'Campo registrado',
+  'control.ruleCanvas.vocab.cond.valueExists.hint':
+    'Verifica se um caminho de dados foi registrado.',
+  'control.ruleCanvas.vocab.cond.valueExists.phrase': '{path} foi registrado',
+  'control.ruleCanvas.vocab.cond.compareTwoInstants.label': 'Comparar horários',
+  'control.ruleCanvas.vocab.cond.compareTwoInstants.hint':
+    'Compara dois registros de tempo cronologicamente.',
+  'control.ruleCanvas.vocab.cond.compareTwoInstants.phrase': '{op1} {comp} {op2}',
+  'control.ruleCanvas.vocab.act.notify.label': 'Enviar notificação',
+  'control.ruleCanvas.vocab.act.notify.hint':
+    'Emite um alerta com título, mensagem, gravidade e perfil destinatário.',
+  'control.ruleCanvas.vocab.act.notify.phrase': 'Notificar: {title}',
+  'control.ruleCanvas.vocab.act.startTimer.label': 'Iniciar cronômetro',
+  'control.ruleCanvas.vocab.act.startTimer.hint':
+    'Inicia uma contagem regressiva ancorada no instante do evento.',
+  'control.ruleCanvas.vocab.act.startTimer.phrase':
+    'Iniciar cronômetro {timerId} por {durationSeconds}s',
+  'control.ruleCanvas.vocab.act.stopTimer.label': 'Parar cronômetro',
+  'control.ruleCanvas.vocab.act.stopTimer.hint': 'Para um cronômetro ativo no instante do evento.',
+  'control.ruleCanvas.vocab.act.stopTimer.phrase': 'Parar cronômetro {timerId}',
+  'control.ruleCanvas.vocab.act.adjustStatistic.label': 'Ajustar estatística',
+  'control.ruleCanvas.vocab.act.adjustStatistic.hint':
+    'Aplica uma variação positiva ou negativa a um acumulador.',
+  'control.ruleCanvas.vocab.act.adjustStatistic.phrase':
+    'Ajustar {collectorCode} para {actorGranularity} {actorId} em {delta}',
+  'control.ruleCanvas.vocab.act.applyTag.label': 'Aplicar etiqueta',
+  'control.ruleCanvas.vocab.act.applyTag.hint':
+    'Aplica ou remove uma etiqueta para um participante na competição.',
+  'control.ruleCanvas.vocab.act.applyTag.phrase':
+    'Aplicar etiqueta {code} em {actorGranularity} {actorId}',
+  'control.ruleCanvas.vocab.act.winSeries.label': 'Declarar vencedor da série',
+  'control.ruleCanvas.vocab.act.winSeries.hint':
+    'Resolve a série registrando o vencedor e o motivo.',
+  'control.ruleCanvas.vocab.act.winSeries.phrase': 'Declarar {winner} vencedor da série ({reason})',
+  'control.ruleCanvas.vocab.param.numberOp1': 'Valor esquerdo',
+  'control.ruleCanvas.vocab.param.numberOp2': 'Valor direito',
+  'control.ruleCanvas.vocab.param.stringOp1': 'Texto esquerdo',
+  'control.ruleCanvas.vocab.param.stringOp2': 'Texto direito',
+  'control.ruleCanvas.vocab.param.instantOp1': 'Instante esquerdo',
+  'control.ruleCanvas.vocab.param.instantOp2': 'Instante direito',
+  'control.ruleCanvas.vocab.param.comp': 'Operador',
+  'control.ruleCanvas.vocab.param.value': 'Valor a buscar',
+  'control.ruleCanvas.vocab.param.title': 'Título da notificação',
+  'control.ruleCanvas.vocab.param.message': 'Mensagem da notificação',
+  'control.ruleCanvas.vocab.param.severity': 'Gravidade',
+  'control.ruleCanvas.vocab.param.targetRole': 'Perfil destinatário',
+  'control.ruleCanvas.vocab.param.timerId': 'ID do cronômetro',
+  'control.ruleCanvas.vocab.param.stopTimerId': 'ID do cronômetro a parar',
+  'control.ruleCanvas.vocab.param.durationSeconds': 'Duração (segundos)',
+  'control.ruleCanvas.vocab.param.collectorCode': 'Código da estatística',
+  'control.ruleCanvas.vocab.param.actorGranularity': 'Escopo do participante',
+  'control.ruleCanvas.vocab.param.actorId': 'ID do participante',
+  'control.ruleCanvas.vocab.param.delta': 'Variação',
+  'control.ruleCanvas.vocab.param.reason': 'Motivo',
+  'control.ruleCanvas.vocab.param.winSeriesReason': 'Motivo da vitória',
+  'control.ruleCanvas.vocab.param.tagCode': 'Código da etiqueta',
+  'control.ruleCanvas.vocab.param.competitionGranularity': 'Escopo da competição',
+  'control.ruleCanvas.vocab.param.competitionId': 'ID da competição',
+  'control.ruleCanvas.vocab.param.tagAction': 'Ação na etiqueta',
+  'control.ruleCanvas.vocab.param.winner': 'ID do participante vencedor',
 };

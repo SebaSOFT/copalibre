@@ -346,18 +346,35 @@ for (const viewport of [
         },
         {
           kind: 'condition',
-          type: 'minute_after',
-          description: 'Desde el minuto',
-          phraseTemplate: 'minuto >= {{minute}}',
+          type: 'compare_two_numbers',
+          description:
+            'Compares two numbers (or two strings); options.onMissing declares what an absent operand means',
+          phraseTemplate: '{{op1}} {{comp}} {{op2}}',
           authoring: {
             parameters: [
               {
-                name: 'minute',
-                description: 'Minuto',
+                name: 'op1',
+                description: 'Left operand',
                 required: true,
                 parameterTypes: ['simple_number'],
+                allowExpression: true,
+                valueSchema: { type: 'number' },
+              },
+              {
+                name: 'comp',
+                description: 'Comparison operator',
+                required: true,
+                parameterTypes: ['comparator'],
                 allowExpression: false,
-                valueSchema: { type: 'number', minimum: 0 },
+                valueSchema: { enum: ['=', '!=', '<', '<=', '>', '>='] },
+              },
+              {
+                name: 'op2',
+                description: 'Right operand',
+                required: true,
+                parameterTypes: ['simple_number'],
+                allowExpression: true,
+                valueSchema: { type: 'number' },
               },
             ],
           },
@@ -365,13 +382,13 @@ for (const viewport of [
         {
           kind: 'action',
           type: 'notify',
-          description: 'Enviar aviso',
-          phraseTemplate: 'Avisar: {{title}}',
+          description: 'Declares a notification with a stable identity',
+          phraseTemplate: 'Notify: {{title}}',
           authoring: {
             parameters: [
               {
                 name: 'title',
-                description: 'Título',
+                description: 'Notification title',
                 required: true,
                 parameterTypes: ['simple_string'],
                 allowExpression: false,
@@ -422,16 +439,24 @@ for (const viewport of [
     await page.getByRole('button', { name: '+ Agregar condición' }).click();
     await page.getByRole('button', { name: '+ Agregar condición' }).click();
     const conditionSelects = page.getByLabel('Condición', { exact: true });
+    await expect(conditionSelects.nth(0).locator('option[value="compare_two_numbers"]')).toHaveText(
+      'Comparar números',
+    );
     await conditionSelects.nth(0).selectOption('event_is');
     await page.getByLabel('Código').selectOption('roja');
-    await conditionSelects.nth(1).selectOption('minute_after');
-    await page.getByLabel('Minuto').fill('75');
+    await conditionSelects.nth(1).selectOption('compare_two_numbers');
+    await page.getByLabel('Valor izquierdo').fill('80');
+    await page.getByLabel('Operador').selectOption('>=');
+    await page.getByLabel('Valor derecho').fill('75');
 
     await page.getByRole('button', { name: '+ Agregar acción' }).click();
     await page.getByRole('button', { name: '+ Agregar acción' }).click();
     const actionSelects = page.getByLabel('Acción', { exact: true });
+    await expect(actionSelects.nth(0).locator('option[value="notify"]')).toHaveText(
+      'Enviar notificación',
+    );
     await actionSelects.nth(0).selectOption('notify');
-    await page.getByLabel('Título').fill('Expulsión tardía');
+    await page.getByLabel('Título de la notificación').fill('Expulsión tardía');
     await actionSelects.nth(1).selectOption('audit');
 
     // Reorder action 2 ahead of action 1
@@ -439,7 +464,7 @@ for (const viewport of [
 
     await expect(
       page
-        .getByText('evento es roja Y minuto >= 75 → Registrar auditoría; Avisar: Expulsión tardía')
+        .getByText('evento es roja Y 80 >= 75 → Registrar auditoría; Notificar: Expulsión tardía')
         .first(),
     ).toBeVisible();
 

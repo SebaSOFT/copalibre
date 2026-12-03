@@ -377,11 +377,15 @@ test('creates a tournament from the control authoring wizard', async ({ page }) 
   await advancedDrawer.locator('summary').click();
   await page.getByRole('button', { name: '+ Nueva regla' }).click();
   await page.getByRole('button', { name: '+ Agregar acción' }).click();
-  await page.getByLabel('Acción', { exact: true }).selectOption('notify');
-  await page.getByLabel('Notification title').fill('Actualización del partido');
-  await page.getByLabel('Notification message').fill('{{ event.definitionCode }}');
+  const actionSelect = page.getByLabel('Acción', { exact: true });
+  await expect(actionSelect.locator('option[value="notify"]')).toHaveText('Enviar notificación');
+  await actionSelect.selectOption('notify');
+  await page.getByLabel('Título de la notificación').fill('Actualización del partido');
+  await page.getByLabel('Mensaje de la notificación').fill('{{ event.definitionCode }}');
 
-  await expect(page.getByText('Siempre → Notify: Actualización del partido').first()).toBeVisible();
+  await expect(
+    page.getByText('Siempre → Notificar: Actualización del partido').first(),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Continuar' }).click();
 
   // Step 4: Registration & review
@@ -809,8 +813,8 @@ test('shows a named backend rule refusal without replacing it with a generic err
   await page.getByRole('button', { name: '+ Nueva regla' }).click();
   await page.getByRole('button', { name: '+ Agregar acción' }).click();
   await page.getByLabel('Acción', { exact: true }).selectOption('notify');
-  await page.getByLabel('Notification title').fill('Actualización');
-  await page.getByLabel('Notification message').fill('Evento');
+  await page.getByLabel('Título de la notificación').fill('Actualización');
+  await page.getByLabel('Mensaje de la notificación').fill('Evento');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Crear torneo' }).click();
 
@@ -1086,14 +1090,17 @@ for (const viewport of [
     await page.getByRole('button', { name: '+ Agregar acción' }).click();
     const actionSelects = page.getByLabel('Acción', { exact: true });
     await actionSelects.nth(0).selectOption('notify');
-    await page.getByLabel('Notification title').fill('Expulsión');
-    await page.getByLabel('Notification message').fill('Minuto 80');
+    await expect(actionSelects.nth(0).locator('option[value="notify"]')).toHaveText(
+      'Enviar notificación',
+    );
+    await page.getByLabel('Título de la notificación').fill('Expulsión');
+    await page.getByLabel('Mensaje de la notificación').fill('Minuto 80');
     await actionSelects.nth(1).selectOption('audit');
     await page.getByRole('button', { name: 'Mover acción hacia arriba' }).nth(1).click();
 
     await expect(
       page
-        .getByText('evento es roja Y minuto >= 80 → Registrar auditoría; Notify: Expulsión')
+        .getByText('evento es roja Y minuto >= 80 → Registrar auditoría; Notificar: Expulsión')
         .first(),
     ).toBeVisible();
 
