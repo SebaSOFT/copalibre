@@ -12,6 +12,12 @@ coverage
 **/coverage
 playwright-report
 test-results
+e2e
+*.log
+.vscode
+.idea
+Dockerfile*
+docker-compose*.yml
 .env
 .env.*
 !.env.example

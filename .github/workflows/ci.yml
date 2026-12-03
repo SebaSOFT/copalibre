@@ -141,6 +141,7 @@ jobs:
       - name: Check runtime peers that ship matching assets
         run: node scripts/check-runtime-peers.mjs
       - run: node --test scripts/check-runtime-peers.test.mjs
+      - run: node --test scripts/check-dockerfile.test.mjs
       - run: node --test apps/copalibre/scripts/build-binary.test.mjs
       - run: node --test apps/copalibre/scripts/build-mcpb.test.mjs
       - run: node --test apps/web/scripts/serve-with-security-headers.test.mjs
@@ -1193,8 +1194,9 @@ jobs:
       # action needed beyond setup-buildx-action, it talks to the runner's
       # built-in cache API directly. Every GitHub-hosted runner is a fresh
       # VM, so without this every build starts with a cold layer cache;
-      # separate scopes per image keep the runtime and web builds (different
-      # Dockerfile targets, no shared layers) from evicting each other.
+      # separate scopes keep each target's final stage from evicting the
+      # other, while web also reads scope=runtime to reuse the shared build
+      # stage already compiled above.
       - name: Build multi-role runtime image
         run: |
           docker buildx build --target runtime --tag copalibre:ci \
@@ -1205,6 +1207,7 @@ jobs:
         run: |
           docker buildx build --target web --tag copalibre-web:ci \
             --cache-from type=gha,scope=web \
+            --cache-from type=gha,scope=runtime \
             --cache-to type=gha,mode=max,scope=web \
             --load .
       - name: Export tested images
