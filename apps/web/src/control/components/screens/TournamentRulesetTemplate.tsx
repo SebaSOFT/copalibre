@@ -22,7 +22,10 @@ import { TournamentSummary } from '../ui/organisms/tournament-summary.js';
 import {
   chooseControlKind,
   fieldValueAt,
+  formatFieldLabel,
   formatFieldValue,
+  formatSeriesResolutionClass,
+  formatSeriesStandingsAccounting,
   mergeOverrides,
   observedFieldValue,
 } from '../../lib/discipline-summary.js';
@@ -35,7 +38,6 @@ import {
   type RuleCardDraft,
 } from '../../lib/rule-canvas.js';
 import { RuleCanvasEditor, ruleValidationLabels } from '../ui/organisms/visual-rule-builder.js';
-import { isSupportedLanguage, resolveFieldPolicyLabel } from '@copalibre/domain';
 import type {
   MutationFieldPreview,
   RulesetOverridesRequest,
@@ -117,8 +119,6 @@ export function TournamentRulesetTemplate({
   const intl = useIntl();
   const resolvedFieldPolicies = fieldPolicies ?? {};
   const resolvedDefaults = disciplineDefaults ?? {};
-  const shortLocale = intl.locale.split('-')[0];
-  const language = isSupportedLanguage(shortLocale) ? shortLocale : 'en';
   const [drafts, setDrafts] = useState<readonly FieldDraft[]>(toDrafts(overrides));
   const [newField, setNewField] = useState('');
   const [preview, setPreview] = useState<readonly MutationFieldPreview[]>([]);
@@ -247,8 +247,7 @@ export function TournamentRulesetTemplate({
   }
 
   function labelOf(field: string): string {
-    const policy = resolvedFieldPolicies[field];
-    return policy !== undefined ? resolveFieldPolicyLabel(field, policy, language) : field;
+    return formatFieldLabel(field, resolvedFieldPolicies[field], intl);
   }
 
   const columns: readonly DataTableColumn<RulesetRow>[] = [
@@ -298,6 +297,8 @@ export function TournamentRulesetTemplate({
             policy={policy}
             removeLabel={intl.formatMessage(messages.rulesetOverridesRemoveField)}
             selectPlaceholder={intl.formatMessage(messages.selectPlaceholder)}
+            seriesAccountingLabel={(code) => formatSeriesStandingsAccounting(intl, code)}
+            seriesResolutionLabel={(code) => formatSeriesResolutionClass(intl, code)}
             tiebreakerEntryLabel={(entry) =>
               formatTiebreakerEntry(intl, entry) ??
               (typeof entry === 'string' ? humanizeCode(entry) : formatFieldValue(entry, intl))
@@ -515,14 +516,10 @@ export function TournamentRulesetTemplate({
 
         <UnsavedChangesBar
           changedFields={[
-            ...changedKeys.map((field) => {
-              const policy = resolvedFieldPolicies[field];
-              return {
-                id: field,
-                label:
-                  policy !== undefined ? resolveFieldPolicyLabel(field, policy, language) : field,
-              };
-            }),
+            ...changedKeys.map((field) => ({
+              id: field,
+              label: labelOf(field),
+            })),
             ...(customScriptsDirty
               ? [
                   {

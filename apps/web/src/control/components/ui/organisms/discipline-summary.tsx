@@ -24,12 +24,12 @@ import { reversibilityMessageKey } from '../../../lib/wizard.js';
 import {
   eventActorMessageKey,
   eventAffectsResult,
+  formatFieldLabel,
   formatFieldValue,
   formatSegmentDuration,
   ruleFieldSummaries,
   type DisciplineSummaryData,
 } from '../../../lib/discipline-summary.js';
-import { isSupportedLanguage, resolveFieldPolicyLabel } from '@copalibre/domain';
 
 export type { DisciplineSummaryData } from '../../../lib/discipline-summary.js';
 
@@ -76,8 +76,6 @@ export function DisciplineSummary({
   const rules = ruleFieldSummaries(data);
   const segmentTypes = data.segmentTypes ?? [];
   const eventDefinitions = data.eventDefinitions ?? [];
-  const shortLocale = intl.locale.split('-')[0];
-  const language = isSupportedLanguage(shortLocale) ? shortLocale : 'en';
 
   return (
     <Stack className={`cl-discipline-summary ${className}`.trim()} gap="4">
@@ -128,7 +126,7 @@ export function DisciplineSummary({
             ) : compactRules ? (
               <div className="cl-rule-summary-table">
                 {rules.map((rule) => {
-                  const label = resolveFieldPolicyLabel(rule.dotPath, rule.policy, language);
+                  const label = formatFieldLabel(rule.dotPath, rule.policy, intl);
                   const description =
                     rule.policy.description === undefined
                       ? undefined
@@ -165,7 +163,7 @@ export function DisciplineSummary({
             ) : (
               <Stack gap="3">
                 {rules.map((rule) => {
-                  const label = resolveFieldPolicyLabel(rule.dotPath, rule.policy, language);
+                  const label = formatFieldLabel(rule.dotPath, rule.policy, intl);
                   const description =
                     rule.policy.description === undefined
                       ? undefined

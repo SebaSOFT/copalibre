@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { FormattedMessage, type IntlShape } from 'react-intl';
-import { isSupportedLanguage, resolveFieldPolicyLabel } from '@copalibre/domain';
 import { Badge } from '../ui/atoms/badge.js';
 import { Button } from '../ui/atoms/button.js';
 import { DecisionHint } from '../ui/atoms/decision-hint.js';
@@ -13,7 +12,14 @@ import { RulesetFieldControl } from '../ui/molecules/ruleset-field-control.js';
 import { DisciplineSummary } from '../ui/organisms/discipline-summary.js';
 import { RuleCanvasEditor, ruleValidationLabels } from '../ui/organisms/visual-rule-builder.js';
 import { StageListEditor } from '../StageListEditor.js';
-import { fieldValueAt, formatFieldValue, mergeOverrides } from '../../lib/discipline-summary.js';
+import {
+  fieldValueAt,
+  formatFieldLabel,
+  formatFieldValue,
+  formatSeriesResolutionClass,
+  formatSeriesStandingsAccounting,
+  mergeOverrides,
+} from '../../lib/discipline-summary.js';
 import {
   formatTiebreakerCode,
   formatTiebreakerEntry,
@@ -94,8 +100,6 @@ export function StructureAndRulesStep({
   readonly state: WizardState;
   readonly vocabulary: HookScriptVocabulary;
 }): React.JSX.Element {
-  const shortLocale = intl.locale.split('-')[0];
-  const language = isSupportedLanguage(shortLocale) ? shortLocale : 'en';
   const fieldPolicies = selectedDiscipline?.fieldPolicies ?? {};
   const defaults = selectedDiscipline?.defaults ?? {};
   const eligible = eligibleRulesetFields(selectedDiscipline);
@@ -200,10 +204,7 @@ export function StructureAndRulesStep({
                   <div className="cl-platform-form-grid">
                     {group.fields.map((dotPath) => {
                       const policy = fieldPolicies[dotPath];
-                      const label =
-                        policy !== undefined
-                          ? resolveFieldPolicyLabel(dotPath, policy, language)
-                          : dotPath;
+                      const label = formatFieldLabel(dotPath, policy, intl);
                       const fieldId = `wizard-ruleset-${dotPath}`;
                       const hint = fieldHintText(intl, selectedDiscipline, dotPath);
                       return (
@@ -231,6 +232,12 @@ export function StructureAndRulesStep({
                             policy={policy}
                             removeLabel={intl.formatMessage(messages.rulesetOverridesRemoveField)}
                             selectPlaceholder={intl.formatMessage(messages.selectPlaceholder)}
+                            seriesAccountingLabel={(code) =>
+                              formatSeriesStandingsAccounting(intl, code)
+                            }
+                            seriesResolutionLabel={(code) =>
+                              formatSeriesResolutionClass(intl, code)
+                            }
                             tiebreakerEntryLabel={(entry) =>
                               formatTiebreakerEntry(intl, entry) ??
                               (typeof entry === 'string'

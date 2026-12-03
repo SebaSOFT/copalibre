@@ -1752,6 +1752,11 @@ export const messages: Record<string, string> = {
   'control.rulesetField.unrecognized':
     'Для этого поля нет известной политики правил; редактирование недоступно.',
   'control.rulesetField.unknownType': 'Для этого типа значения нет поддерживаемого редактора.',
+  'control.rulesetField.seriesClass.bestOf': 'До N побед',
+  'control.rulesetField.seriesClass.aggregate': 'По сумме',
+  'control.rulesetField.seriesClass.pointsPerLeg': 'Очки за матч',
+  'control.rulesetField.seriesAccounting.series': 'По сериям',
+  'control.rulesetField.seriesAccounting.match': 'По матчам',
 
   // invitation.* (AcceptInvitationForm.tsx / accept.astro)
   'invitation.requiresJavascript':

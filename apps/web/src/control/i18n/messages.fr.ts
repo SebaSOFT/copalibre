@@ -1767,6 +1767,11 @@ export const messages: Record<string, string> = {
     'Aucune politique de règle connue ne régit ce champ ; la modification est indisponible.',
   'control.rulesetField.unknownType':
     'Aucun éditeur compatible ne prend en charge ce type de valeur.',
+  'control.rulesetField.seriesClass.bestOf': 'Au meilleur des',
+  'control.rulesetField.seriesClass.aggregate': 'Score cumulé',
+  'control.rulesetField.seriesClass.pointsPerLeg': 'Points par manche',
+  'control.rulesetField.seriesAccounting.series': 'Par série',
+  'control.rulesetField.seriesAccounting.match': 'Par match',
 
   // invitation.* (AcceptInvitationForm.tsx / accept.astro)
   'invitation.requiresJavascript':

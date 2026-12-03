@@ -785,4 +785,88 @@ describe('TournamentRulesetPage', () => {
     expect(screen.getByRole('alert').textContent).toContain('stale-action');
     expect(updateCustomScripts).not.toHaveBeenCalled();
   });
+
+  it('renders typed controls and localized enum labels for series.* fields even when defaults omit series', async () => {
+    const updateRulesetOverrides = jest.fn<NonNullable<ControlApiClient['updateRulesetOverrides']>>(
+      () => Promise.resolve({ overrides: {}, fieldPolicies: {}, disciplineDefaults: {} }),
+    );
+    render(
+      withIntl(
+        <TournamentRulesetPage
+          client={stubClient({
+            fetchRulesetOverrides: () =>
+              Promise.resolve({
+                overrides: {
+                  'series.span': undefined,
+                  'series.resolutionClass': undefined,
+                  'series.neutralGround': undefined,
+                  'series.standingsAccounting': undefined,
+                },
+                fieldPolicies: {
+                  'series.span': {
+                    permission: { kind: 'replaced' },
+                    mutationClass: 'requires_rebuild',
+                  },
+                  'series.resolutionClass': {
+                    permission: { kind: 'replaced' },
+                    mutationClass: 'blocked_after_results',
+                  },
+                  'series.neutralGround': {
+                    permission: { kind: 'replaced' },
+                    mutationClass: 'requires_rebuild',
+                  },
+                  'series.standingsAccounting': {
+                    permission: { kind: 'replaced' },
+                    mutationClass: 'requires_rebuild',
+                  },
+                },
+                disciplineDefaults: {},
+              }),
+            updateRulesetOverrides,
+          })}
+          organizationAlias="liga-mendocina"
+          tournamentAlias="apertura-2026"
+        />,
+      ),
+    );
+
+    const spanInput = (await screen.findByLabelText('Matches per series')) as HTMLInputElement;
+    expect(spanInput.type).toBe('number');
+    expect(spanInput.min).toBe('2');
+    fireEvent.change(spanInput, { target: { value: '3' } });
+
+    const resolutionRow = screen.getByRole('row', { name: /Decided by/ });
+    const resolutionSelect = resolutionRow.querySelector('select') as HTMLSelectElement;
+    expect(Array.from(resolutionSelect.options).map((o) => o.textContent)).toEqual([
+      'Select…',
+      'Best of',
+      'Aggregate',
+      'Points per leg',
+    ]);
+    fireEvent.change(resolutionSelect, { target: { value: 'best-of' } });
+
+    const neutralRow = screen.getByRole('row', { name: /Neutral ground/ });
+    fireEvent.click(neutralRow.querySelector('[role="checkbox"]') as HTMLElement);
+
+    const accountingRow = screen.getByRole('row', { name: /Counts towards standings as/ });
+    const accountingSelect = accountingRow.querySelector('select') as HTMLSelectElement;
+    expect(Array.from(accountingSelect.options).map((o) => o.textContent)).toEqual([
+      'Select…',
+      'Per series',
+      'Per match',
+    ]);
+    fireEvent.change(accountingSelect, { target: { value: 'series' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(updateRulesetOverrides).toHaveBeenCalledWith('liga-mendocina', 'apertura-2026', {
+        overrides: {
+          'series.span': 3,
+          'series.resolutionClass': 'best-of',
+          'series.neutralGround': true,
+          'series.standingsAccounting': 'series',
+        },
+      }),
+    );
+  });
 });

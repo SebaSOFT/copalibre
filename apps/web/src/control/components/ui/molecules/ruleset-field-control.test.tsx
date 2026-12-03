@@ -315,4 +315,155 @@ describe('RulesetFieldControl', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('renders, edits, and clears series.span even when disciplineDefaultValue is undefined', () => {
+    const onChange = jest.fn();
+    const { rerender } = render(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue={undefined}
+          dotPath="series.span"
+          id="series-span"
+          onChange={onChange}
+          overrideValue={undefined}
+          policy={REPLACED_NUMBER}
+        />,
+      ),
+    );
+    expect(screen.queryByText(TEXT_PROPS.unknownTypeText)).toBeNull();
+    const input = document.getElementById('series-span') as HTMLInputElement;
+    expect(input.type).toBe('number');
+    expect(input.min).toBe('2');
+    expect(input.step).toBe('1');
+    expect(input.value).toBe('');
+
+    fireEvent.change(input, { target: { value: '5' } });
+    expect(onChange).toHaveBeenCalledWith(5);
+
+    rerender(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue={undefined}
+          dotPath="series.span"
+          id="series-span"
+          onChange={onChange}
+          overrideValue={5}
+          policy={REPLACED_NUMBER}
+        />,
+      ),
+    );
+    fireEvent.change(input, { target: { value: '' } });
+    expect(onChange).toHaveBeenCalledWith(undefined);
+  });
+
+  it('renders series.resolutionClass selector with localized or humanized options when default is undefined', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue={undefined}
+          dotPath="series.resolutionClass"
+          id="series-resolution"
+          onChange={onChange}
+          overrideValue={undefined}
+          policy={REPLACED_TEXT}
+          seriesResolutionLabel={(code) =>
+            ({
+              'best-of': 'Al mejor de',
+              aggregate: 'Resultado global',
+              'points-per-leg': 'Puntos por partido',
+            })[code] ?? code
+          }
+        />,
+      ),
+    );
+    expect(screen.queryByText(TEXT_PROPS.unknownTypeText)).toBeNull();
+    const options = screen.getAllByRole('option', { hidden: true }) as HTMLOptionElement[];
+    expect(options.map((option) => [option.value, option.textContent])).toEqual([
+      ['', 'Select…'],
+      ['best-of', 'Al mejor de'],
+      ['aggregate', 'Resultado global'],
+      ['points-per-leg', 'Puntos por partido'],
+    ]);
+    const nativeSelect = container.querySelector('select') as HTMLSelectElement;
+    fireEvent.change(nativeSelect, { target: { value: 'aggregate' } });
+    expect(onChange).toHaveBeenCalledWith('aggregate');
+  });
+
+  it('renders series.neutralGround as a checkbox when disciplineDefaultValue is undefined', () => {
+    const onChange = jest.fn();
+    render(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue={undefined}
+          dotPath="series.neutralGround"
+          id="series-neutral"
+          onChange={onChange}
+          overrideValue={undefined}
+          policy={REPLACED_BOOLEAN}
+        />,
+      ),
+    );
+    expect(screen.queryByText(TEXT_PROPS.unknownTypeText)).toBeNull();
+    const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+    fireEvent.click(checkbox);
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it('renders series.standingsAccounting selector with localized options and default humanize fallback', () => {
+    const onChange = jest.fn();
+    const { container, rerender } = render(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue={undefined}
+          dotPath="series.standingsAccounting"
+          id="series-accounting"
+          onChange={onChange}
+          overrideValue={undefined}
+          policy={REPLACED_TEXT}
+          seriesAccountingLabel={(code) =>
+            ({ series: 'Por serie', match: 'Por partido' })[code] ?? code
+          }
+        />,
+      ),
+    );
+    expect(screen.queryByText(TEXT_PROPS.unknownTypeText)).toBeNull();
+    const options = screen.getAllByRole('option', { hidden: true }) as HTMLOptionElement[];
+    expect(options.map((option) => [option.value, option.textContent])).toEqual([
+      ['', 'Select…'],
+      ['series', 'Por serie'],
+      ['match', 'Por partido'],
+    ]);
+    const nativeSelect = container.querySelector('select') as HTMLSelectElement;
+    fireEvent.change(nativeSelect, { target: { value: 'series' } });
+    expect(onChange).toHaveBeenCalledWith('series');
+
+    rerender(
+      withIntl(
+        <RulesetFieldControl
+          {...TEXT_PROPS}
+          availableFormats={[]}
+          disciplineDefaultValue="match"
+          dotPath="series.standingsAccounting"
+          id="series-accounting"
+          onChange={onChange}
+          overrideValue={undefined}
+          policy={REPLACED_TEXT}
+        />,
+      ),
+    );
+    const defaultOptions = screen.getAllByRole('option', { hidden: true }) as HTMLOptionElement[];
+    expect(defaultOptions.map((option) => option.textContent)).toEqual(['Series', 'Match']);
+  });
 });

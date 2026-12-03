@@ -674,6 +674,76 @@ describe('discipline rule overrides at creation', () => {
       screen.getByText('This discipline declares no additional rules to configure here.'),
     ).toBeDefined();
   });
+
+  it('offers typed controls for series.* ruleset fields with unset defaults and formats selected values in the summary', () => {
+    const submitted: unknown[] = [];
+    const disciplineWithSeries = [
+      {
+        descriptorId: 'd-series',
+        version: '1.0.0',
+        name: 'Series Discipline',
+        supportedFormats: ['round-robin'],
+        defaults: {},
+        fieldPolicies: {
+          'series.span': { permission: { kind: 'replaced' }, mutationClass: 'requires_rebuild' },
+          'series.resolutionClass': {
+            permission: { kind: 'replaced' },
+            mutationClass: 'blocked_after_results',
+          },
+          'series.neutralGround': {
+            permission: { kind: 'replaced' },
+            mutationClass: 'requires_rebuild',
+          },
+          'series.standingsAccounting': {
+            permission: { kind: 'replaced' },
+            mutationClass: 'requires_rebuild',
+          },
+        },
+      },
+    ] as const;
+
+    render(
+      withIntl(
+        <TournamentSetupWizard
+          disciplines={disciplineWithSeries}
+          onSubmit={(request) => submitted.push(request)}
+        />,
+      ),
+    );
+    clickContinue();
+    fillIdentityStep('Copa Series');
+    clickContinue();
+
+    const rulesDisclosure = openDisclosure('wizard-rules-disclosure');
+    expect(rulesDisclosure.textContent).not.toContain('no supported editor');
+
+    fireEvent.change(document.getElementById('wizard-ruleset-series.span') as HTMLInputElement, {
+      target: { value: '3' },
+    });
+    const resolutionSelect = document
+      .getElementById('wizard-ruleset-series.resolutionClass')
+      ?.parentElement?.querySelector('select') as HTMLSelectElement;
+    fireEvent.change(resolutionSelect, { target: { value: 'best-of' } });
+    fireEvent.click(document.getElementById('wizard-ruleset-series.neutralGround') as HTMLElement);
+    const accountingSelect = document
+      .getElementById('wizard-ruleset-series.standingsAccounting')
+      ?.parentElement?.querySelector('select') as HTMLSelectElement;
+    fireEvent.change(accountingSelect, { target: { value: 'series' } });
+
+    expect(rulesDisclosure.textContent).toContain('4 changes');
+    const summaryTable = document.querySelector('.cl-rule-summary-table');
+    expect(summaryTable?.textContent).toContain('Best of');
+    expect(summaryTable?.textContent).toContain('Per series');
+
+    clickContinue();
+    fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
+    expect((submitted[0] as { ruleOverrides?: unknown }).ruleOverrides).toEqual({
+      'series.span': 3,
+      'series.resolutionClass': 'best-of',
+      'series.neutralGround': true,
+      'series.standingsAccounting': 'series',
+    });
+  });
 });
 
 describe('decision descriptions', () => {
