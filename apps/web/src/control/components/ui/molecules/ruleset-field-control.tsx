@@ -113,6 +113,10 @@ export interface RulesetFieldControlProps {
   readonly tiebreakerLabel?: (code: string) => string;
   /** A tiebreaker entry's label (code or comparator object); absent, uses a safe plain-text fallback. */
   readonly tiebreakerEntryLabel?: (entry: unknown) => string;
+  /** A series resolution class code's label; absent, the code reads as capitalised words. */
+  readonly seriesResolutionLabel?: (code: string) => string;
+  /** A series standings accounting code's label; absent, the code reads as capitalised words. */
+  readonly seriesAccountingLabel?: (code: string) => string;
 }
 
 export function RulesetFieldControl({
@@ -133,6 +137,8 @@ export function RulesetFieldControl({
   formatLabel = (format) => format,
   tiebreakerLabel = humanizeCode,
   tiebreakerEntryLabel,
+  seriesResolutionLabel = humanizeCode,
+  seriesAccountingLabel = humanizeCode,
 }: RulesetFieldControlProps): React.JSX.Element {
   const observedValue = overrideValue !== undefined ? overrideValue : disciplineDefaultValue;
   const kind = chooseControlKind(policy, observedValue, dotPath);
@@ -175,6 +181,45 @@ export function RulesetFieldControl({
           options={availableFormats.map((format) => ({
             value: format,
             label: formatLabel(format),
+          }))}
+          placeholder={selectPlaceholder}
+          value={typeof observedValue === 'string' ? observedValue : ''}
+        />
+      );
+    case 'series-span':
+      return (
+        <Input
+          id={id}
+          min={2}
+          onChange={(event) =>
+            onChange(event.target.value === '' ? undefined : Number(event.target.value))
+          }
+          step={1}
+          type="number"
+          value={observedValue === undefined ? '' : String(observedValue)}
+        />
+      );
+    case 'series-resolution-class':
+      return (
+        <Select
+          id={id}
+          onValueChange={onChange}
+          options={['best-of', 'aggregate', 'points-per-leg'].map((code) => ({
+            value: code,
+            label: seriesResolutionLabel(code),
+          }))}
+          placeholder={selectPlaceholder}
+          value={typeof observedValue === 'string' ? observedValue : ''}
+        />
+      );
+    case 'series-standings-accounting':
+      return (
+        <Select
+          id={id}
+          onValueChange={onChange}
+          options={['series', 'match'].map((code) => ({
+            value: code,
+            label: seriesAccountingLabel(code),
           }))}
           placeholder={selectPlaceholder}
           value={typeof observedValue === 'string' ? observedValue : ''}

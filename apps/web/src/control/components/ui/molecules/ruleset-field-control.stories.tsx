@@ -1,5 +1,12 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useIntl } from 'react-intl';
+import { messages } from '../../../i18n/messages.en.js';
+import {
+  formatSeriesResolutionClass,
+  formatSeriesStandingsAccounting,
+} from '../../../lib/discipline-summary.js';
+import { storyText } from '../story-text.js';
 import { RulesetFieldControl } from './ruleset-field-control.js';
 import type { FieldPolicy } from '@copalibre/domain';
 
@@ -14,6 +21,14 @@ const REPLACED_NUMBER: FieldPolicy = {
   label: 'Points per win',
 };
 const REPLACED_FORMAT: FieldPolicy = { permission: { kind: 'replaced' }, mutationClass: 'safe' };
+const SERIES_REBUILD_POLICY: FieldPolicy = {
+  permission: { kind: 'replaced' },
+  mutationClass: 'requires_rebuild',
+};
+const SERIES_BLOCKED_POLICY: FieldPolicy = {
+  permission: { kind: 'replaced' },
+  mutationClass: 'blocked_after_results',
+};
 const UNION_LIST: FieldPolicy = {
   permission: { kind: 'merged', strategy: 'union-list' },
   mutationClass: 'requires_rebuild',
@@ -139,4 +154,102 @@ export const UnrecognizedField: Story = {
     overrideValue: { anything: 'goes' },
   },
   render: (args) => <Controlled {...args} />,
+};
+
+function LocalizedSeriesControl(
+  props: Omit<
+    React.ComponentProps<typeof RulesetFieldControl>,
+    | 'addLabel'
+    | 'removeLabel'
+    | 'selectPlaceholder'
+    | 'inheritedHeading'
+    | 'unrecognizedText'
+    | 'unknownTypeText'
+  >,
+) {
+  const intl = useIntl();
+  const [value, setValue] = useState(props.overrideValue);
+  return (
+    <RulesetFieldControl
+      {...props}
+      addLabel={intl.formatMessage(storyText.save)}
+      inheritedHeading={intl.formatMessage(messages.rulesetFieldInheritedHeading)}
+      onChange={setValue}
+      overrideValue={value}
+      removeLabel={intl.formatMessage(storyText.cancel)}
+      selectPlaceholder={intl.formatMessage(messages.selectPlaceholder)}
+      seriesAccountingLabel={(code) => formatSeriesStandingsAccounting(intl, code)}
+      seriesResolutionLabel={(code) => formatSeriesResolutionClass(intl, code)}
+      unknownTypeText={intl.formatMessage(messages.rulesetFieldUnknownType)}
+      unrecognizedText={intl.formatMessage(messages.rulesetFieldUnrecognized)}
+    />
+  );
+}
+
+export const SeriesSpan: Story = {
+  name: 'Series span (number min 2)',
+  render: function Render(args) {
+    const intl = useIntl();
+    return (
+      <LocalizedSeriesControl
+        {...args}
+        disciplineDefaultValue={undefined}
+        dotPath="series.span"
+        label={intl.formatMessage(messages.wizardFieldSeriesSpan)}
+        overrideValue={3}
+        policy={SERIES_REBUILD_POLICY}
+      />
+    );
+  },
+};
+
+export const SeriesResolutionClass: Story = {
+  name: 'Series resolution class (select)',
+  render: function Render(args) {
+    const intl = useIntl();
+    return (
+      <LocalizedSeriesControl
+        {...args}
+        disciplineDefaultValue={undefined}
+        dotPath="series.resolutionClass"
+        label={intl.formatMessage(messages.wizardFieldSeriesResolutionClass)}
+        overrideValue="best-of"
+        policy={SERIES_BLOCKED_POLICY}
+      />
+    );
+  },
+};
+
+export const SeriesNeutralGround: Story = {
+  name: 'Series neutral ground (checkbox)',
+  render: function Render(args) {
+    const intl = useIntl();
+    return (
+      <LocalizedSeriesControl
+        {...args}
+        disciplineDefaultValue={undefined}
+        dotPath="series.neutralGround"
+        label={intl.formatMessage(messages.stageEditorSeriesNeutralGround)}
+        overrideValue={true}
+        policy={SERIES_REBUILD_POLICY}
+      />
+    );
+  },
+};
+
+export const SeriesStandingsAccounting: Story = {
+  name: 'Series standings accounting (select)',
+  render: function Render(args) {
+    const intl = useIntl();
+    return (
+      <LocalizedSeriesControl
+        {...args}
+        disciplineDefaultValue={undefined}
+        dotPath="series.standingsAccounting"
+        label={intl.formatMessage(messages.wizardFieldSeriesStandingsAccounting)}
+        overrideValue="series"
+        policy={SERIES_REBUILD_POLICY}
+      />
+    );
+  },
 };

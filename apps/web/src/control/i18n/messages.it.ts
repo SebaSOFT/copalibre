@@ -1755,6 +1755,11 @@ export const messages: Record<string, string> = {
   'control.rulesetField.unrecognized':
     'Non è regolato da una policy nota; la modifica non è disponibile.',
   'control.rulesetField.unknownType': 'Questo tipo di valore non dispone di un editor supportato.',
+  'control.rulesetField.seriesClass.bestOf': 'Al meglio di',
+  'control.rulesetField.seriesClass.aggregate': 'Risultato complessivo',
+  'control.rulesetField.seriesClass.pointsPerLeg': 'Punti per partita',
+  'control.rulesetField.seriesAccounting.series': 'Per serie',
+  'control.rulesetField.seriesAccounting.match': 'Per partita',
 
   // invitation.* (AcceptInvitationForm.tsx / accept.astro)
   'invitation.requiresJavascript':

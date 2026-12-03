@@ -2844,6 +2844,26 @@ export const messages = defineMessages({
     id: 'control.rulesetField.unknownType',
     defaultMessage: "This field's value type has no supported editor.",
   },
+  rulesetSeriesClassBestOf: {
+    id: 'control.rulesetField.seriesClass.bestOf',
+    defaultMessage: 'Best of',
+  },
+  rulesetSeriesClassAggregate: {
+    id: 'control.rulesetField.seriesClass.aggregate',
+    defaultMessage: 'Aggregate',
+  },
+  rulesetSeriesClassPointsPerLeg: {
+    id: 'control.rulesetField.seriesClass.pointsPerLeg',
+    defaultMessage: 'Points per leg',
+  },
+  rulesetSeriesAccountingSeries: {
+    id: 'control.rulesetField.seriesAccounting.series',
+    defaultMessage: 'Per series',
+  },
+  rulesetSeriesAccountingMatch: {
+    id: 'control.rulesetField.seriesAccounting.match',
+    defaultMessage: 'Per match',
+  },
 
   // SeedingBuilderPage.tsx — stage rename/format-change/delete
   stageSettingsTitle: { id: 'control.stageSettings.title', defaultMessage: 'Stage settings' },

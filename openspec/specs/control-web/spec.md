@@ -38,3 +38,16 @@ When displaying a double-elimination bracket with `showBracketLabels` enabled, `
 - **WHEN** an operator views an 8-entrant double-elimination preview at 50% or 100% zoom
 - **THEN** all Lower Bracket rounds (`LB-R1` → `LB-R2` → `LB-R3` → `LB-R4`) and Grand Final connectors remain visible without SVG clipping
 - **AND** the scroll container matches the scaled canvas dimensions.
+
+### Requirement: Rule canvas conditions, actions, parameters, and summaries are localized and concise
+`RuleCanvasEditor` SHALL present every built-in condition and action using concise localized labels in the active UI language (`en`, `es`, `fr`, `de`, `it`, `pt`, `ru`, `zh`), localize known parameter labels, and render localized rule summary sentences without leaking raw `{{param}}` placeholders when inputs are blank.
+
+#### Scenario: Operator opens condition and action dropdowns in Spanish
+- **WHEN** the UI locale is `es` and the operator opens the `Condición` or `Acción` selector in `RuleCanvasEditor`
+- **THEN** built-in conditions (e.g. `Comparar números`, `Valor en lista`, `Campo registrado`) and actions (e.g. `Enviar notificación`, `Iniciar temporizador`, `Aplicar etiqueta`, `Declarar ganador de serie`) appear as concise Spanish labels rather than English developer descriptions
+- **AND** selecting a clause displays localized parameter labels (e.g. `Valor a buscar` instead of `Value to find`)
+- **AND** the rule summary header renders in Spanish without raw `{{...}}` mustache placeholders.
+
+#### Scenario: Unknown community-module condition or action falls back gracefully
+- **WHEN** `/custom-script-vocabulary` returns an entry whose `type` is not in the built-in catalogue
+- **THEN** `RuleCanvasEditor` falls back to the server-provided `description`, parameter `description`, and `phraseTemplate` without throwing or rendering blank options.

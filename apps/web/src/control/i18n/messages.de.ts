@@ -1772,6 +1772,11 @@ export const messages: Record<string, string> = {
   'control.rulesetField.unrecognized':
     'Für dieses Feld ist keine bekannte Regelrichtlinie festgelegt; es kann nicht bearbeitet werden.',
   'control.rulesetField.unknownType': 'Für diesen Werttyp ist kein unterstützter Editor verfügbar.',
+  'control.rulesetField.seriesClass.bestOf': 'Best of',
+  'control.rulesetField.seriesClass.aggregate': 'Gesamtergebnis',
+  'control.rulesetField.seriesClass.pointsPerLeg': 'Punkte pro Spiel',
+  'control.rulesetField.seriesAccounting.series': 'Pro Serie',
+  'control.rulesetField.seriesAccounting.match': 'Pro Spiel',
 
   // invitation.* (AcceptInvitationForm.tsx / accept.astro)
   'invitation.requiresJavascript':

@@ -1747,6 +1747,11 @@ export const messages: Record<string, string> = {
   'control.rulesetField.unrecognized':
     'Este campo não tem uma política de regras conhecida; a edição não está disponível.',
   'control.rulesetField.unknownType': 'Não há um editor compatível para este tipo de valor.',
+  'control.rulesetField.seriesClass.bestOf': 'Melhor de',
+  'control.rulesetField.seriesClass.aggregate': 'Agregado',
+  'control.rulesetField.seriesClass.pointsPerLeg': 'Pontos por jogo',
+  'control.rulesetField.seriesAccounting.series': 'Por série',
+  'control.rulesetField.seriesAccounting.match': 'Por partida',
 
   // invitation.* (AcceptInvitationForm.tsx / accept.astro)
   'invitation.requiresJavascript':

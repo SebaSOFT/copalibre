@@ -1657,6 +1657,11 @@ export const messages: Record<string, string> = {
   'control.rulesetField.inheritedHeading': '已包含：',
   'control.rulesetField.unrecognized': '此字段没有已知的规则策略，无法编辑。',
   'control.rulesetField.unknownType': '此值类型没有受支持的编辑器。',
+  'control.rulesetField.seriesClass.bestOf': '几胜制',
+  'control.rulesetField.seriesClass.aggregate': '总比分',
+  'control.rulesetField.seriesClass.pointsPerLeg': '每场积分',
+  'control.rulesetField.seriesAccounting.series': '按系列赛',
+  'control.rulesetField.seriesAccounting.match': '按单场',
 
   // invitation.* (AcceptInvitationForm.tsx / accept.astro)
   'invitation.requiresJavascript': '接受邀请需要 JavaScript。请启用后重新打开链接。',

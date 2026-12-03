@@ -55,6 +55,32 @@ const disciplineWithRulesetFieldFixture = [
   },
 ];
 
+/** Declares all four series.* ruleset override policies with no defaults.series. */
+const disciplineWithSeriesRulesetFixture = [
+  {
+    descriptorId: 'football.default',
+    version: '1.0.0',
+    name: 'Futbol',
+    supportedFormats: ['round-robin'],
+    defaults: {},
+    fieldPolicies: {
+      'series.span': { permission: { kind: 'replaced' }, mutationClass: 'requires_rebuild' },
+      'series.resolutionClass': {
+        permission: { kind: 'replaced' },
+        mutationClass: 'blocked_after_results',
+      },
+      'series.neutralGround': {
+        permission: { kind: 'replaced' },
+        mutationClass: 'requires_rebuild',
+      },
+      'series.standingsAccounting': {
+        permission: { kind: 'replaced' },
+        mutationClass: 'requires_rebuild',
+      },
+    },
+  },
+];
+
 const hookVocabularyFixture = {
   hooks: ['event.recorded'],
   entries: [
@@ -477,6 +503,79 @@ test('sets a discipline-declared rule field during creation, beyond format/regis
         method: 'POST',
         body: expect.objectContaining({
           ruleOverrides: { 'scoring.pointsPerWin': 4 },
+        }),
+      }),
+    );
+});
+
+test('renders typed controls for series.* ruleset overrides without defaults and persists them on creation', async ({
+  page,
+}) => {
+  await mockControlApi(page, { disciplines: disciplineWithSeriesRulesetFixture });
+  const target = '/control/liga-mendocina/tournaments/new';
+  await seedLoginTransaction(page, target);
+  await page.goto(loginCallbackUrl());
+  await page.waitForURL(`**${target}`);
+
+  await continueFromStep1(page);
+  await fillIdentityStep(page, 'Copa Series');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+
+  const rulesDisclosure = page.getByTestId('wizard-rules-disclosure');
+  await expect(rulesDisclosure).not.toHaveAttribute('open', '');
+  await rulesDisclosure.locator('summary').click();
+
+  await expect(rulesDisclosure).toContainText('Otras reglas');
+  await expect(
+    rulesDisclosure.getByText('Este tipo de valor no tiene un editor compatible.'),
+  ).toHaveCount(0);
+
+  const spanInput = rulesDisclosure.getByLabel('Partidos por serie');
+  await expect(spanInput).toHaveAttribute('type', 'number');
+  await expect(spanInput).toHaveAttribute('min', '2');
+  await spanInput.fill('3');
+
+  const resolutionSelect = rulesDisclosure.getByLabel('Se define por');
+  await expect(resolutionSelect.locator('option')).toHaveText([
+    'Seleccionar…',
+    'Al mejor de',
+    'Resultado global',
+    'Puntos por partido',
+  ]);
+  await resolutionSelect.selectOption('best-of');
+
+  await rulesDisclosure.getByLabel('Cancha neutral').check();
+
+  const accountingSelect = rulesDisclosure.getByLabel('Cuenta para la tabla de posiciones como');
+  await expect(accountingSelect.locator('option')).toHaveText([
+    'Seleccionar…',
+    'Por serie',
+    'Por partido',
+  ]);
+  await accountingSelect.selectOption('series');
+
+  await expect(rulesDisclosure).toContainText('4 cambios');
+  const rulesSummary = page.locator('.cl-rule-summary-table');
+  await expect(rulesSummary).toContainText('Al mejor de');
+  await expect(rulesSummary).toContainText('Por serie');
+
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Crear torneo' }).click();
+
+  await expect(page.getByText('Torneo creado: copa-series')).toBeVisible();
+  await expect
+    .poll(() => capturedRequests(page))
+    .toContainEqual(
+      expect.objectContaining({
+        url: '/api/organizations/liga-mendocina/tournaments',
+        method: 'POST',
+        body: expect.objectContaining({
+          ruleOverrides: {
+            'series.span': 3,
+            'series.resolutionClass': 'best-of',
+            'series.neutralGround': true,
+            'series.standingsAccounting': 'series',
+          },
         }),
       }),
     );
