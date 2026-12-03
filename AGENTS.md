@@ -24,6 +24,19 @@ Every software development task in this repository follows these rules, whatever
   [CodeGraph](#codegraph-mcp-server-codegraph-server---mcp).
 - **Communication rules.** The 20 rules below apply to every response, commit message, PR description
   and document an agent writes.
+- **Pre-push CI parity checklist.** Always run these cheap local checks (and include them in every
+  subagent brief) before pushing, because `yarn lint` alone does not run all of them:
+  - CSS edits: `yarn workspace @copalibre/design-tokens check:integrity` (`@media` widths must match
+    declared `--cl-breakpoint-*` tokens: `375px`, `768px`, `1024px`, `1440px`).
+  - i18n catalogue edits: `node scripts/check-copy-voice.mjs` (never put all-uppercase strings in
+    catalogues; keep normal casing and let CSS `text-transform` uppercase visually) and run
+    `gh pr edit` with `node scripts/list-changed-strings.mjs --base origin/develop` **before**
+    `git push` (so CI's `synchronize` event sees the updated PR body).
+  - Promoted specs / docs: `node scripts/check-change-number-references.mjs` (when `openspec archive`
+    creates a new `openspec/specs/<capability>/spec.md`, replace its auto-generated `## Purpose`
+    placeholder before committing).
+  - Web components / imports: `node --test scripts/lib/component-graph.test.mjs` (update counts in
+    the same commit when nodes or edges change).
 
 ### Preferred delivery
 
@@ -354,8 +367,8 @@ Before creating or updating a PR, you MUST guarantee the CI will pass by running
 - `yarn typecheck`
 - `yarn test` and/or `yarn test:integration` (for backend)
 - `yarn test:e2e` (for frontend)
-- `yarn workspace @copalibre/design-tokens scan:forbidden` and `yarn workspace @copalibre/design-tokens check:integrity` (the `forbidden-token-scan` job runs both). The `--cl-*` custom-property namespace is reserved for declared design tokens, so name a component-local property without that prefix.
-- `node scripts/check-copy-voice.mjs`, `node scripts/check-change-number-references.mjs`, `node scripts/check-html-sinks.mjs`, and every `node --test` suite under `scripts/`, `scripts/lib/` and `apps/web/scripts/`
+- `yarn workspace @copalibre/design-tokens scan:forbidden` and `yarn workspace @copalibre/design-tokens check:integrity` (the `forbidden-token-scan` job runs both). The `--cl-*` custom-property namespace is reserved for declared design tokens, so name a component-local property without that prefix, and keep `@media` widths on declared `--cl-breakpoint-*` tokens (`375px`, `768px`, `1024px`, `1440px`).
+- `node scripts/check-copy-voice.mjs` (avoid all-uppercase labels in i18n catalogues; let CSS apply uppercase), `node scripts/check-change-number-references.mjs` (rewrite the auto-generated `## Purpose` line whenever `openspec archive` creates a new spec under `openspec/specs/`), `node scripts/check-html-sinks.mjs`, and every `node --test` suite under `scripts/`, `scripts/lib/` and `apps/web/scripts/`
 - `node scripts/check-file-size.mjs` (the `enterprise-readiness-doc-lint` job runs it): a tracked
   production source file over 800 lines, or a test file over 2000, fails unless
   `KNOWN_OVERSIZED_FILES` in that script records it with a ceiling and a reason. A registered file
