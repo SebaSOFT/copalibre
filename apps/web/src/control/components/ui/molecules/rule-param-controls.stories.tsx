@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useIntl } from 'react-intl';
 import { messages } from '../../../i18n/messages.en.js';
 import { parameterValueKey, type HookVocabularyEntry } from '../../../lib/rule-canvas.js';
+import { formatVocabularyParamLabel } from '../../../lib/rule-vocabulary-labels.js';
 import { StoryMatrix } from '../story-matrix.js';
 import { storyText } from '../story-text.js';
 import { RuleParamControls } from './rule-param-controls.js';
@@ -76,6 +77,7 @@ export const Playground: Story = {
       <RuleParamControls
         {...args}
         expressionPlaceholder={EXPRESSION_PLACEHOLDER}
+        formatParamLabel={(parameter) => formatVocabularyParamLabel(intl, args.entry, parameter)}
         onOptionsChange={(key, value) => setOptions((prev) => ({ ...prev, [key]: value }))}
         onValueChange={(key, value) => setValues((prev) => ({ ...prev, [key]: value }))}
         options={options}

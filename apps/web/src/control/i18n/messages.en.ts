@@ -6291,4 +6291,245 @@ export const messages = defineMessages({
     id: 'control.wizard.summary.eventRulesLine',
     defaultMessage: 'Per-event rules: {count}',
   },
+  // 0493 Rule canvas built-in condition and action localization
+  ruleCanvasVocabUnsetPlaceholder: {
+    id: 'control.ruleCanvas.vocab.unsetPlaceholder',
+    defaultMessage: '…',
+  },
+  ruleCanvasVocabCondCompareNumbersLabel: {
+    id: 'control.ruleCanvas.vocab.cond.compareTwoNumbers.label',
+    defaultMessage: 'Compare numbers',
+  },
+  ruleCanvasVocabCondCompareNumbersHint: {
+    id: 'control.ruleCanvas.vocab.cond.compareTwoNumbers.hint',
+    defaultMessage: 'Compares two numeric values or expressions with an operator.',
+  },
+  ruleCanvasVocabCondCompareNumbersPhrase: {
+    id: 'control.ruleCanvas.vocab.cond.compareTwoNumbers.phrase',
+    defaultMessage: '{op1} {comp} {op2}',
+  },
+  ruleCanvasVocabCondCompareStringsLabel: {
+    id: 'control.ruleCanvas.vocab.cond.compareTwoStrings.label',
+    defaultMessage: 'Compare text',
+  },
+  ruleCanvasVocabCondCompareStringsHint: {
+    id: 'control.ruleCanvas.vocab.cond.compareTwoStrings.hint',
+    defaultMessage: 'Compares two text values for equality or alphabetical order.',
+  },
+  ruleCanvasVocabCondCompareStringsPhrase: {
+    id: 'control.ruleCanvas.vocab.cond.compareTwoStrings.phrase',
+    defaultMessage: '{op1} {comp} {op2}',
+  },
+  ruleCanvasVocabCondValueInSetLabel: {
+    id: 'control.ruleCanvas.vocab.cond.valueInSet.label',
+    defaultMessage: 'Value in list',
+  },
+  ruleCanvasVocabCondValueInSetHint: {
+    id: 'control.ruleCanvas.vocab.cond.valueInSet.hint',
+    defaultMessage: 'Checks whether a value matches any item in the configured list.',
+  },
+  ruleCanvasVocabCondValueInSetPhrase: {
+    id: 'control.ruleCanvas.vocab.cond.valueInSet.phrase',
+    defaultMessage: '{value} is in the declared list',
+  },
+  ruleCanvasVocabCondValueExistsLabel: {
+    id: 'control.ruleCanvas.vocab.cond.valueExists.label',
+    defaultMessage: 'Field recorded',
+  },
+  ruleCanvasVocabCondValueExistsHint: {
+    id: 'control.ruleCanvas.vocab.cond.valueExists.hint',
+    defaultMessage: 'Checks whether a data path was recorded (not missing or empty).',
+  },
+  ruleCanvasVocabCondValueExistsPhrase: {
+    id: 'control.ruleCanvas.vocab.cond.valueExists.phrase',
+    defaultMessage: '{path} was recorded',
+  },
+  ruleCanvasVocabCondCompareInstantsLabel: {
+    id: 'control.ruleCanvas.vocab.cond.compareTwoInstants.label',
+    defaultMessage: 'Compare timestamps',
+  },
+  ruleCanvasVocabCondCompareInstantsHint: {
+    id: 'control.ruleCanvas.vocab.cond.compareTwoInstants.hint',
+    defaultMessage: 'Compares two timestamps chronologically.',
+  },
+  ruleCanvasVocabCondCompareInstantsPhrase: {
+    id: 'control.ruleCanvas.vocab.cond.compareTwoInstants.phrase',
+    defaultMessage: '{op1} {comp} {op2}',
+  },
+  ruleCanvasVocabActNotifyLabel: {
+    id: 'control.ruleCanvas.vocab.act.notify.label',
+    defaultMessage: 'Send notification',
+  },
+  ruleCanvasVocabActNotifyHint: {
+    id: 'control.ruleCanvas.vocab.act.notify.hint',
+    defaultMessage: 'Publishes an alert with title, message, severity, and target role.',
+  },
+  ruleCanvasVocabActNotifyPhrase: {
+    id: 'control.ruleCanvas.vocab.act.notify.phrase',
+    defaultMessage: 'Notify: {title}',
+  },
+  ruleCanvasVocabActStartTimerLabel: {
+    id: 'control.ruleCanvas.vocab.act.startTimer.label',
+    defaultMessage: 'Start timer',
+  },
+  ruleCanvasVocabActStartTimerHint: {
+    id: 'control.ruleCanvas.vocab.act.startTimer.hint',
+    defaultMessage: 'Starts a named countdown anchored to the event timestamp.',
+  },
+  ruleCanvasVocabActStartTimerPhrase: {
+    id: 'control.ruleCanvas.vocab.act.startTimer.phrase',
+    defaultMessage: 'Start timer {timerId} for {durationSeconds}s',
+  },
+  ruleCanvasVocabActStopTimerLabel: {
+    id: 'control.ruleCanvas.vocab.act.stopTimer.label',
+    defaultMessage: 'Stop timer',
+  },
+  ruleCanvasVocabActStopTimerHint: {
+    id: 'control.ruleCanvas.vocab.act.stopTimer.hint',
+    defaultMessage: 'Stops an active timer at the event timestamp.',
+  },
+  ruleCanvasVocabActStopTimerPhrase: {
+    id: 'control.ruleCanvas.vocab.act.stopTimer.phrase',
+    defaultMessage: 'Stop timer {timerId}',
+  },
+  ruleCanvasVocabActAdjustStatisticLabel: {
+    id: 'control.ruleCanvas.vocab.act.adjustStatistic.label',
+    defaultMessage: 'Adjust statistic',
+  },
+  ruleCanvasVocabActAdjustStatisticHint: {
+    id: 'control.ruleCanvas.vocab.act.adjustStatistic.hint',
+    defaultMessage: 'Applies a positive or negative delta to a statistic collector.',
+  },
+  ruleCanvasVocabActAdjustStatisticPhrase: {
+    id: 'control.ruleCanvas.vocab.act.adjustStatistic.phrase',
+    defaultMessage: 'Adjust {collectorCode} for {actorGranularity} {actorId} by {delta}',
+  },
+  ruleCanvasVocabActApplyTagLabel: {
+    id: 'control.ruleCanvas.vocab.act.applyTag.label',
+    defaultMessage: 'Apply tag',
+  },
+  ruleCanvasVocabActApplyTagHint: {
+    id: 'control.ruleCanvas.vocab.act.applyTag.hint',
+    defaultMessage: 'Applies or lifts a status tag for an actor in a competition scope.',
+  },
+  ruleCanvasVocabActApplyTagPhrase: {
+    id: 'control.ruleCanvas.vocab.act.applyTag.phrase',
+    defaultMessage: 'Apply tag {code} to {actorGranularity} {actorId}',
+  },
+  ruleCanvasVocabActWinSeriesLabel: {
+    id: 'control.ruleCanvas.vocab.act.winSeries.label',
+    defaultMessage: 'Declare series winner',
+  },
+  ruleCanvasVocabActWinSeriesHint: {
+    id: 'control.ruleCanvas.vocab.act.winSeries.hint',
+    defaultMessage: 'Resolves the series by recording the winning entrant and reason.',
+  },
+  ruleCanvasVocabActWinSeriesPhrase: {
+    id: 'control.ruleCanvas.vocab.act.winSeries.phrase',
+    defaultMessage: 'Declare {winner} winner of the series ({reason})',
+  },
+  ruleCanvasVocabParamNumberOp1: {
+    id: 'control.ruleCanvas.vocab.param.numberOp1',
+    defaultMessage: 'Left value',
+  },
+  ruleCanvasVocabParamNumberOp2: {
+    id: 'control.ruleCanvas.vocab.param.numberOp2',
+    defaultMessage: 'Right value',
+  },
+  ruleCanvasVocabParamStringOp1: {
+    id: 'control.ruleCanvas.vocab.param.stringOp1',
+    defaultMessage: 'Left text',
+  },
+  ruleCanvasVocabParamStringOp2: {
+    id: 'control.ruleCanvas.vocab.param.stringOp2',
+    defaultMessage: 'Right text',
+  },
+  ruleCanvasVocabParamInstantOp1: {
+    id: 'control.ruleCanvas.vocab.param.instantOp1',
+    defaultMessage: 'Left time',
+  },
+  ruleCanvasVocabParamInstantOp2: {
+    id: 'control.ruleCanvas.vocab.param.instantOp2',
+    defaultMessage: 'Right time',
+  },
+  ruleCanvasVocabParamComp: {
+    id: 'control.ruleCanvas.vocab.param.comp',
+    defaultMessage: 'Operator',
+  },
+  ruleCanvasVocabParamValue: {
+    id: 'control.ruleCanvas.vocab.param.value',
+    defaultMessage: 'Value to find',
+  },
+  ruleCanvasVocabParamTitle: {
+    id: 'control.ruleCanvas.vocab.param.title',
+    defaultMessage: 'Notification title',
+  },
+  ruleCanvasVocabParamMessage: {
+    id: 'control.ruleCanvas.vocab.param.message',
+    defaultMessage: 'Notification message',
+  },
+  ruleCanvasVocabParamSeverity: {
+    id: 'control.ruleCanvas.vocab.param.severity',
+    defaultMessage: 'Severity',
+  },
+  ruleCanvasVocabParamTargetRole: {
+    id: 'control.ruleCanvas.vocab.param.targetRole',
+    defaultMessage: 'Recipient role',
+  },
+  ruleCanvasVocabParamTimerId: {
+    id: 'control.ruleCanvas.vocab.param.timerId',
+    defaultMessage: 'Timer ID',
+  },
+  ruleCanvasVocabParamStopTimerId: {
+    id: 'control.ruleCanvas.vocab.param.stopTimerId',
+    defaultMessage: 'Timer ID to stop',
+  },
+  ruleCanvasVocabParamDurationSeconds: {
+    id: 'control.ruleCanvas.vocab.param.durationSeconds',
+    defaultMessage: 'Duration (seconds)',
+  },
+  ruleCanvasVocabParamCollectorCode: {
+    id: 'control.ruleCanvas.vocab.param.collectorCode',
+    defaultMessage: 'Statistic code',
+  },
+  ruleCanvasVocabParamActorGranularity: {
+    id: 'control.ruleCanvas.vocab.param.actorGranularity',
+    defaultMessage: 'Actor scope',
+  },
+  ruleCanvasVocabParamActorId: {
+    id: 'control.ruleCanvas.vocab.param.actorId',
+    defaultMessage: 'Actor ID',
+  },
+  ruleCanvasVocabParamDelta: {
+    id: 'control.ruleCanvas.vocab.param.delta',
+    defaultMessage: 'Adjustment amount',
+  },
+  ruleCanvasVocabParamReason: {
+    id: 'control.ruleCanvas.vocab.param.reason',
+    defaultMessage: 'Reason',
+  },
+  ruleCanvasVocabParamWinSeriesReason: {
+    id: 'control.ruleCanvas.vocab.param.winSeriesReason',
+    defaultMessage: 'Victory reason',
+  },
+  ruleCanvasVocabParamTagCode: {
+    id: 'control.ruleCanvas.vocab.param.tagCode',
+    defaultMessage: 'Tag code',
+  },
+  ruleCanvasVocabParamCompetitionGranularity: {
+    id: 'control.ruleCanvas.vocab.param.competitionGranularity',
+    defaultMessage: 'Competition scope',
+  },
+  ruleCanvasVocabParamCompetitionId: {
+    id: 'control.ruleCanvas.vocab.param.competitionId',
+    defaultMessage: 'Competition ID',
+  },
+  ruleCanvasVocabParamTagAction: {
+    id: 'control.ruleCanvas.vocab.param.tagAction',
+    defaultMessage: 'Tag action',
+  },
+  ruleCanvasVocabParamWinner: {
+    id: 'control.ruleCanvas.vocab.param.winner',
+    defaultMessage: 'Winner entrant ID',
+  },
 });

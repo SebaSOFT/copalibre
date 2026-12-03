@@ -2130,4 +2130,79 @@ export const messages: Record<string, string> = {
   'control.wizard.summary.capacityOpen': 'Capacité : Illimitée',
   'control.wizard.summary.ruleOverridesLine': 'Modifications de règles : {count}',
   'control.wizard.summary.eventRulesLine': "Règles d'événement : {count}",
+  'control.ruleCanvas.vocab.unsetPlaceholder': '…',
+  'control.ruleCanvas.vocab.cond.compareTwoNumbers.label': 'Comparer des nombres',
+  'control.ruleCanvas.vocab.cond.compareTwoNumbers.hint':
+    'Compare deux valeurs numériques ou expressions avec un opérateur.',
+  'control.ruleCanvas.vocab.cond.compareTwoNumbers.phrase': '{op1} {comp} {op2}',
+  'control.ruleCanvas.vocab.cond.compareTwoStrings.label': 'Comparer du texte',
+  'control.ruleCanvas.vocab.cond.compareTwoStrings.hint':
+    'Compare deux valeurs textuelles par égalité ou ordre.',
+  'control.ruleCanvas.vocab.cond.compareTwoStrings.phrase': '{op1} {comp} {op2}',
+  'control.ruleCanvas.vocab.cond.valueInSet.label': 'Valeur dans la liste',
+  'control.ruleCanvas.vocab.cond.valueInSet.hint':
+    'Vérifie si une valeur correspond à un élément de la liste.',
+  'control.ruleCanvas.vocab.cond.valueInSet.phrase': '{value} figure dans la liste déclarée',
+  'control.ruleCanvas.vocab.cond.valueExists.label': 'Champ enregistré',
+  'control.ruleCanvas.vocab.cond.valueExists.hint':
+    'Vérifie si un chemin de données a été enregistré.',
+  'control.ruleCanvas.vocab.cond.valueExists.phrase': '{path} a été enregistré',
+  'control.ruleCanvas.vocab.cond.compareTwoInstants.label': 'Comparer des instants',
+  'control.ruleCanvas.vocab.cond.compareTwoInstants.hint':
+    'Compare deux horodatages de manière chronologique.',
+  'control.ruleCanvas.vocab.cond.compareTwoInstants.phrase': '{op1} {comp} {op2}',
+  'control.ruleCanvas.vocab.act.notify.label': 'Envoyer une notification',
+  'control.ruleCanvas.vocab.act.notify.hint':
+    'Publie une alerte avec titre, message, gravité et rôle cible.',
+  'control.ruleCanvas.vocab.act.notify.phrase': 'Notifier : {title}',
+  'control.ruleCanvas.vocab.act.startTimer.label': 'Démarrer le minuteur',
+  'control.ruleCanvas.vocab.act.startTimer.hint':
+    'Démarre un compte à rebours ancré à l’instant de l’événement.',
+  'control.ruleCanvas.vocab.act.startTimer.phrase':
+    'Démarrer le minuteur {timerId} pour {durationSeconds}s',
+  'control.ruleCanvas.vocab.act.stopTimer.label': 'Arrêter le minuteur',
+  'control.ruleCanvas.vocab.act.stopTimer.hint':
+    'Arrête un minuteur actif à l’instant de l’événement.',
+  'control.ruleCanvas.vocab.act.stopTimer.phrase': 'Arrêter le minuteur {timerId}',
+  'control.ruleCanvas.vocab.act.adjustStatistic.label': 'Ajuster une statistique',
+  'control.ruleCanvas.vocab.act.adjustStatistic.hint':
+    'Applique une variation positive ou négative à un compteur.',
+  'control.ruleCanvas.vocab.act.adjustStatistic.phrase':
+    'Ajuster {collectorCode} pour {actorGranularity} {actorId} de {delta}',
+  'control.ruleCanvas.vocab.act.applyTag.label': 'Appliquer un tag',
+  'control.ruleCanvas.vocab.act.applyTag.hint':
+    'Applique ou retire un tag pour un participant dans la compétition.',
+  'control.ruleCanvas.vocab.act.applyTag.phrase':
+    'Appliquer le tag {code} à {actorGranularity} {actorId}',
+  'control.ruleCanvas.vocab.act.winSeries.label': 'Désigner le vainqueur de série',
+  'control.ruleCanvas.vocab.act.winSeries.hint':
+    'Clôture la série en enregistrant le vainqueur et le motif.',
+  'control.ruleCanvas.vocab.act.winSeries.phrase':
+    'Déclarer {winner} vainqueur de la série ({reason})',
+  'control.ruleCanvas.vocab.param.numberOp1': 'Valeur gauche',
+  'control.ruleCanvas.vocab.param.numberOp2': 'Valeur droite',
+  'control.ruleCanvas.vocab.param.stringOp1': 'Texte gauche',
+  'control.ruleCanvas.vocab.param.stringOp2': 'Texte droit',
+  'control.ruleCanvas.vocab.param.instantOp1': 'Instant gauche',
+  'control.ruleCanvas.vocab.param.instantOp2': 'Instant droit',
+  'control.ruleCanvas.vocab.param.comp': 'Opérateur',
+  'control.ruleCanvas.vocab.param.value': 'Valeur à chercher',
+  'control.ruleCanvas.vocab.param.title': 'Titre de la notification',
+  'control.ruleCanvas.vocab.param.message': 'Message de la notification',
+  'control.ruleCanvas.vocab.param.severity': 'Gravité',
+  'control.ruleCanvas.vocab.param.targetRole': 'Rôle cible',
+  'control.ruleCanvas.vocab.param.timerId': 'ID du minuteur',
+  'control.ruleCanvas.vocab.param.stopTimerId': 'ID du minuteur à arrêter',
+  'control.ruleCanvas.vocab.param.durationSeconds': 'Durée (secondes)',
+  'control.ruleCanvas.vocab.param.collectorCode': 'Code statistique',
+  'control.ruleCanvas.vocab.param.actorGranularity': 'Portée du participant',
+  'control.ruleCanvas.vocab.param.actorId': 'ID du participant',
+  'control.ruleCanvas.vocab.param.delta': 'Variation',
+  'control.ruleCanvas.vocab.param.reason': 'Motif',
+  'control.ruleCanvas.vocab.param.winSeriesReason': 'Motif de la victoire',
+  'control.ruleCanvas.vocab.param.tagCode': 'Code du tag',
+  'control.ruleCanvas.vocab.param.competitionGranularity': 'Portée de compétition',
+  'control.ruleCanvas.vocab.param.competitionId': 'ID de compétition',
+  'control.ruleCanvas.vocab.param.tagAction': 'Action sur le tag',
+  'control.ruleCanvas.vocab.param.winner': 'ID du participant vainqueur',
 };

@@ -1,4 +1,8 @@
-import type { HookVocabularyEntry, RuleClauseDraft } from '../../../lib/rule-canvas.js';
+import type {
+  HookVocabularyEntry,
+  RegistryParameterDefinition,
+  RuleClauseDraft,
+} from '../../../lib/rule-canvas.js';
 import { Alert } from '../atoms/alert.js';
 import { Badge } from '../atoms/badge.js';
 import { Button } from '../atoms/button.js';
@@ -24,6 +28,12 @@ export interface RuleClauseRowProps {
   readonly canMoveDown?: boolean;
   readonly errorMessage?: string;
   readonly readOnly?: boolean;
+  readonly formatEntryLabel?: (entry: HookVocabularyEntry) => string;
+  readonly formatEntryHint?: (entry: HookVocabularyEntry) => string | undefined;
+  readonly formatParamLabel?: (
+    entry: HookVocabularyEntry,
+    parameter: RegistryParameterDefinition,
+  ) => string;
   readonly onTypeChange: (type: string) => void;
   readonly onValueChange: (key: string, value: string) => void;
   readonly onOptionsChange: (key: string, value: string) => void;
@@ -54,6 +64,9 @@ export function RuleClauseRow({
   canMoveDown = false,
   errorMessage,
   readOnly = false,
+  formatEntryLabel,
+  formatEntryHint,
+  formatParamLabel,
   onTypeChange,
   onValueChange,
   onOptionsChange,
@@ -62,13 +75,16 @@ export function RuleClauseRow({
   onRemove,
 }: RuleClauseRowProps): React.JSX.Element {
   const resolvedEntry = entries.find((entry) => entry.type === clause.type);
+  const labelFor = (entry: HookVocabularyEntry): string =>
+    formatEntryLabel?.(entry) ?? (entry.description || entry.type);
+  const hintText = resolvedEntry !== undefined ? formatEntryHint?.(resolvedEntry) : undefined;
   const selectOptions = [
     ...(clause.type !== '' && resolvedEntry === undefined
       ? [{ value: clause.type, label: clause.type }]
       : []),
     ...entries.map((entry) => ({
       value: entry.type,
-      label: entry.description || entry.type,
+      label: labelFor(entry),
     })),
   ];
 
@@ -89,7 +105,9 @@ export function RuleClauseRow({
             <Field id={`${idPrefix}-type`} label={selectLabel}>
               {readOnly ? (
                 <span className="cl-rule-clause__readonly" id={`${idPrefix}-type`}>
-                  {resolvedEntry?.description ?? (clause.type || selectPlaceholder)}
+                  {resolvedEntry !== undefined
+                    ? labelFor(resolvedEntry)
+                    : clause.type || selectPlaceholder}
                 </span>
               ) : (
                 <Select
@@ -109,6 +127,9 @@ export function RuleClauseRow({
               disabled={readOnly}
               entry={resolvedEntry}
               expressionPlaceholder={expressionPlaceholder}
+              formatParamLabel={
+                formatParamLabel ? (param) => formatParamLabel(resolvedEntry, param) : undefined
+              }
               idPrefix={idPrefix}
               invalid={errorMessage !== undefined}
               kind={kind}
@@ -159,6 +180,7 @@ export function RuleClauseRow({
           </div>
         )}
       </div>
+      {hintText !== undefined && <p className="cl-rule-clause__hint">{hintText}</p>}
       {errorMessage !== undefined && (
         <Alert className="cl-rule-clause__error" tone="destructive">
           {errorMessage}

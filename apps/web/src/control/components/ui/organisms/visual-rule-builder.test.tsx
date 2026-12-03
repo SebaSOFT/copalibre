@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'react-intl';
+import { messages as spanishMessages } from '../../../i18n/messages.es.js';
 import { withIntl } from '../../../i18n/test-support.js';
+import { ToastProvider } from '../../ToastProvider.js';
 import {
   parameterValueKey,
   type HookScriptVocabulary,
@@ -244,5 +247,81 @@ describe('RuleCanvasEditor', () => {
     );
     expect(screen.getByText('No event rules yet')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '+ New rule' })).toBeNull();
+  });
+
+  it('localizes built-in conditions, actions, hints, parameters, and summary without raw {{...}} tokens', () => {
+    const builtinVocab: HookScriptVocabulary = {
+      hooks: ['event.recorded'],
+      entries: [
+        {
+          kind: 'condition',
+          type: 'value_in_set',
+          description: 'Tests membership of the list declared in options.values',
+          phraseTemplate: '{{value}} is in the declared list',
+          authoring: {
+            parameters: [
+              {
+                name: 'value',
+                description: 'Value to find',
+                required: true,
+                parameterTypes: ['simple_string'],
+                allowExpression: true,
+                valueSchema: {},
+              },
+            ],
+          },
+        },
+        {
+          kind: 'action',
+          type: 'notify',
+          description: 'Declares a notification with a stable identity',
+          phraseTemplate: 'Notify: {{title}}',
+          authoring: {
+            parameters: [
+              {
+                name: 'title',
+                description: 'Notification title',
+                required: true,
+                parameterTypes: ['simple_string'],
+                allowExpression: true,
+                valueSchema: { type: 'string', minLength: 1 },
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    render(
+      <IntlProvider defaultLocale="en" locale="es" messages={spanishMessages}>
+        <ToastProvider>
+          <ControlledEditor
+            initialRules={[
+              {
+                hook: 'event.recorded',
+                conditions: [{ type: 'value_in_set', values: {}, options: {} }],
+                actions: [{ type: 'notify', values: {}, options: {} }],
+              },
+            ]}
+            vocabulary={builtinVocab}
+          />
+        </ToastProvider>
+      </IntlProvider>,
+    );
+
+    const conditionSelect = screen.getByLabelText('Condición') as HTMLSelectElement;
+    expect(conditionSelect.options[0]?.text).toBe('Valor en lista');
+    const actionSelect = screen.getByLabelText('Acción') as HTMLSelectElement;
+    expect(actionSelect.options[0]?.text).toBe('Enviar notificación');
+
+    expect(screen.getByLabelText(/Valor a buscar/)).toBeTruthy();
+    expect(screen.getByLabelText(/Título de la notificación/)).toBeTruthy();
+    expect(
+      screen.getByText('Comprueba si un valor coincide con algún elemento de la lista.'),
+    ).toBeTruthy();
+
+    const summary = screen.getAllByText('… está en la lista declarada → Notificar: …');
+    expect(summary.length).toBeGreaterThanOrEqual(1);
+    expect(document.body.textContent).not.toMatch(/\{\{value\}\}|\{\{title\}\}/);
   });
 });

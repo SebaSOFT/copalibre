@@ -21,3 +21,20 @@ The compact `DisciplineSummary` rules table (`compactRules`) SHALL render each r
 - **THEN** every inherited entry renders in the ordered tiebreaker badge list with its localized label
 - **AND** `[object Object]` does not appear anywhere in the rendered output
 - **AND** the `Agregar` button label does not split mid-word across lines.
+
+### Requirement: Double-elimination structure preview separates bracket bands and centers Grand Final
+When displaying a double-elimination bracket with `showBracketLabels` enabled, `BracketCanvas` SHALL render bracket band labels (`LLAVE SUPERIOR`, `LLAVE INFERIOR`, `GRAN FINAL`) above each band outside match cards, indicate winners-bracket drops on minor-round losers cards via compact `↓ WB R{n}` badges, and position the Grand Final (`GF-R1`) and conditional Bracket Reset (`GF-R2`) to the right of both branches, vertically centered between Upper Final and Lower Final.
+
+#### Scenario: 8-entrant double-elimination preview in wizard
+- **WHEN** an operator selects `double-elimination` in Step 3 of the tournament setup wizard (default 8-entrant preview)
+- **THEN** Upper Bracket (3 rounds) and Lower Bracket (4 rounds) render as distinct horizontal bands with headers above their cards and no badge overlapping match slots
+- **AND** minor-round losers cards show compact `↓ WB R{n}` drop indicators
+- **AND** `GF-R1` and conditional `GF-R2` appear to the right, vertically between Upper Final and Lower Final, connected to both finals.
+
+### Requirement: Bracket canvas renders unclipped connectors and zoom-fitted scroll bounds
+`BracketCanvas` SHALL render all connector `<svg>` polylines across every round without container `max-width` clipping and SHALL size the scrollable canvas wrapper proportionally to `zoom` so zooming out leaves no empty ghost scroll area.
+
+#### Scenario: All lower-bracket rounds remain connected at 50% zoom
+- **WHEN** an operator views an 8-entrant double-elimination preview at 50% or 100% zoom
+- **THEN** all Lower Bracket rounds (`LB-R1` → `LB-R2` → `LB-R3` → `LB-R4`) and Grand Final connectors remain visible without SVG clipping
+- **AND** the scroll container matches the scaled canvas dimensions.

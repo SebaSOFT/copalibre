@@ -2108,4 +2108,77 @@ export const messages: Record<string, string> = {
   'control.wizard.summary.capacityOpen': 'Квота: Без ограничения',
   'control.wizard.summary.ruleOverridesLine': 'Изменений правил дисциплины: {count}',
   'control.wizard.summary.eventRulesLine': 'Правил событий: {count}',
+  'control.ruleCanvas.vocab.unsetPlaceholder': '…',
+  'control.ruleCanvas.vocab.cond.compareTwoNumbers.label': 'Сравнить числа',
+  'control.ruleCanvas.vocab.cond.compareTwoNumbers.hint':
+    'Сравнивает два числовых значения или выражения с помощью оператора.',
+  'control.ruleCanvas.vocab.cond.compareTwoNumbers.phrase': '{op1} {comp} {op2}',
+  'control.ruleCanvas.vocab.cond.compareTwoStrings.label': 'Сравнить текст',
+  'control.ruleCanvas.vocab.cond.compareTwoStrings.hint':
+    'Сравнивает два текстовых значения на равенство или порядок.',
+  'control.ruleCanvas.vocab.cond.compareTwoStrings.phrase': '{op1} {comp} {op2}',
+  'control.ruleCanvas.vocab.cond.valueInSet.label': 'Значение в списке',
+  'control.ruleCanvas.vocab.cond.valueInSet.hint':
+    'Проверяет, совпадает ли значение с элементом из списка.',
+  'control.ruleCanvas.vocab.cond.valueInSet.phrase': '{value} входит в указанный список',
+  'control.ruleCanvas.vocab.cond.valueExists.label': 'Поле записано',
+  'control.ruleCanvas.vocab.cond.valueExists.hint':
+    'Проверяет, был ли записан указанный путь данных.',
+  'control.ruleCanvas.vocab.cond.valueExists.phrase': '{path} записано',
+  'control.ruleCanvas.vocab.cond.compareTwoInstants.label': 'Сравнить время',
+  'control.ruleCanvas.vocab.cond.compareTwoInstants.hint':
+    'Сравнивает две метки времени хронологически.',
+  'control.ruleCanvas.vocab.cond.compareTwoInstants.phrase': '{op1} {comp} {op2}',
+  'control.ruleCanvas.vocab.act.notify.label': 'Отправить уведомление',
+  'control.ruleCanvas.vocab.act.notify.hint':
+    'Публикует уведомление с заголовком, текстом, важностью и ролью.',
+  'control.ruleCanvas.vocab.act.notify.phrase': 'Уведомить: {title}',
+  'control.ruleCanvas.vocab.act.startTimer.label': 'Запустить таймер',
+  'control.ruleCanvas.vocab.act.startTimer.hint':
+    'Запускает таймер от времени наступления события.',
+  'control.ruleCanvas.vocab.act.startTimer.phrase':
+    'Запустить таймер {timerId} на {durationSeconds}с',
+  'control.ruleCanvas.vocab.act.stopTimer.label': 'Остановить таймер',
+  'control.ruleCanvas.vocab.act.stopTimer.hint': 'Останавливает активный таймер в момент события.',
+  'control.ruleCanvas.vocab.act.stopTimer.phrase': 'Остановить таймер {timerId}',
+  'control.ruleCanvas.vocab.act.adjustStatistic.label': 'Изменить статистику',
+  'control.ruleCanvas.vocab.act.adjustStatistic.hint':
+    'Изменяет значение статистического счётчика на заданную величину.',
+  'control.ruleCanvas.vocab.act.adjustStatistic.phrase':
+    'Изменить {collectorCode} для {actorGranularity} {actorId} на {delta}',
+  'control.ruleCanvas.vocab.act.applyTag.label': 'Применить тег',
+  'control.ruleCanvas.vocab.act.applyTag.hint':
+    'Добавляет или снимает тег участника в рамках соревнования.',
+  'control.ruleCanvas.vocab.act.applyTag.phrase':
+    'Применить тег {code} к {actorGranularity} {actorId}',
+  'control.ruleCanvas.vocab.act.winSeries.label': 'Объявить победителя серии',
+  'control.ruleCanvas.vocab.act.winSeries.hint':
+    'Завершает серию с указанием победителя и причины.',
+  'control.ruleCanvas.vocab.act.winSeries.phrase': 'Объявить {winner} победителем серии ({reason})',
+  'control.ruleCanvas.vocab.param.numberOp1': 'Левое значение',
+  'control.ruleCanvas.vocab.param.numberOp2': 'Правое значение',
+  'control.ruleCanvas.vocab.param.stringOp1': 'Левый текст',
+  'control.ruleCanvas.vocab.param.stringOp2': 'Правый текст',
+  'control.ruleCanvas.vocab.param.instantOp1': 'Левое время',
+  'control.ruleCanvas.vocab.param.instantOp2': 'Правое время',
+  'control.ruleCanvas.vocab.param.comp': 'Оператор',
+  'control.ruleCanvas.vocab.param.value': 'Искомое значение',
+  'control.ruleCanvas.vocab.param.title': 'Заголовок уведомления',
+  'control.ruleCanvas.vocab.param.message': 'Текст уведомления',
+  'control.ruleCanvas.vocab.param.severity': 'Важность',
+  'control.ruleCanvas.vocab.param.targetRole': 'Роль получателя',
+  'control.ruleCanvas.vocab.param.timerId': 'ID таймера',
+  'control.ruleCanvas.vocab.param.stopTimerId': 'ID останавливаемого таймера',
+  'control.ruleCanvas.vocab.param.durationSeconds': 'Длительность (секунды)',
+  'control.ruleCanvas.vocab.param.collectorCode': 'Код статистики',
+  'control.ruleCanvas.vocab.param.actorGranularity': 'Уровень участника',
+  'control.ruleCanvas.vocab.param.actorId': 'ID участника',
+  'control.ruleCanvas.vocab.param.delta': 'Величина изменения',
+  'control.ruleCanvas.vocab.param.reason': 'Причина',
+  'control.ruleCanvas.vocab.param.winSeriesReason': 'Причина победы',
+  'control.ruleCanvas.vocab.param.tagCode': 'Код тега',
+  'control.ruleCanvas.vocab.param.competitionGranularity': 'Уровень соревнования',
+  'control.ruleCanvas.vocab.param.competitionId': 'ID соревнования',
+  'control.ruleCanvas.vocab.param.tagAction': 'Действие с тегом',
+  'control.ruleCanvas.vocab.param.winner': 'ID победившего участника',
 };

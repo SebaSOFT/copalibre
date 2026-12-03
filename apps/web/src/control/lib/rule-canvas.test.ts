@@ -231,6 +231,19 @@ describe('rule-canvas state helpers', () => {
         options: {},
       }),
     ).toBe('unknown');
+    expect(
+      renderRulePhrase('condition', 'minute_gt', VOCABULARY.entries[1], {
+        type: 'minute_gt',
+        values: {},
+        options: {},
+      }),
+    ).toBe('minute > …');
+    expect(
+      formatRuleSentence(fullRule, VOCABULARY, {
+        ...labels,
+        renderPhrase: (_kind, type) => `custom:${type}`,
+      }),
+    ).toBe('custom:event_is Y custom:minute_gt → custom:notify; custom:audit');
   });
 
   it('validates hooks, unregistered elements, parameters, expressions, and options schemas', () => {
