@@ -18,7 +18,7 @@
   align-items: center;
   gap: 1.2vmin;
   padding: 1.4vmin 2.4vmin;
-  background: color-mix(in srgb, var(--tv-bg-elevated) 95%, black);
+  background: color-mix(in oklch, var(--tv-bg-elevated) 95%, black);
   border: 1px solid var(--tv-border-active);
   font-family: var(--cl-font-display);
   font-size: clamp(var(--cl-font-size-base), 2.4vmin, var(--cl-font-size-xl));
@@ -31,7 +31,7 @@
 
 .tv-broadcast-alert--scoring {
   border-color: var(--tv-live-cyan);
-  box-shadow: 0 0 3vmin color-mix(in srgb, var(--tv-live-cyan) 35%, transparent);
+  box-shadow: 0 0 3vmin color-mix(in oklch, var(--tv-live-cyan) 35%, transparent);
 }
 
 .tv-broadcast-alert--notable {

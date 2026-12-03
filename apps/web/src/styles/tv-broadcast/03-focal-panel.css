@@ -41,7 +41,7 @@
   width: 45vmin;
   height: 45vmin;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--tv-gold-glow) 0%, transparent 70%);
+  background: radial-gradient(circle in oklch, var(--tv-gold-glow) 0%, transparent 70%);
   filter: blur(30px);
   pointer-events: none;
 }
@@ -51,7 +51,7 @@
   align-items: center;
   gap: 1vmin;
   padding: 0.6vmin 2vmin;
-  background: color-mix(in srgb, var(--cl-state-upcoming) 15%, transparent);
+  background: color-mix(in oklch, var(--cl-state-upcoming) 15%, transparent);
   border: 1px solid var(--tv-gold);
   color: var(--cl-state-upcoming);
   font-family: var(--cl-font-mono);
@@ -67,7 +67,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  filter: drop-shadow(0 10px 25px color-mix(in srgb, var(--cl-state-upcoming) 35%, transparent));
+  filter: drop-shadow(0 10px 25px color-mix(in oklch, var(--cl-state-upcoming) 35%, transparent));
 }
 
 .tv-champion__emblem {
@@ -112,7 +112,7 @@
   justify-content: center;
   gap: 1.6vmin;
   padding: 2.4vmin 1.6vmin;
-  background: color-mix(in srgb, var(--tv-bg-elevated) 80%, transparent);
+  background: color-mix(in oklch, var(--tv-bg-elevated) 80%, transparent);
   border: 1px solid var(--tv-gold);
   text-align: center;
 }
@@ -144,7 +144,7 @@
 }
 
 .tv-champions__emblem {
-  filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--cl-state-upcoming) 35%, transparent));
+  filter: drop-shadow(0 6px 14px color-mix(in oklch, var(--cl-state-upcoming) 35%, transparent));
 }
 
 .tv-champions__name {

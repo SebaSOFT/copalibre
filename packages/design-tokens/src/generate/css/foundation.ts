@@ -15,9 +15,9 @@ export function lightThemeVariables(indent: string): string[] {
       .filter(([, tone]) => tone.color === 'state-positive')
       .map(
         ([name]) =>
-          `${indent}--cl-badge-${name}-background: color-mix(in srgb, var(--cl-state-positive) 15%, var(--cl-surface-panel));`,
+          `${indent}--cl-badge-${name}-background: color-mix(in oklch, var(--cl-state-positive) 15%, var(--cl-surface-panel));`,
       ),
-    `${indent}--cl-badge-verified-background: color-mix(in srgb, var(--cl-state-positive) 15%, var(--cl-surface-panel));`,
+    `${indent}--cl-badge-verified-background: color-mix(in oklch, var(--cl-state-positive) 15%, var(--cl-surface-panel));`,
     ...Object.keys(CHART_TOKENS.series).map(
       (slot) => `${indent}--cl-chart-${slot}: var(--cl-chart-${slot}-light);`,
     ),

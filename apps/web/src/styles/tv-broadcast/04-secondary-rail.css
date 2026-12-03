@@ -222,7 +222,7 @@
 
 .tv-standings-table td {
   padding: 1.2vmin 1.2vmin;
-  border-bottom: 1px solid color-mix(in srgb, var(--cl-text-primary) 6%, transparent);
+  border-bottom: 1px solid color-mix(in oklch, var(--cl-text-primary) 6%, transparent);
   vertical-align: middle;
 }
 

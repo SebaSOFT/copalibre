@@ -693,7 +693,7 @@ const {
     flex-shrink: 0;
   }
   .cl-standings-row--highlighted > td {
-    background: color-mix(in srgb, var(--cl-text-accent) 10%, transparent);
+    background: color-mix(in oklch, var(--cl-text-accent) 10%, transparent);
     font-weight: var(--cl-weight-semibold);
   }
   .cl-table-tabs ul {
@@ -850,12 +850,12 @@ const {
     padding: 0;
     max-width: 600px;
     width: 90vw;
-    box-shadow: 0 20px 25px -5px color-mix(in srgb, var(--cl-color-ink-950) 50%, transparent);
+    box-shadow: 0 20px 25px -5px color-mix(in oklch, var(--cl-color-ink-950) 50%, transparent);
     background: var(--cl-surface-panel);
     color: var(--cl-text-primary);
   }
   .cl-player-dialog::backdrop {
-    background: color-mix(in srgb, var(--cl-color-ink-950) 70%, transparent);
+    background: color-mix(in oklch, var(--cl-color-ink-950) 70%, transparent);
     backdrop-filter: blur(4px);
   }
   .cl-player-dialog__content {

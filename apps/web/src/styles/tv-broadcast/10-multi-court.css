@@ -539,7 +539,7 @@
 }
 
 .tv-progress__pip--current {
-  background: color-mix(in srgb, var(--tv-live-cyan) 40%, transparent);
+  background: color-mix(in oklch, var(--tv-live-cyan) 40%, transparent);
   animation: tvPulseDot 1.6s ease-in-out infinite;
 }
 

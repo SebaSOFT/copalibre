@@ -222,7 +222,7 @@ export function dataCollections(): string[] {
     '  .cl-data-table--stacked .cl-data-table__section { display: block; }',
     '  .cl-data-table--stacked .cl-data-table__section th { display: block; }',
     '}',
-    '.cl-data-table--scroll, .cl-table-scroll { background: linear-gradient(to right, var(--cl-surface-panel), transparent) left center / 1.5rem 100% no-repeat local, linear-gradient(to left, var(--cl-surface-panel), transparent) right center / 1.5rem 100% no-repeat local, linear-gradient(to right, var(--cl-scroll-edge), transparent) left center / 0.75rem 100% no-repeat scroll, linear-gradient(to left, var(--cl-scroll-edge), transparent) right center / 0.75rem 100% no-repeat scroll; background-color: var(--cl-surface-panel); }',
+    '.cl-data-table--scroll, .cl-table-scroll { background: linear-gradient(to right in oklch, var(--cl-surface-panel), transparent) left center / 1.5rem 100% no-repeat local, linear-gradient(to left in oklch, var(--cl-surface-panel), transparent) right center / 1.5rem 100% no-repeat local, linear-gradient(to right in oklch, var(--cl-scroll-edge), transparent) left center / 0.75rem 100% no-repeat scroll, linear-gradient(to left in oklch, var(--cl-scroll-edge), transparent) right center / 0.75rem 100% no-repeat scroll; background-color: var(--cl-surface-panel); }',
     '.cl-data-table--scroll .cl-data-table__table :is(th, td):first-child, .cl-table-scroll .cl-table :is(th, td):first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--cl-surface-panel); }',
     '.cl-table-scroll .cl-table thead th:first-child { background: var(--cl-surface-chrome); }',
     '',
@@ -269,13 +269,13 @@ export function badges(): string[] {
     '',
     ...Object.entries(BADGE_TONES).map(
       ([name, tone]) =>
-        `.cl-badge--${name} { background: var(--cl-badge-${name}-background, color-mix(in srgb, var(--cl-badge-${name}-color) 15%, transparent)); color: var(--cl-badge-${name}-color); ${tone.border ? `border: 1px solid color-mix(in srgb, var(--cl-badge-${name}-color) 40%, transparent); ` : ''}font-weight: var(--cl-badge-${name}-weight); }`,
+        `.cl-badge--${name} { background: var(--cl-badge-${name}-background, color-mix(in oklch, var(--cl-badge-${name}-color) 15%, transparent)); color: var(--cl-badge-${name}-color); ${tone.border ? `border: 1px solid color-mix(in oklch, var(--cl-badge-${name}-color) 40%, transparent); ` : ''}font-weight: var(--cl-badge-${name}-weight); }`,
     ),
     // A confirmed/verified computed result — same positive role as `--final`,
     // its own name because "final" already means a finished match.
-    '.cl-badge--verified { background: var(--cl-badge-verified-background, color-mix(in srgb, var(--cl-state-positive) 15%, transparent)); color: var(--cl-state-positive); border: 1px solid color-mix(in srgb, var(--cl-state-positive) 40%, transparent); }',
-    '.cl-badge.cl-state--delayed { background: color-mix(in srgb, var(--cl-state-warning) 15%, transparent); color: var(--cl-state-warning); border: 1px solid color-mix(in srgb, var(--cl-state-warning) 40%, transparent); font-weight: var(--cl-weight-semibold); }',
-    '.cl-badge.cl-state--positive { background: color-mix(in srgb, var(--cl-state-positive) 15%, transparent); color: var(--cl-state-positive); border: 1px solid color-mix(in srgb, var(--cl-state-positive) 40%, transparent); font-weight: var(--cl-weight-semibold); }',
+    '.cl-badge--verified { background: var(--cl-badge-verified-background, color-mix(in oklch, var(--cl-state-positive) 15%, transparent)); color: var(--cl-state-positive); border: 1px solid color-mix(in oklch, var(--cl-state-positive) 40%, transparent); }',
+    '.cl-badge.cl-state--delayed { background: color-mix(in oklch, var(--cl-state-warning) 15%, transparent); color: var(--cl-state-warning); border: 1px solid color-mix(in oklch, var(--cl-state-warning) 40%, transparent); font-weight: var(--cl-weight-semibold); }',
+    '.cl-badge.cl-state--positive { background: color-mix(in oklch, var(--cl-state-positive) 15%, transparent); color: var(--cl-state-positive); border: 1px solid color-mix(in oklch, var(--cl-state-positive) 40%, transparent); font-weight: var(--cl-weight-semibold); }',
     '',
   ];
 }
