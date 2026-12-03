@@ -3,14 +3,14 @@
   --tv-bg-base: var(--cl-surface-base);
   --tv-bg-surface: var(--cl-surface-panel);
   --tv-bg-elevated: var(--cl-surface-chrome);
-  --tv-border: color-mix(in srgb, var(--cl-text-primary) 12%, transparent);
+  --tv-border: color-mix(in oklch, var(--cl-text-primary) 12%, transparent);
   --tv-border-active: var(--cl-primary);
   --tv-text-primary: var(--cl-text-primary);
   --tv-text-secondary: var(--cl-text-secondary);
   --tv-text-muted: var(--cl-text-muted);
   --tv-live-cyan: var(--cl-primary);
   --tv-gold: var(--cl-state-upcoming);
-  --tv-gold-glow: color-mix(in srgb, var(--cl-state-upcoming) 25%, transparent);
+  --tv-gold-glow: color-mix(in oklch, var(--cl-state-upcoming) 25%, transparent);
   --tv-min-score-size: 12vmin;
   --tv-min-clock-size: 6vmin;
   --tv-min-team-name-size: 3.5vmin;

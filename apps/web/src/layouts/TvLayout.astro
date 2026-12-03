@@ -165,21 +165,21 @@ const disciplineBackdrop =
         background-color: var(--cl-state-positive);
         background-image:
           linear-gradient(
-            90deg,
+            90deg in oklch,
             transparent calc(50% - 1px),
-            color-mix(in srgb, var(--cl-text-primary) 45%, transparent) 50%,
+            color-mix(in oklch, var(--cl-text-primary) 45%, transparent) 50%,
             transparent calc(50% + 1px)
           ),
           radial-gradient(
-            ellipse at center,
+            ellipse at center in oklch,
             transparent 0 24%,
-            color-mix(in srgb, var(--cl-text-primary) 42%, transparent) 24.2% 24.5%,
+            color-mix(in oklch, var(--cl-text-primary) 42%, transparent) 24.2% 24.5%,
             transparent 24.7%
           ),
           repeating-linear-gradient(
-            90deg,
+            90deg in oklch,
             transparent 0 12.4%,
-            color-mix(in srgb, var(--cl-text-primary) 8%, transparent) 12.5% 12.6%,
+            color-mix(in oklch, var(--cl-text-primary) 8%, transparent) 12.5% 12.6%,
             transparent 12.7% 25%
           );
       }
@@ -188,20 +188,20 @@ const disciplineBackdrop =
         background-color: var(--cl-state-upcoming);
         background-image:
           linear-gradient(
-            90deg,
-            color-mix(in srgb, var(--cl-text-primary) 50%, transparent) 1px,
+            90deg in oklch,
+            color-mix(in oklch, var(--cl-text-primary) 50%, transparent) 1px,
             transparent 1px
           ),
           radial-gradient(
-            ellipse at center,
+            ellipse at center in oklch,
             transparent 0 20%,
-            color-mix(in srgb, var(--cl-text-primary) 50%, transparent) 20.2% 20.5%,
+            color-mix(in oklch, var(--cl-text-primary) 50%, transparent) 20.2% 20.5%,
             transparent 20.7%
           ),
           linear-gradient(
-            90deg,
+            90deg in oklch,
             transparent calc(50% - 1px),
-            color-mix(in srgb, var(--cl-text-primary) 50%, transparent) 50%,
+            color-mix(in oklch, var(--cl-text-primary) 50%, transparent) 50%,
             transparent calc(50% + 1px)
           );
         background-size:

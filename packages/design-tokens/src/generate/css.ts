@@ -109,9 +109,9 @@ export function generateCss(fonts: readonly string[] = FONT_STYLESHEETS): string
     ...Object.entries(BADGE_TONES).flatMap(([name, tone]) => [
       `  --cl-badge-${name}-color: var(--cl-${tone.color});`,
       `  --cl-badge-${name}-weight: var(--cl-weight-${tone.weight});`,
-      `  --cl-badge-${name}-background: color-mix(in srgb, var(--cl-badge-${name}-color) 15%, transparent);`,
+      `  --cl-badge-${name}-background: color-mix(in oklch, var(--cl-badge-${name}-color) 15%, transparent);`,
     ]),
-    `  --cl-badge-verified-background: color-mix(in srgb, var(--cl-state-positive) 15%, transparent);`,
+    `  --cl-badge-verified-background: color-mix(in oklch, var(--cl-state-positive) 15%, transparent);`,
     '',
     `  --cl-font-display: ${TYPOGRAPHY.display};`,
     `  --cl-font-body: ${TYPOGRAPHY.body};`,
@@ -159,9 +159,9 @@ export function generateCss(fonts: readonly string[] = FONT_STYLESHEETS): string
     // numeric column can be followed across a wide row without competing with the
     // figures. Derived from `border-muted` for the same reason the glow is
     // derived from `primary`: a second copy of the channels drifts.
-    `  --cl-table-column-rule: color-mix(in srgb, var(--cl-border-muted) 55%, transparent);`,
-    `  --cl-scroll-edge: color-mix(in srgb, var(--cl-text-primary) 22%, transparent);`,
-    `  --cl-glow-cyan: 0 0 20px color-mix(in srgb, var(--cl-primary) 40%, transparent);`,
+    `  --cl-table-column-rule: color-mix(in oklch, var(--cl-border-muted) 55%, transparent);`,
+    `  --cl-scroll-edge: color-mix(in oklch, var(--cl-text-primary) 22%, transparent);`,
+    `  --cl-glow-cyan: 0 0 20px color-mix(in oklch, var(--cl-primary) 40%, transparent);`,
     `}`,
     '',
     scriptTypography(),

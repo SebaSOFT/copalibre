@@ -186,8 +186,8 @@ export function tacticalGrid(): string {
   return [
     '.cl-tactical-grid {',
     '  background-image:',
-    '    linear-gradient(to right, color-mix(in srgb, var(--cl-primary) 6%, transparent) 1px, transparent 1px),',
-    '    linear-gradient(to bottom, color-mix(in srgb, var(--cl-primary) 6%, transparent) 1px, transparent 1px);',
+    '    linear-gradient(to right in oklch, color-mix(in oklch, var(--cl-primary) 6%, transparent) 1px, transparent 1px),',
+    '    linear-gradient(to bottom in oklch, color-mix(in oklch, var(--cl-primary) 6%, transparent) 1px, transparent 1px);',
     '  background-size: var(--cl-space-6) var(--cl-space-8);',
     '}',
   ].join('\n');

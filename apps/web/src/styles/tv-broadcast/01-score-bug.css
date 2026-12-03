@@ -164,14 +164,14 @@
 }
 
 .tv-scorebug__badge--upcoming {
-  background: color-mix(in srgb, var(--cl-state-upcoming) 15%, transparent);
-  border-color: color-mix(in srgb, var(--cl-state-upcoming) 40%, transparent);
+  background: color-mix(in oklch, var(--cl-state-upcoming) 15%, transparent);
+  border-color: color-mix(in oklch, var(--cl-state-upcoming) 40%, transparent);
   color: var(--cl-state-upcoming);
 }
 
 .tv-scorebug__badge--delayed {
-  background: color-mix(in srgb, var(--cl-state-warning) 15%, transparent);
-  border-color: color-mix(in srgb, var(--cl-state-warning) 40%, transparent);
+  background: color-mix(in oklch, var(--cl-state-warning) 15%, transparent);
+  border-color: color-mix(in oklch, var(--cl-state-warning) 40%, transparent);
   color: var(--cl-state-warning);
 }
 

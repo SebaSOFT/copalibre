@@ -17,9 +17,9 @@ export function compositionsBracketPublic(): string[] {
     '.cl-bracket-stage__frame { display: contents; }',
     '.cl-bracket-stage__hint { display: none; margin: 0; color: var(--cl-text-secondary); font-size: var(--cl-font-size-sm); }',
     '.cl-bracket-stage__frame:has(> .cl-bracket-stage__scroll[data-overflowing]) > .cl-bracket-stage__hint { display: block; }',
-    '.cl-bracket-stage__scroll[data-overflow-start][data-overflow-end] { -webkit-mask-image: linear-gradient(to right, transparent, var(--cl-surface-panel) var(--cl-space-8), var(--cl-surface-panel) calc(100% - var(--cl-space-8)), transparent); mask-image: linear-gradient(to right, transparent, var(--cl-surface-panel) var(--cl-space-8), var(--cl-surface-panel) calc(100% - var(--cl-space-8)), transparent); }',
-    '.cl-bracket-stage__scroll[data-overflow-end]:not([data-overflow-start]) { -webkit-mask-image: linear-gradient(to right, var(--cl-surface-panel) calc(100% - var(--cl-space-8)), transparent); mask-image: linear-gradient(to right, var(--cl-surface-panel) calc(100% - var(--cl-space-8)), transparent); }',
-    '.cl-bracket-stage__scroll[data-overflow-start]:not([data-overflow-end]) { -webkit-mask-image: linear-gradient(to right, transparent, var(--cl-surface-panel) var(--cl-space-8)); mask-image: linear-gradient(to right, transparent, var(--cl-surface-panel) var(--cl-space-8)); }',
+    '.cl-bracket-stage__scroll[data-overflow-start][data-overflow-end] { -webkit-mask-image: linear-gradient(to right in oklch, transparent, var(--cl-surface-panel) var(--cl-space-8), var(--cl-surface-panel) calc(100% - var(--cl-space-8)), transparent); mask-image: linear-gradient(to right in oklch, transparent, var(--cl-surface-panel) var(--cl-space-8), var(--cl-surface-panel) calc(100% - var(--cl-space-8)), transparent); }',
+    '.cl-bracket-stage__scroll[data-overflow-end]:not([data-overflow-start]) { -webkit-mask-image: linear-gradient(to right in oklch, var(--cl-surface-panel) calc(100% - var(--cl-space-8)), transparent); mask-image: linear-gradient(to right in oklch, var(--cl-surface-panel) calc(100% - var(--cl-space-8)), transparent); }',
+    '.cl-bracket-stage__scroll[data-overflow-start]:not([data-overflow-end]) { -webkit-mask-image: linear-gradient(to right in oklch, transparent, var(--cl-surface-panel) var(--cl-space-8)); mask-image: linear-gradient(to right in oklch, transparent, var(--cl-surface-panel) var(--cl-space-8)); }',
     '',
     // One fixed-size box with two layers: the matches placed absolutely, and the links between
     // them as polylines. The scroll region around it carries any width the bracket needs.
@@ -139,7 +139,7 @@ export function compositionsBracketPublic(): string[] {
      * exactly as they are: a dense task surface wants the page held still
      * behind the menu, and a public results page does not.
      */
-    '.cl-public-header { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--cl-surface-base) 92%, transparent); border-block-end: 1px solid var(--cl-border-muted); backdrop-filter: blur(6px); }',
+    '.cl-public-header { position: sticky; top: 0; z-index: 30; background: color-mix(in oklch, var(--cl-surface-base) 92%, transparent); border-block-end: 1px solid var(--cl-border-muted); backdrop-filter: blur(6px); }',
     '',
     '.cl-public-header__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--cl-space-4); padding-block: var(--cl-space-3); min-width: 0; }',
     '',
