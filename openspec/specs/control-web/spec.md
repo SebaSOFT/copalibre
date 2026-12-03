@@ -63,3 +63,23 @@ When displaying a double-elimination bracket with `showBracketLabels` enabled, `
 #### Scenario: Selected series overrides format cleanly in rules summary
 - **WHEN** an operator sets `series.resolutionClass` to `best-of` and `series.standingsAccounting` to `series`
 - **THEN** `DisciplineSummary` displays their localized human-readable labels rather than raw enum codes.
+
+### Requirement: Guided winCondition editor edits and compiles standard win-condition scripts
+`RulesetFieldControl` for `dotPath === 'winCondition'` SHALL render a guided editor for standard `winConditionScript` rules (`winMatch`, optional `winSegment`, optional `requireMargin`), displaying a localized plain-language summary and compiling changes back into a valid `RuleScript` without requiring raw JSON input.
+
+#### Scenario: Operator updates match target and margin in guided winCondition editor
+- **WHEN** an operator edits `winCondition` in Step 3 of the tournament setup wizard for a discipline using a standard `winConditionScript`
+- **THEN** the editor populates the current unit, optional target, margin, and any segment rules (e.g. sets and tiebreak)
+- **AND** updating any field updates the live localized summary and emits a valid `RuleScript` matching `winConditionScript`.
+
+#### Scenario: Non-standard custom winCondition script is protected from silent overwrite
+- **WHEN** a discipline declares a custom `winCondition` script that does not match the guided `winMatch`/`winSegment` shape
+- **THEN** the editor displays a localized notice explaining the script is custom and offers an explicit action to replace it with a guided configuration rather than silently discarding it.
+
+### Requirement: Table layouts editor toggles, reorders, and configures default sort on declared tables
+`RulesetFieldControl` for `dotPath === 'tableLayouts'` SHALL render the discipline's declared tables with controls to enable/disable each table, reorder tables, and select each table's default sort column and direction, emitting a valid `TableLayoutDefinition[]` override.
+
+#### Scenario: Operator hides a table and changes default sort in tableLayouts editor
+- **WHEN** an operator opens `tableLayouts` for a discipline declaring `top-scorers` and `cards`
+- **THEN** both tables appear with localized names, column summaries, enable checkboxes, reorder buttons, and default-sort selectors
+- **AND** disabling `cards` emits a `TableLayoutDefinition[]` override containing only the enabled tables in the chosen order with their full column definitions preserved.
