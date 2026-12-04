@@ -5,7 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/SebaSOFT/copalibre/compare/v2.0.5...develop)
+## [Unreleased](https://github.com/SebaSOFT/copalibre/compare/v2.0.6...develop)
+
+## [2.0.6](https://github.com/SebaSOFT/copalibre/compare/v2.0.5...v2.0.6) (2026-12-04)
+
+From 2.0.5, 2.0.1, or 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.
 
 ### Upgrading
 
@@ -23,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Standardized all 34 CSS gradients and 69 `color-mix()` expressions on perceptually uniform `in oklch` interpolation with permanent CI integrity checks (`non-oklch-gradient`, `non-oklch-color-mix`) ([#657](https://github.com/SebaSOFT/copalibre/pull/657)).
 - Optimized multi-stage Docker build layer caching (manifest-first `COPY`, BuildKit cache mounts), pruned dev/test/story artifacts from `runtime`, and added `tini` as PID 1 ([#656](https://github.com/SebaSOFT/copalibre/pull/656)).
 - Optimized CLI build & release workflows (`cli-bundle` single-pass sharing, `yarn workspaces focus`, checksum-verified `COPALIBRE_NODE_CACHE_DIR`, exact transitive `paths:` filter) ([#658](https://github.com/SebaSOFT/copalibre/pull/658)) and shared `node_modules` caching across all 23 `ci.yml` jobs with Yarn HTTP retry hardening ([#659](https://github.com/SebaSOFT/copalibre/pull/659)).
+- Progressive-disclosure `AGENTS.md` refactor under 15 KB with topic guides under `docs/agents/` and OSS-structured `README.md` / `CHANGELOG.md` ([#660](https://github.com/SebaSOFT/copalibre/pull/660)).
 
 ### Fixed
 
