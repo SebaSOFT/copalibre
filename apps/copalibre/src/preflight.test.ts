@@ -1,4 +1,9 @@
-import { formatPreflightReport, runPreflight, type PreflightDependencies } from './preflight.js';
+import {
+  formatPreflightReport,
+  runPreflight,
+  runSystemCommand,
+  type PreflightDependencies,
+} from './preflight.js';
 
 describe('preflight verification suite', () => {
   it('passes when docker daemon, version >= 24, compose v2, and ports are available', async () => {
@@ -134,5 +139,17 @@ describe('preflight verification suite', () => {
 
     const pgPortCheck = report.checks.find((c) => c.name === 'preflight:port-5432');
     expect(pgPortCheck?.status).toBe('pass');
+  });
+
+  it('terminates a hanging system command promptly when timeoutMs elapses', async () => {
+    const startedAt = Date.now();
+    const result = await runSystemCommand(
+      process.execPath,
+      ['-e', 'setTimeout(() => {}, 10_000)'],
+      150,
+    );
+    const elapsedMs = Date.now() - startedAt;
+    expect(elapsedMs).toBeLessThan(3_000);
+    expect(result.stderr).toContain('timed out after 150ms');
   });
 });
