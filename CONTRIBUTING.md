@@ -12,7 +12,7 @@ List copied third-party code, components and assets in [`THIRD_PARTY_NOTICES.md`
 
 ## Set up a development environment
 
-Use the Node version pinned in `.nvmrc`, then install the locked workspace dependencies:
+Use Node.js 26 (pinned in [`.nvmrc`](.nvmrc)), then install the locked workspace dependencies:
 
 ```sh
 nvm use
@@ -42,13 +42,11 @@ any migration or configuration impact.
 
 ## Checks before a pull request
 
-Follow [`AGENTS.md`](AGENTS.md#ci-and-infrastructure) for the current lint, type, test, coverage,
-OpenSpec and infrastructure gates. It is the source of truth for exact commands; this guide does not
-duplicate that list.
+Follow [`AGENTS.md`](AGENTS.md) and [`docs/agents/ci-and-release.md`](docs/agents/ci-and-release.md#ci-and-infrastructure) for the current lint, type, test, coverage, OpenSpec, and infrastructure gates. Those guides are the source of truth for exact commands; this document does not duplicate that list.
 
 ## Design and interface copy
 
-[`DESIGN.md`](DESIGN.md) is the visual contract. For any pull request that changes catalogue strings,
+[`DESIGN.md`](DESIGN.md) is the visual contract (see [`docs/agents/ui-and-storybook.md`](docs/agents/ui-and-storybook.md) for Storybook, atomic-tier, and token rules). For any pull request that changes catalogue strings,
 list every changed key with its language and old and new text in the pull request body. Use
 `node scripts/list-changed-strings.mjs` for control and public message catalogues; list email-copy
 changes manually by language and field. For every UI pull request, include before/after screenshot
