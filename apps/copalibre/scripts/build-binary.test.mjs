@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { test } from 'node:test';
-import { extractZipSafely } from './build-binary.mjs';
+import { extractZipSafely, nodeBinaryForTarget, resolveNodeArchive } from './build-binary.mjs';
 
 /**
  * `extractZipSafely` replaces `extract-zip` (GHSA-7pqw-9j4j-h8q3: unvalidated
@@ -153,4 +154,216 @@ test('an unsupported entry type is rejected rather than silently skipped', async
     await assert.rejects(() => extractZipSafely(archivePath, destinationDir));
     assert.equal(existsSync(join(destinationDir, 'weird-device')), false);
   });
+});
+
+function createFakeFetch({ archiveName, archiveBytes, checksumsText }) {
+  const requests = [];
+  const fetchImpl = async (url) => {
+    requests.push(url);
+    if (url.endsWith(`/${archiveName}`)) {
+      return {
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => archiveBytes,
+      };
+    }
+    if (url.endsWith('/SHASUMS256.txt')) {
+      return {
+        ok: true,
+        status: 200,
+        text: async () => checksumsText,
+      };
+    }
+    return { ok: false, status: 404 };
+  };
+  return { fetchImpl, requests };
+}
+
+test('resolveNodeArchive populates COPALIBRE_NODE_CACHE_DIR on cache miss and reuses it on cache hit', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'build-binary-cache-test-'));
+  try {
+    const cacheDir = join(root, 'cache');
+    const workDir1 = join(root, 'work-1');
+    const workDir2 = join(root, 'work-2');
+    await mkdir(workDir1, { recursive: true });
+    await mkdir(workDir2, { recursive: true });
+
+    const version = 'v26.0.0';
+    const archiveName = `node-${version}-linux-arm64.tar.gz`;
+    const archiveBytes = Buffer.from('deterministic-node-archive-payload', 'utf8');
+    const digest = createHash('sha256').update(archiveBytes).digest('hex');
+    const checksumsText = `${digest}  ${archiveName}\n`;
+
+    const first = createFakeFetch({ archiveName, archiveBytes, checksumsText });
+    const firstPath = await resolveNodeArchive({
+      archiveName,
+      baseUrl: `https://nodejs.org/dist/${version}`,
+      version,
+      workDir: workDir1,
+      cacheDir,
+      fetchImpl: first.fetchImpl,
+    });
+
+    assert.equal(first.requests.length, 2);
+    assert.equal(existsSync(firstPath), true);
+    assert.equal(existsSync(join(cacheDir, version, archiveName)), true);
+    assert.equal(readFileSync(join(cacheDir, version, 'SHASUMS256.txt'), 'utf8'), checksumsText);
+
+    const second = createFakeFetch({ archiveName, archiveBytes, checksumsText });
+    const secondPath = await resolveNodeArchive({
+      archiveName,
+      baseUrl: `https://nodejs.org/dist/${version}`,
+      version,
+      workDir: workDir2,
+      cacheDir,
+      fetchImpl: second.fetchImpl,
+    });
+
+    assert.equal(second.requests.length, 0, 'cache hit must not re-download from nodejs.org');
+    assert.equal(secondPath, join(cacheDir, version, archiveName));
+    assert.deepEqual(await readFile(secondPath), archiveBytes);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('resolveNodeArchive recovers cleanly when cached archive or SHASUMS256.txt is corrupted', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'build-binary-cache-corrupt-'));
+  try {
+    const cacheDir = join(root, 'cache');
+    const version = 'v26.0.0';
+    const archiveName = `node-${version}-linux-arm64.tar.gz`;
+    const validBytes = Buffer.from('clean-upstream-archive', 'utf8');
+    const digest = createHash('sha256').update(validBytes).digest('hex');
+    const validChecksums = `${digest}  ${archiveName}\n`;
+
+    // Case 1: cached archive is truncated/corrupted while SHASUMS256.txt is valid.
+    await mkdir(join(cacheDir, version), { recursive: true });
+    await writeFile(join(cacheDir, version, archiveName), 'corrupted-bytes');
+    await writeFile(join(cacheDir, version, 'SHASUMS256.txt'), validChecksums);
+
+    const workDir1 = join(root, 'work-1');
+    await mkdir(workDir1, { recursive: true });
+    const first = createFakeFetch({
+      archiveName,
+      archiveBytes: validBytes,
+      checksumsText: validChecksums,
+    });
+    const recoveredPath = await resolveNodeArchive({
+      archiveName,
+      baseUrl: `https://nodejs.org/dist/${version}`,
+      version,
+      workDir: workDir1,
+      cacheDir,
+      fetchImpl: first.fetchImpl,
+    });
+
+    assert.equal(first.requests.length, 2, 'corrupted cached archive must trigger re-download');
+    assert.deepEqual(await readFile(recoveredPath), validBytes);
+    assert.deepEqual(await readFile(join(cacheDir, version, archiveName)), validBytes);
+
+    // Case 2: cached SHASUMS256.txt is corrupted (missing entry), archive is valid.
+    await writeFile(join(cacheDir, version, 'SHASUMS256.txt'), '0'.repeat(64) + '  other.tar.gz\n');
+
+    const workDir2 = join(root, 'work-2');
+    await mkdir(workDir2, { recursive: true });
+    const second = createFakeFetch({
+      archiveName,
+      archiveBytes: validBytes,
+      checksumsText: validChecksums,
+    });
+    await resolveNodeArchive({
+      archiveName,
+      baseUrl: `https://nodejs.org/dist/${version}`,
+      version,
+      workDir: workDir2,
+      cacheDir,
+      fetchImpl: second.fetchImpl,
+    });
+
+    assert.equal(
+      second.requests.length,
+      2,
+      'corrupted cached SHASUMS256.txt must trigger re-download',
+    );
+    assert.equal(readFileSync(join(cacheDir, version, 'SHASUMS256.txt'), 'utf8'), validChecksums);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('resolveNodeArchive rejects bad upstream checksum without poisoning cache', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'build-binary-cache-bad-upstream-'));
+  try {
+    const cacheDir = join(root, 'cache');
+    const workDir = join(root, 'work');
+    await mkdir(workDir, { recursive: true });
+
+    const version = 'v26.0.0';
+    const archiveName = `node-${version}-linux-arm64.tar.gz`;
+    const { fetchImpl } = createFakeFetch({
+      archiveName,
+      archiveBytes: Buffer.from('tampered-download', 'utf8'),
+      checksumsText: `${'f'.repeat(64)}  ${archiveName}\n`,
+    });
+
+    await assert.rejects(
+      () =>
+        resolveNodeArchive({
+          archiveName,
+          baseUrl: `https://nodejs.org/dist/${version}`,
+          version,
+          workDir,
+          cacheDir,
+          fetchImpl,
+        }),
+      /Checksum mismatch/,
+    );
+    assert.equal(existsSync(join(cacheDir, version, archiveName)), false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('nodeBinaryForTarget extracts from cached zip archive on cache hit', async () => {
+  if (process.platform === 'win32') return;
+  const root = await mkdtemp(join(tmpdir(), 'build-binary-node-binary-'));
+  try {
+    const cacheDir = join(root, 'cache');
+    const workDir1 = join(root, 'work-1');
+    const workDir2 = join(root, 'work-2');
+    await mkdir(workDir1, { recursive: true });
+    await mkdir(workDir2, { recursive: true });
+
+    const version = 'v26.0.0';
+    const folderName = `node-${version}-win-x64`;
+    const archiveName = `${folderName}.zip`;
+    const archiveBytes = buildRawZip([
+      { path: `${folderName}/node.exe`, content: 'cached-win-node', mode: 0o100644 },
+    ]);
+    const digest = createHash('sha256').update(archiveBytes).digest('hex');
+    const checksumsText = `${digest}  ${archiveName}\n`;
+
+    const first = createFakeFetch({ archiveName, archiveBytes, checksumsText });
+    const bin1 = await nodeBinaryForTarget('windows-x86_64', workDir1, {
+      version,
+      baseUrl: `https://nodejs.org/dist/${version}`,
+      cacheDir,
+      fetchImpl: first.fetchImpl,
+    });
+    assert.equal(first.requests.length, 2);
+    assert.equal(readFileSync(bin1, 'utf8'), 'cached-win-node');
+
+    const second = createFakeFetch({ archiveName, archiveBytes, checksumsText });
+    const bin2 = await nodeBinaryForTarget('windows-x86_64', workDir2, {
+      version,
+      baseUrl: `https://nodejs.org/dist/${version}`,
+      cacheDir,
+      fetchImpl: second.fetchImpl,
+    });
+    assert.equal(second.requests.length, 0);
+    assert.equal(readFileSync(bin2, 'utf8'), 'cached-win-node');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
