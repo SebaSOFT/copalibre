@@ -760,3 +760,14 @@ contract and its generated types, and the per-language translation catalogues. T
 #### Scenario: Cached Node SEA archive is checksum-verified before reuse
 - **WHEN** `apps/copalibre/scripts/build-binary.mjs` runs with `COPALIBRE_NODE_CACHE_DIR` containing a previously downloaded Node archive and `SHASUMS256.txt`
 - **THEN** it verifies the archive's SHA-256 digest against `SHASUMS256.txt` and reuses the cached archive without re-downloading from `nodejs.org`.
+
+### Requirement: CI jobs share cached node_modules and retry transient Yarn HTTP errors
+`.yarnrc.yml` SHALL configure Yarn HTTP retries (`httpRetry >= 3`) and timeout (`httpTimeout >= 60000`), and `.github/workflows/ci.yml` jobs SHALL install workspace dependencies through `.github/actions/setup-workspace` so `node_modules` is cached by OS, resolved Node version, lockfile, workspace manifests, and `.yarn/patches/**` instead of running uncached `yarn install --immutable` in every downstream job.
+
+#### Scenario: Downstream CI jobs reuse cached node_modules from the install job
+- **WHEN** `ci.yml` runs a pull request whose `install` job populates the `node_modules` cache
+- **THEN** downstream jobs invoking `./.github/actions/setup-workspace` restore `node_modules` from cache and skip `yarn install --immutable`.
+
+#### Scenario: Lockfile or manifest edit invalidates cache and runs immutable install
+- **WHEN** `yarn.lock`, any workspace `package.json`, or `.yarn/patches/**` changes
+- **THEN** the cache key hash changes, `install` executes `yarn install --immutable` with Yarn HTTP retry hardening, and saves the updated `node_modules` cache for downstream jobs.
