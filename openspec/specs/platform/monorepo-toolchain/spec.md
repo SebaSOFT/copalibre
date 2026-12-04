@@ -746,3 +746,17 @@ contract and its generated types, and the per-language translation catalogues. T
 #### Scenario: Newly added complex component function is scored by yarn crap:check
 - **WHEN** unit coverage runs for `@copalibre/web` followed by `yarn crap:check`
 - **THEN** functions under `apps/web/src/components/**` appear in `coverage-final.json` and fail the gate if CRAP exceeds 30 without a lower-bound `KNOWN_CRAP` entry
+
+### Requirement: CLI build and release workflows scope installs and share compiled bundles
+`.github/workflows/copalibre-cli-build-check.yml` and `.github/workflows/release-artifacts.yml` SHALL install only the `@copalibre/copalibre` workspace dependency subgraph with cached `node_modules`, compile and bundle the CLI once on `ubuntu-latest` per run, and narrow `copalibre-cli-build-check.yml`'s `pull_request.paths` to `@copalibre/copalibre`'s transitive workspace dependencies.
+
+#### Scenario: PR touching only unrelated packages skips CLI matrix builds
+- **WHEN** a pull request modifies only files under `packages/design-tokens/**`
+- **THEN** `copalibre-cli-build-check.yml` does not trigger macOS or Windows CLI build jobs.
+
+### Requirement: Cross-target Node SEA archives are cached with SHA-256 verification
+`apps/copalibre/scripts/build-binary.mjs` SHALL cache downloaded Node.js archives and `SHASUMS256.txt` in `COPALIBRE_NODE_CACHE_DIR` when configured, verifying the SHA-256 checksum on every cache read before extraction.
+
+#### Scenario: Cached Node SEA archive is checksum-verified before reuse
+- **WHEN** `apps/copalibre/scripts/build-binary.mjs` runs with `COPALIBRE_NODE_CACHE_DIR` containing a previously downloaded Node archive and `SHASUMS256.txt`
+- **THEN** it verifies the archive's SHA-256 digest against `SHASUMS256.txt` and reuses the cached archive without re-downloading from `nodejs.org`.
