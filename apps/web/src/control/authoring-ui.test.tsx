@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { footballDescriptor, winConditionScript } from '@copalibre/domain';
 import { RegistrationReviewTemplate } from './components/screens/RegistrationReviewTemplate.js';
 import { TournamentSetupWizard } from './components/TournamentSetupWizard.js';
 import { sampleDisciplines, sampleRegistrations } from './lib/sample.js';
@@ -284,9 +285,9 @@ describe('the 4-step tournament setup wizard screen', () => {
     });
     expect(continueButton.disabled).toBe(false);
 
-    expect(screen.getAllByText(/notify — Declare notification/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Notify: Match update/).length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole('button', { name: 'Remove rule 1' }));
-    expect(screen.queryByText(/notify — Declare notification/)).toBeNull();
+    expect(screen.queryByText(/Notify: Match update/)).toBeNull();
   });
 
   it('renders a configured rule using its phrase template rendered against the operator’s own values', () => {
@@ -397,7 +398,9 @@ describe('the 4-step tournament setup wizard screen', () => {
       .getAllByText(/the event is a score And the event is a score →/)
       .at(-1)?.textContent;
     expect(sentence).toBeDefined();
-    expect(sentence?.indexOf('audit —')).toBeLessThan(sentence?.indexOf('notify —') ?? -1);
+    expect(sentence?.indexOf('audit —')).toBeLessThan(
+      sentence?.indexOf('Notify: First action') ?? -1,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Remove rule 1' }));
     expect(screen.queryByText(/the event is a score And/)).toBeNull();
   });
@@ -671,6 +674,138 @@ describe('discipline rule overrides at creation', () => {
     expect(
       screen.getByText('This discipline declares no additional rules to configure here.'),
     ).toBeDefined();
+  });
+
+  it('offers typed controls for series.* ruleset fields with unset defaults and formats selected values in the summary', () => {
+    const submitted: unknown[] = [];
+    const disciplineWithSeries = [
+      {
+        descriptorId: 'd-series',
+        version: '1.0.0',
+        name: 'Series Discipline',
+        supportedFormats: ['round-robin'],
+        defaults: {},
+        fieldPolicies: {
+          'series.span': { permission: { kind: 'replaced' }, mutationClass: 'requires_rebuild' },
+          'series.resolutionClass': {
+            permission: { kind: 'replaced' },
+            mutationClass: 'blocked_after_results',
+          },
+          'series.neutralGround': {
+            permission: { kind: 'replaced' },
+            mutationClass: 'requires_rebuild',
+          },
+          'series.standingsAccounting': {
+            permission: { kind: 'replaced' },
+            mutationClass: 'requires_rebuild',
+          },
+        },
+      },
+    ] as const;
+
+    render(
+      withIntl(
+        <TournamentSetupWizard
+          disciplines={disciplineWithSeries}
+          onSubmit={(request) => submitted.push(request)}
+        />,
+      ),
+    );
+    clickContinue();
+    fillIdentityStep('Copa Series');
+    clickContinue();
+
+    const rulesDisclosure = openDisclosure('wizard-rules-disclosure');
+    expect(rulesDisclosure.textContent).not.toContain('no supported editor');
+
+    fireEvent.change(document.getElementById('wizard-ruleset-series.span') as HTMLInputElement, {
+      target: { value: '3' },
+    });
+    const resolutionSelect = document
+      .getElementById('wizard-ruleset-series.resolutionClass')
+      ?.parentElement?.querySelector('select') as HTMLSelectElement;
+    fireEvent.change(resolutionSelect, { target: { value: 'best-of' } });
+    fireEvent.click(document.getElementById('wizard-ruleset-series.neutralGround') as HTMLElement);
+    const accountingSelect = document
+      .getElementById('wizard-ruleset-series.standingsAccounting')
+      ?.parentElement?.querySelector('select') as HTMLSelectElement;
+    fireEvent.change(accountingSelect, { target: { value: 'series' } });
+
+    expect(rulesDisclosure.textContent).toContain('4 changes');
+    const summaryTable = document.querySelector('.cl-rule-summary-table');
+    expect(summaryTable?.textContent).toContain('Best of');
+    expect(summaryTable?.textContent).toContain('Per series');
+
+    clickContinue();
+    fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
+    expect((submitted[0] as { ruleOverrides?: unknown }).ruleOverrides).toEqual({
+      'series.span': 3,
+      'series.resolutionClass': 'best-of',
+      'series.neutralGround': true,
+      'series.standingsAccounting': 'series',
+    });
+  });
+
+  it('offers guided winCondition and tableLayouts editors using descriptor-level defaults and persists overrides', () => {
+    const submitted: unknown[] = [];
+    const football = footballDescriptor();
+    const discipline = [
+      {
+        descriptorId: 'd-wc-tl',
+        version: '1.0.0',
+        name: 'Football Guided',
+        supportedFormats: ['round-robin'],
+        defaults: {},
+        winCondition: football.winCondition,
+        tableLayouts: football.tableLayouts,
+        fieldPolicies: {
+          winCondition: { permission: { kind: 'replaced' }, mutationClass: 'requires_rebuild' },
+          tableLayouts: { permission: { kind: 'replaced' }, mutationClass: 'safe' },
+        },
+      },
+    ] as const;
+
+    render(
+      withIntl(
+        <TournamentSetupWizard
+          disciplines={discipline}
+          onSubmit={(request) => submitted.push(request)}
+        />,
+      ),
+    );
+    clickContinue();
+    fillIdentityStep('Copa Guided');
+    clickContinue();
+
+    const summaryTable = document.querySelector('.cl-rule-summary-table');
+    expect(summaryTable?.textContent).toContain('Highest goals at full time');
+    expect(summaryTable?.textContent).toContain('Top Scorers, Assists, Cards');
+
+    const rulesDisclosure = openDisclosure('wizard-rules-disclosure');
+    expect(rulesDisclosure.textContent).not.toContain('no supported editor');
+
+    const modeSelect = document
+      .getElementById('wizard-ruleset-winCondition-mode')
+      ?.parentElement?.querySelector('select') as HTMLSelectElement;
+    fireEvent.change(modeSelect, { target: { value: 'target' } });
+    fireEvent.change(screen.getByLabelText('Target'), { target: { value: '5' } });
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include table: Cards' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move up: Assists' }));
+
+    expect(rulesDisclosure.textContent).toContain('2 changes');
+    clickContinue();
+    fireEvent.click(screen.getByRole('button', { name: 'Create tournament' }));
+
+    const ruleOverrides = (submitted[0] as { ruleOverrides?: Record<string, unknown> })
+      .ruleOverrides;
+    expect(ruleOverrides?.winCondition).toEqual(
+      winConditionScript('football-win-condition', { unit: 'goals', target: 5 }),
+    );
+    expect((ruleOverrides?.tableLayouts as Array<{ code: string }>).map((t) => t.code)).toEqual([
+      'assists',
+      'top-scorers',
+    ]);
   });
 });
 

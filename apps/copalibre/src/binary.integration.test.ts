@@ -131,8 +131,8 @@ describeIfBuilt('packaged binary parity with node dist/main.js (integration)', (
   it('init writes the same compose file and .env, and a structurally equivalent marker', async () => {
     await withTemporaryDirectory(async (nodeDirectory) => {
       await withTemporaryDirectory(async (binaryDirectory) => {
-        const node = await runNode(['init'], nodeDirectory);
-        const binary = await runBinary(['init'], binaryDirectory);
+        const node = await runNode(['init', '--skip-preflight'], nodeDirectory);
+        const binary = await runBinary(['init', '--skip-preflight'], binaryDirectory);
         expect(binary.code).toBe(node.code);
         expect(binary.code).toBe(0);
 

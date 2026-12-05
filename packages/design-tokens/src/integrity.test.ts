@@ -106,7 +106,7 @@ describe('raw colour', () => {
 
   it('accepts color-mix over a declared token, which is how a scrim stays in the palette', () => {
     const source =
-      '.x { background: color-mix(in srgb, var(--cl-color-ink-950) 65%, transparent); }';
+      '.x { background: color-mix(in oklch, var(--cl-color-ink-950) 65%, transparent); }';
 
     expect(checkFile('a.css', source, declared)).toEqual([]);
   });
@@ -161,7 +161,7 @@ describe('invisible text', () => {
     const source = [
       '<style>',
       '  .cl-gold-medal {',
-      '    background: linear-gradient(135deg, var(--cl-state-upcoming), var(--cl-state-upcoming));',
+      '    background: linear-gradient(135deg in oklch, var(--cl-state-upcoming), var(--cl-state-upcoming));',
       '    color: var(--cl-state-upcoming);',
       '  }',
       '</style>',
@@ -178,7 +178,7 @@ describe('invisible text', () => {
     const source = [
       '<style>',
       '  .cl-gold-medal {',
-      '    background: linear-gradient(135deg, var(--cl-state-upcoming), var(--cl-color-amber-800));',
+      '    background: linear-gradient(135deg in oklch, var(--cl-state-upcoming), var(--cl-color-amber-800));',
       '    color: var(--cl-color-ink-950);',
       '  }',
       '</style>',
@@ -189,7 +189,7 @@ describe('invisible text', () => {
 
   it('accepts text over a color-mix of the same token, which is a scrim not the same paint', () => {
     const source =
-      '.x { background: color-mix(in srgb, var(--cl-text-primary) 10%, transparent); color: var(--cl-text-primary); }';
+      '.x { background: color-mix(in oklch, var(--cl-text-primary) 10%, transparent); color: var(--cl-text-primary); }';
 
     expect(checkFile('a.css', source, declared)).toEqual([]);
   });
@@ -379,6 +379,164 @@ describe('the exception registry', () => {
         why: 'The chroma key a vision mixer cuts against; not a product colour.',
       },
     ]);
+  });
+});
+
+describe('OKLCH color interpolation', () => {
+  it.each([
+    [
+      'linear-gradient with direction',
+      '.x { background: linear-gradient(to right, var(--cl-surface-panel), transparent); }',
+      'linear-gradient(to right)',
+    ],
+    [
+      'linear-gradient without explicit direction',
+      '.x { background: linear-gradient(var(--cl-surface-panel), transparent); }',
+      'linear-gradient(var(--cl-surface-panel))',
+    ],
+    [
+      'radial-gradient',
+      '.x { background: radial-gradient(circle, var(--cl-surface-panel), transparent); }',
+      'radial-gradient(circle)',
+    ],
+    [
+      'conic-gradient',
+      '.x { background: conic-gradient(from 90deg, var(--cl-surface-panel), transparent); }',
+      'conic-gradient(from 90deg)',
+    ],
+    [
+      'repeating-linear-gradient',
+      '.x { background: repeating-linear-gradient(45deg, var(--cl-surface-panel) 0 4px, transparent 4px 8px); }',
+      'repeating-linear-gradient(45deg)',
+    ],
+    [
+      'gradient containing nested oklch color-mix after first comma',
+      '.x { background: linear-gradient(to right, color-mix(in oklch, var(--cl-primary) 20%, transparent), transparent); }',
+      'linear-gradient(to right)',
+    ],
+  ])('rejects %s without in oklch', (_label, source, detail) => {
+    expect(checkFile('a.css', source, declared)).toEqual([
+      { file: 'a.css', line: 1, kind: 'non-oklch-gradient', detail },
+    ]);
+  });
+
+  it('rejects multiline gradients without in oklch and reports the start line', () => {
+    const source = [
+      '.x {',
+      '  background: radial-gradient(',
+      '    120% 80% at 50% 0%,',
+      '    var(--cl-surface-chrome),',
+      '    transparent 70%',
+      '  );',
+      '}',
+    ].join('\n');
+
+    expect(checkFile('a.css', source, declared)).toEqual([
+      {
+        file: 'a.css',
+        line: 2,
+        kind: 'non-oklch-gradient',
+        detail: 'radial-gradient(120% 80% at 50% 0%)',
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      'single-line linear-gradient in oklch',
+      '.x { background: linear-gradient(to right in oklch, var(--cl-surface-panel), transparent); }',
+    ],
+    [
+      'directionless linear-gradient in oklch',
+      '.x { background: linear-gradient(in oklch, var(--cl-surface-panel), transparent); }',
+    ],
+    [
+      'gradient with hue interpolation modifier',
+      '.x { background: linear-gradient(45deg in oklch shorter hue, var(--cl-primary), transparent); }',
+    ],
+    [
+      'radial-gradient with size/position in oklch',
+      '.x { background: radial-gradient(120% 80% at 50% 0% in oklch, var(--cl-surface-chrome), transparent); }',
+    ],
+    [
+      'multiline gradient in oklch inside Astro style block',
+      [
+        '<style>',
+        '  .x {',
+        '    background: repeating-linear-gradient(',
+        '      90deg in oklch,',
+        '      transparent 0 10px,',
+        '      var(--cl-surface-panel) 10px 20px',
+        '    );',
+        '  }',
+        '</style>',
+      ].join('\n'),
+    ],
+    [
+      'comments containing legacy gradients',
+      '/* linear-gradient(to right, red, blue) */\n.x { color: var(--cl-text-primary); }',
+    ],
+  ])('accepts %s', (_label, source) => {
+    const file = source.includes('<style>') ? 'a.astro' : 'a.css';
+    expect(checkFile(file, source, declared)).toEqual([]);
+  });
+
+  it.each([
+    [
+      'in srgb',
+      '.x { background: color-mix(in srgb, var(--cl-primary) 15%, transparent); }',
+      'color-mix(in srgb)',
+    ],
+    [
+      'in hsl',
+      '.x { background: color-mix(in hsl, var(--cl-primary) 15%, transparent); }',
+      'color-mix(in hsl)',
+    ],
+    [
+      'multiline in srgb inside TSX',
+      [
+        'const css = `',
+        '  .x {',
+        '    background: color-mix(',
+        '      in srgb,',
+        '      var(--cl-primary) 15%,',
+        '      transparent',
+        '    );',
+        '  }',
+        '`;',
+      ].join('\n'),
+      'color-mix(in srgb)',
+    ],
+  ])('rejects color-mix %s', (_label, source, detail) => {
+    const file = source.includes('const css') ? 'a.tsx' : 'a.css';
+    const expectedLine = source.includes('const css') ? 3 : 1;
+    expect(checkFile(file, source, declared)).toEqual([
+      { file, line: expectedLine, kind: 'non-oklch-color-mix', detail },
+    ]);
+  });
+
+  it.each([
+    '.x { background: color-mix(in oklch, var(--cl-primary) 15%, transparent); }',
+    '.x { background: color-mix(in oklch shorter hue, var(--cl-primary) 15%, transparent); }',
+    '.x { background: color-mix(in oklch longer hue, var(--cl-primary) 15%, transparent); }',
+    '/* color-mix(in srgb, red 50%, blue) */',
+  ])('accepts valid color-mix: %s', (source) => {
+    expect(checkFile('a.css', source, declared)).toEqual([]);
+  });
+
+  it('formats non-oklch findings clearly', () => {
+    const hits = checkFile(
+      'a.css',
+      '.x { background: linear-gradient(to right, var(--cl-primary), transparent); color: color-mix(in srgb, var(--cl-text-primary) 50%, transparent); }',
+      declared,
+    );
+
+    expect(formatIntegrityHits(hits)).toBe(
+      [
+        'a.css:1  gradient omits OKLCH interpolation (use "in oklch"): linear-gradient(to right)',
+        'a.css:1  color-mix omits OKLCH interpolation (use "in oklch"): color-mix(in srgb)',
+      ].join('\n'),
+    );
   });
 });
 

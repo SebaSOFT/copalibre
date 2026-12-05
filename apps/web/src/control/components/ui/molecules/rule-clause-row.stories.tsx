@@ -7,6 +7,11 @@ import {
   type HookVocabularyEntry,
   type RuleClauseDraft,
 } from '../../../lib/rule-canvas.js';
+import {
+  formatVocabularyHint,
+  formatVocabularyLabel,
+  formatVocabularyParamLabel,
+} from '../../../lib/rule-vocabulary-labels.js';
 import { StoryMatrix } from '../story-matrix.js';
 import { RuleClauseRow } from './rule-clause-row.js';
 
@@ -90,6 +95,9 @@ export const Playground: Story = {
         canMoveUp={false}
         clause={clause}
         expressionPlaceholder={EXPRESSION_PLACEHOLDER}
+        formatEntryHint={(entry) => formatVocabularyHint(intl, entry)}
+        formatEntryLabel={(entry) => formatVocabularyLabel(intl, entry)}
+        formatParamLabel={(entry, param) => formatVocabularyParamLabel(intl, entry, param)}
         moveDownLabel={intl.formatMessage(messages.wizardRuleMoveActionDown)}
         moveUpLabel={intl.formatMessage(messages.wizardRuleMoveActionUp)}
         onMoveDown={() => undefined}

@@ -512,3 +512,17 @@ The `/help/cli/` updating page SHALL give, in every supported interface language
 
 - **WHEN** an operator needs to return to the previous release after the upgrade
 - **THEN** the page gives the way back while the PostgreSQL 17 volume still exists (the kept Compose file and `.env`) and after the upgrade removed it (restoring the pre-upgrade backup packet into the previous release), with the commands for each
+
+### Requirement: Root AGENTS.md uses progressive disclosure under 15 KB
+The repository's root `AGENTS.md` SHALL stay under 15 KB so agent context injection never truncates mandatory working rules, while delegating detailed UI/Storybook, architecture/contracts, and CI/release reference guides to `docs/agents/*.md` linked from both `AGENTS.md` and `README.md`.
+
+#### Scenario: Root AGENTS.md fits within context budget and links deep-dive guides
+- **WHEN** an agent or contributor reads `AGENTS.md`
+- **THEN** the file size is under 15 KB, retains all mandatory working rules, communication rules, pre-push CI parity checks, and core commands, and links to `docs/agents/ui-and-storybook.md`, `docs/agents/architecture-and-contracts.md`, and `docs/agents/ci-and-release.md`.
+
+### Requirement: README.md and CHANGELOG.md follow OSS documentation standards
+`README.md` SHALL provide a scannable OSS structure (header with badges, collapsible Table of Contents, deduplicated Getting Started with accurate Node.js 26 prerequisites, categorized Documentation covering every living `docs/` file, Security, Contributing, and License), and `CHANGELOG.md` SHALL follow Keep a Changelog 1.1.0 with an `[Unreleased]` section tracking changes since the latest tagged release.
+
+#### Scenario: README doc-link and route guards pass after restructuring
+- **WHEN** `node scripts/check-readme-doc-links.mjs` and `node scripts/check-doc-routes.mjs` run
+- **THEN** every living file under `docs/` (including `docs/agents/*.md`) is reachable from `README.md` and every referenced `/help/` route is valid.

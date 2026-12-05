@@ -55,6 +55,112 @@ const disciplineWithRulesetFieldFixture = [
   },
 ];
 
+/** Declares all four series.* ruleset override policies with no defaults.series. */
+const disciplineWithSeriesRulesetFixture = [
+  {
+    descriptorId: 'football.default',
+    version: '1.0.0',
+    name: 'Futbol',
+    supportedFormats: ['round-robin'],
+    defaults: {},
+    fieldPolicies: {
+      'series.span': { permission: { kind: 'replaced' }, mutationClass: 'requires_rebuild' },
+      'series.resolutionClass': {
+        permission: { kind: 'replaced' },
+        mutationClass: 'blocked_after_results',
+      },
+      'series.neutralGround': {
+        permission: { kind: 'replaced' },
+        mutationClass: 'requires_rebuild',
+      },
+      'series.standingsAccounting': {
+        permission: { kind: 'replaced' },
+        mutationClass: 'requires_rebuild',
+      },
+    },
+  },
+];
+
+/** Declares winCondition and tableLayouts policies with descriptor-level baselines. */
+const disciplineWithWinConditionAndTableLayoutsFixture = [
+  {
+    descriptorId: 'football.default',
+    version: '1.0.0',
+    name: 'Futbol',
+    supportedFormats: ['round-robin'],
+    defaults: {},
+    winCondition: {
+      id: 'football-win-condition',
+      rules: [
+        {
+          id: 'close-match-rule',
+          type: 'simple_rule',
+          options: {},
+          conditions: [],
+          actions: [
+            {
+              id: 'close-match',
+              type: 'winMatch',
+              options: {},
+              params: [
+                { id: 'unit', name: 'unit', type: 'simple_string', value: 'goals', options: {} },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    tableLayouts: [
+      {
+        code: 'top-scorers',
+        target: 'player-ranking',
+        label: { en: 'Top Scorers', es: 'Goleadores' },
+        entityGranularity: 'person',
+        defaultSort: [{ columnCode: 'goals', direction: 'desc' }],
+        columns: [
+          {
+            code: 'player',
+            header: { en: 'Player', es: 'Jugador' },
+            source: { kind: 'actor-name' },
+            format: 'text',
+          },
+          {
+            code: 'goals',
+            header: { en: 'Goals', es: 'Goles' },
+            source: { kind: 'collector', code: 'goals-for' },
+            format: 'number',
+          },
+        ],
+      },
+      {
+        code: 'cards',
+        target: 'player-ranking',
+        label: { en: 'Cards', es: 'Tarjetas' },
+        entityGranularity: 'person',
+        defaultSort: [{ columnCode: 'red-cards', direction: 'desc' }],
+        columns: [
+          {
+            code: 'red-cards',
+            header: { en: 'Red cards', es: 'Tarjetas rojas' },
+            source: { kind: 'collector', code: 'red-cards' },
+            format: 'number',
+          },
+          {
+            code: 'yellow-cards',
+            header: { en: 'Yellow cards', es: 'Tarjetas amarillas' },
+            source: { kind: 'collector', code: 'yellow-cards' },
+            format: 'number',
+          },
+        ],
+      },
+    ],
+    fieldPolicies: {
+      winCondition: { permission: { kind: 'replaced' }, mutationClass: 'requires_rebuild' },
+      tableLayouts: { permission: { kind: 'replaced' }, mutationClass: 'safe' },
+    },
+  },
+];
+
 const hookVocabularyFixture = {
   hooks: ['event.recorded'],
   entries: [
@@ -377,11 +483,15 @@ test('creates a tournament from the control authoring wizard', async ({ page }) 
   await advancedDrawer.locator('summary').click();
   await page.getByRole('button', { name: '+ Nueva regla' }).click();
   await page.getByRole('button', { name: '+ Agregar acción' }).click();
-  await page.getByLabel('Acción', { exact: true }).selectOption('notify');
-  await page.getByLabel('Notification title').fill('Actualización del partido');
-  await page.getByLabel('Notification message').fill('{{ event.definitionCode }}');
+  const actionSelect = page.getByLabel('Acción', { exact: true });
+  await expect(actionSelect.locator('option[value="notify"]')).toHaveText('Enviar notificación');
+  await actionSelect.selectOption('notify');
+  await page.getByLabel('Título de la notificación').fill('Actualización del partido');
+  await page.getByLabel('Mensaje de la notificación').fill('{{ event.definitionCode }}');
 
-  await expect(page.getByText('Siempre → Notify: Actualización del partido').first()).toBeVisible();
+  await expect(
+    page.getByText('Siempre → Notificar: Actualización del partido').first(),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Continuar' }).click();
 
   // Step 4: Registration & review
@@ -473,6 +583,152 @@ test('sets a discipline-declared rule field during creation, beyond format/regis
         method: 'POST',
         body: expect.objectContaining({
           ruleOverrides: { 'scoring.pointsPerWin': 4 },
+        }),
+      }),
+    );
+});
+
+test('renders typed controls for series.* ruleset overrides without defaults and persists them on creation', async ({
+  page,
+}) => {
+  await mockControlApi(page, { disciplines: disciplineWithSeriesRulesetFixture });
+  const target = '/control/liga-mendocina/tournaments/new';
+  await seedLoginTransaction(page, target);
+  await page.goto(loginCallbackUrl());
+  await page.waitForURL(`**${target}`);
+
+  await continueFromStep1(page);
+  await fillIdentityStep(page, 'Copa Series');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+
+  const rulesDisclosure = page.getByTestId('wizard-rules-disclosure');
+  await expect(rulesDisclosure).not.toHaveAttribute('open', '');
+  await rulesDisclosure.locator('summary').click();
+
+  await expect(rulesDisclosure).toContainText('Otras reglas');
+  await expect(
+    rulesDisclosure.getByText('Este tipo de valor no tiene un editor compatible.'),
+  ).toHaveCount(0);
+
+  const spanInput = rulesDisclosure.getByLabel('Partidos por serie');
+  await expect(spanInput).toHaveAttribute('type', 'number');
+  await expect(spanInput).toHaveAttribute('min', '2');
+  await spanInput.fill('3');
+
+  const resolutionSelect = rulesDisclosure.getByLabel('Se define por');
+  await expect(resolutionSelect.locator('option')).toHaveText([
+    'Seleccionar…',
+    'Al mejor de',
+    'Resultado global',
+    'Puntos por partido',
+  ]);
+  await resolutionSelect.selectOption('best-of');
+
+  await rulesDisclosure.getByLabel('Cancha neutral').check();
+
+  const accountingSelect = rulesDisclosure.getByLabel('Cuenta para la tabla de posiciones como');
+  await expect(accountingSelect.locator('option')).toHaveText([
+    'Seleccionar…',
+    'Por serie',
+    'Por partido',
+  ]);
+  await accountingSelect.selectOption('series');
+
+  await expect(rulesDisclosure).toContainText('4 cambios');
+  const rulesSummary = page.locator('.cl-rule-summary-table');
+  await expect(rulesSummary).toContainText('Al mejor de');
+  await expect(rulesSummary).toContainText('Por serie');
+
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Crear torneo' }).click();
+
+  await expect(page.getByText('Torneo creado: copa-series')).toBeVisible();
+  await expect
+    .poll(() => capturedRequests(page))
+    .toContainEqual(
+      expect.objectContaining({
+        url: '/api/organizations/liga-mendocina/tournaments',
+        method: 'POST',
+        body: expect.objectContaining({
+          ruleOverrides: {
+            'series.span': 3,
+            'series.resolutionClass': 'best-of',
+            'series.neutralGround': true,
+            'series.standingsAccounting': 'series',
+          },
+        }),
+      }),
+    );
+});
+
+test('renders guided winCondition and tableLayouts controls in Step 3 Otras reglas and persists valid overrides', async ({
+  page,
+}) => {
+  await mockControlApi(page, { disciplines: disciplineWithWinConditionAndTableLayoutsFixture });
+  const target = '/control/liga-mendocina/tournaments/new';
+  await seedLoginTransaction(page, target);
+  await page.goto(loginCallbackUrl());
+  await page.waitForURL(`**${target}`);
+
+  await continueFromStep1(page);
+  await fillIdentityStep(page, 'Copa Tablas', { alias: 'copa-tablas' });
+  await page.getByRole('button', { name: 'Continuar' }).click();
+
+  const rulesSummary = page.locator('.cl-rule-summary-table');
+  await expect(rulesSummary).toContainText('Mayor cantidad de goals al finalizar');
+  await expect(rulesSummary).toContainText('Goleadores, Tarjetas');
+
+  const rulesDisclosure = page.getByTestId('wizard-rules-disclosure');
+  await rulesDisclosure.locator('summary').click();
+  await expect(rulesDisclosure).toContainText('Otras reglas');
+  await expect(
+    rulesDisclosure.getByText('Este tipo de valor no tiene un editor compatible.'),
+  ).toHaveCount(0);
+
+  await rulesDisclosure.getByLabel('Modo de victoria').selectOption('target');
+  await rulesDisclosure.getByLabel('Objetivo').fill('3');
+  await rulesDisclosure.getByRole('checkbox', { name: 'Incluir tabla: Tarjetas' }).uncheck();
+  await rulesDisclosure
+    .getByLabel('Columna de orden predeterminada')
+    .first()
+    .selectOption('player');
+
+  await expect(rulesDisclosure).toContainText('2 cambios');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Crear torneo' }).click();
+
+  await expect(page.getByText('Torneo creado: copa-tablas')).toBeVisible();
+  await expect
+    .poll(() => capturedRequests(page))
+    .toContainEqual(
+      expect.objectContaining({
+        url: '/api/organizations/liga-mendocina/tournaments',
+        method: 'POST',
+        body: expect.objectContaining({
+          ruleOverrides: {
+            winCondition: expect.objectContaining({
+              id: 'football-win-condition',
+              rules: [
+                expect.objectContaining({
+                  actions: [
+                    expect.objectContaining({
+                      type: 'winMatch',
+                      params: expect.arrayContaining([
+                        expect.objectContaining({ name: 'unit', value: 'goals' }),
+                        expect.objectContaining({ name: 'target', value: 3 }),
+                      ]),
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            tableLayouts: [
+              expect.objectContaining({
+                code: 'top-scorers',
+                defaultSort: [{ columnCode: 'player', direction: 'desc' }],
+              }),
+            ],
+          },
         }),
       }),
     );
@@ -809,8 +1065,8 @@ test('shows a named backend rule refusal without replacing it with a generic err
   await page.getByRole('button', { name: '+ Nueva regla' }).click();
   await page.getByRole('button', { name: '+ Agregar acción' }).click();
   await page.getByLabel('Acción', { exact: true }).selectOption('notify');
-  await page.getByLabel('Notification title').fill('Actualización');
-  await page.getByLabel('Notification message').fill('Evento');
+  await page.getByLabel('Título de la notificación').fill('Actualización');
+  await page.getByLabel('Mensaje de la notificación').fill('Evento');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Crear torneo' }).click();
 
@@ -1086,14 +1342,17 @@ for (const viewport of [
     await page.getByRole('button', { name: '+ Agregar acción' }).click();
     const actionSelects = page.getByLabel('Acción', { exact: true });
     await actionSelects.nth(0).selectOption('notify');
-    await page.getByLabel('Notification title').fill('Expulsión');
-    await page.getByLabel('Notification message').fill('Minuto 80');
+    await expect(actionSelects.nth(0).locator('option[value="notify"]')).toHaveText(
+      'Enviar notificación',
+    );
+    await page.getByLabel('Título de la notificación').fill('Expulsión');
+    await page.getByLabel('Mensaje de la notificación').fill('Minuto 80');
     await actionSelects.nth(1).selectOption('audit');
     await page.getByRole('button', { name: 'Mover acción hacia arriba' }).nth(1).click();
 
     await expect(
       page
-        .getByText('evento es roja Y minuto >= 80 → Registrar auditoría; Notify: Expulsión')
+        .getByText('evento es roja Y minuto >= 80 → Registrar auditoría; Notificar: Expulsión')
         .first(),
     ).toBeVisible();
 

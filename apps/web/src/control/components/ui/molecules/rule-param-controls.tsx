@@ -21,12 +21,14 @@ export interface RuleParamControlsProps {
   readonly selectPlaceholder: string;
   readonly optionsLabel: string;
   readonly expressionPlaceholder?: string;
+  readonly formatParamLabel?: (parameter: RegistryParameterDefinition) => string;
   readonly disabled?: boolean;
   readonly invalid?: boolean;
 }
 
 function renderParameterControl({
   id,
+  label,
   parameter,
   value,
   selectPlaceholder,
@@ -36,6 +38,7 @@ function renderParameterControl({
   onChange,
 }: {
   readonly id: string;
+  readonly label: string;
   readonly parameter: RegistryParameterDefinition;
   readonly value: string;
   readonly selectPlaceholder: string;
@@ -44,7 +47,6 @@ function renderParameterControl({
   readonly invalid: boolean;
   readonly onChange: (nextValue: string) => void;
 }): React.JSX.Element {
-  const label = parameter.description || parameter.name;
   const choices = parameter.valueSchema['enum'];
   const missingRequired = invalid && parameter.required && value.trim() === '';
   if (Array.isArray(choices)) {
@@ -111,6 +113,7 @@ export function RuleParamControls({
   selectPlaceholder,
   optionsLabel,
   expressionPlaceholder,
+  formatParamLabel,
   disabled = false,
   invalid = false,
 }: RuleParamControlsProps): React.JSX.Element | null {
@@ -126,12 +129,13 @@ export function RuleParamControls({
       {parameters.map((parameter) => {
         const key = parameterValueKey(kind, entry.type, parameter.name);
         const id = `${idPrefix}-${parameter.name}`;
-        const label = parameter.description || parameter.name;
+        const label = formatParamLabel?.(parameter) ?? (parameter.description || parameter.name);
         return (
           <div className="cl-rule-param" key={key}>
             <Field id={id} label={label} required={!disabled && parameter.required}>
               {renderParameterControl({
                 id,
+                label,
                 parameter,
                 value: values[key] ?? '',
                 selectPlaceholder,

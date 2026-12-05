@@ -5,6 +5,7 @@ import {
   generatePreviewEntrants,
   generatePreviewMatches,
   generatePreviewNames,
+  groupLetter,
   groupSlotCounts,
   isIllustrativePreview,
   mapFixtureGraphToCanvasMatches,
@@ -261,6 +262,15 @@ describe('wizard-preview', () => {
         { kind: 'winner-of', matchId: 'M-1' },
         { kind: 'entrant', entrantId: 'preview-2' },
       ]);
+    });
+  });
+
+  describe('groupLetter', () => {
+    it('formats zero-based indices as alphabetical group labels', () => {
+      expect(groupLetter(0)).toBe('A');
+      expect(groupLetter(3)).toBe('D');
+      expect(groupLetter(25)).toBe('Z');
+      expect(groupLetter(26)).toBe('AA');
     });
   });
 });

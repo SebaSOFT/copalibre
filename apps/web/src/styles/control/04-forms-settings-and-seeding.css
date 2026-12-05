@@ -167,6 +167,10 @@ input[type='checkbox'].cl-checkbox:focus-visible {
   max-inline-size: 26rem;
 }
 
+.cl-ruleset__value--wide {
+  max-inline-size: 42rem;
+}
+
 .cl-ruleset__add {
   display: flex;
   flex-wrap: wrap;

@@ -505,13 +505,13 @@ describe('the CSS output', () => {
     for (const [name, tone] of Object.entries(BADGE_TONES)) {
       expect(css).toContain(`--cl-badge-${name}-color: var(--cl-${tone.color});`);
       expect(css).toContain(
-        `--cl-badge-${name}-background: color-mix(in srgb, var(--cl-badge-${name}-color) 15%, transparent);`,
+        `--cl-badge-${name}-background: color-mix(in oklch, var(--cl-badge-${name}-color) 15%, transparent);`,
       );
       expect(css).toContain(`.cl-badge--${name} {`);
       expect(css).toContain(`color: var(--cl-badge-${name}-color);`);
     }
     expect(css).toContain(
-      '--cl-badge-verified-background: color-mix(in srgb, var(--cl-state-positive) 15%, transparent);',
+      '--cl-badge-verified-background: color-mix(in oklch, var(--cl-state-positive) 15%, transparent);',
     );
   });
 
@@ -535,7 +535,7 @@ describe('the CSS output', () => {
     );
     for (const name of ['final', 'positive', 'verified']) {
       expect(css).toContain(
-        `--cl-badge-${name}-background: color-mix(in srgb, var(--cl-state-positive) 15%, var(--cl-surface-panel));`,
+        `--cl-badge-${name}-background: color-mix(in oklch, var(--cl-state-positive) 15%, var(--cl-surface-panel));`,
       );
       expect(css).toContain(`.cl-badge--${name} { background: var(--cl-badge-${name}-background,`);
     }
@@ -967,11 +967,11 @@ describe('the CSS output', () => {
 
   it('declares the ambient cyan glow token and tactical grid utility', () => {
     expect(css).toContain(
-      '--cl-glow-cyan: 0 0 20px color-mix(in srgb, var(--cl-primary) 40%, transparent);',
+      '--cl-glow-cyan: 0 0 20px color-mix(in oklch, var(--cl-primary) 40%, transparent);',
     );
     expect(css).toContain('.cl-tactical-grid {');
     expect(css).toContain(
-      'linear-gradient(to right, color-mix(in srgb, var(--cl-primary) 6%, transparent) 1px, transparent 1px)',
+      'linear-gradient(to right in oklch, color-mix(in oklch, var(--cl-primary) 6%, transparent) 1px, transparent 1px)',
     );
     expect(css).toContain('background-size: var(--cl-space-6) var(--cl-space-8);');
   });
@@ -1414,7 +1414,7 @@ describe('public table and pill treatments', () => {
 
   it('draws a column rule from a token on every column but the first', () => {
     expect(css).toMatch(
-      /--cl-table-column-rule: color-mix\(in srgb, var\(--cl-border-muted\) \d+%, transparent\)/,
+      /--cl-table-column-rule: color-mix\(in oklch, var\(--cl-border-muted\) \d+%, transparent\)/,
     );
     expect(css).toMatch(
       /\.cl-table th \+ th,\n\.cl-table td \+ td \{[^}]*border-inline-start: 1px solid var\(--cl-table-column-rule\)/,
@@ -1474,7 +1474,7 @@ describe('public table and pill treatments', () => {
         /\.cl-data-table--scroll, \.cl-table-scroll \{[^}]*var\(--cl-scroll-edge\)/,
       );
       expect(css).toMatch(
-        /--cl-scroll-edge: color-mix\(in srgb, var\(--cl-text-primary\) \d+%, transparent\)/,
+        /--cl-scroll-edge: color-mix\(in oklch, var\(--cl-text-primary\) \d+%, transparent\)/,
       );
     });
   });

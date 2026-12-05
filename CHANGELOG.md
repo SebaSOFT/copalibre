@@ -1,3 +1,38 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased](https://github.com/SebaSOFT/copalibre/compare/v2.0.6...develop)
+
+## [2.0.6](https://github.com/SebaSOFT/copalibre/compare/v2.0.5...v2.0.6) (2026-12-04)
+
+From 2.0.5, 2.0.1, or 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.
+
+### Upgrading
+
+- `copalibre upgrade` recognizes 2.0.5 installations ([#650](https://github.com/SebaSOFT/copalibre/pull/650)).
+
+### Added
+
+- Guided `winCondition` & Option A `tableLayouts` ruleset override editors across 8 locales ([#655](https://github.com/SebaSOFT/copalibre/pull/655)).
+- Typed `series.*` ruleset override editors (`series.span`, `series.resolutionClass`, `series.neutralGround`, `series.standingsAccounting`) and 8-locale formatting ([#654](https://github.com/SebaSOFT/copalibre/pull/654)).
+- Full 8-locale localization of `RuleCanvasEditor` built-in conditions, actions, parameter labels, and phrase summaries ([#653](https://github.com/SebaSOFT/copalibre/pull/653)).
+- Separated Upper/Lower bands, drop-source badges, and vertically centered Grand Final in double-elimination structure preview ([#652](https://github.com/SebaSOFT/copalibre/pull/652)).
+
+### Changed
+
+- Standardized all 34 CSS gradients and 69 `color-mix()` expressions on perceptually uniform `in oklch` interpolation with permanent CI integrity checks (`non-oklch-gradient`, `non-oklch-color-mix`) ([#657](https://github.com/SebaSOFT/copalibre/pull/657)).
+- Optimized multi-stage Docker build layer caching (manifest-first `COPY`, BuildKit cache mounts), pruned dev/test/story artifacts from `runtime`, and added `tini` as PID 1 ([#656](https://github.com/SebaSOFT/copalibre/pull/656)).
+- Optimized CLI build & release workflows (`cli-bundle` single-pass sharing, `yarn workspaces focus`, checksum-verified `COPALIBRE_NODE_CACHE_DIR`, exact transitive `paths:` filter) ([#658](https://github.com/SebaSOFT/copalibre/pull/658)) and shared `node_modules` caching across all 23 `ci.yml` jobs with Yarn HTTP retry hardening ([#659](https://github.com/SebaSOFT/copalibre/pull/659)).
+- Progressive-disclosure `AGENTS.md` refactor under 15 KB with topic guides under `docs/agents/` and OSS-structured `README.md` / `CHANGELOG.md` ([#660](https://github.com/SebaSOFT/copalibre/pull/660)).
+
+### Fixed
+
+- Fixed compact rules table overflow on narrow viewports and `[object Object]` rendering on mixed string/object tiebreakers ([#651](https://github.com/SebaSOFT/copalibre/pull/651)).
+
 ## [2.0.5](https://github.com/SebaSOFT/copalibre/compare/v2.0.1...v2.0.5) (2026-12-02)
 
 From 2.0.1 or 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.

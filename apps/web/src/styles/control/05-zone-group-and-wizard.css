@@ -480,6 +480,23 @@
   min-width: 0;
 }
 
+.cl-rule-clause__hint {
+  margin: 0;
+  color: var(--cl-text-secondary);
+  font-size: var(--cl-font-size-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.cl-select__content {
+  max-width: min(calc(100vw - 2rem), 32rem);
+}
+
+.cl-select__item {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .cl-rule-clause__readonly {
   display: inline-flex;
   align-items: center;

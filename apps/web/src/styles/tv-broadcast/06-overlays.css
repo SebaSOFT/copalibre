@@ -36,7 +36,7 @@
   color: var(--cl-text-primary);
   border-inline-start: 1vmin solid var(--tv-accent, var(--cl-state-live));
   /* Readable over bright footage without hiding it. */
-  box-shadow: 0 0.5vmin 3vmin color-mix(in srgb, var(--cl-color-ink-950) 45%, transparent);
+  box-shadow: 0 0.5vmin 3vmin color-mix(in oklch, var(--cl-color-ink-950) 45%, transparent);
 }
 
 .tv-overlay-bug__side {
@@ -87,7 +87,7 @@
   background: var(--cl-surface-panel);
   color: var(--cl-text-primary);
   border-inline-start: 1vmin solid var(--tv-accent, var(--cl-state-live));
-  box-shadow: 0 0.5vmin 3vmin color-mix(in srgb, var(--cl-color-ink-950) 45%, transparent);
+  box-shadow: 0 0.5vmin 3vmin color-mix(in oklch, var(--cl-color-ink-950) 45%, transparent);
 }
 
 .tv-lower-third__teams {

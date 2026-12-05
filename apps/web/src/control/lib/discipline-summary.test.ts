@@ -4,16 +4,18 @@ import {
   eventActorMessageKey,
   eventAffectsResult,
   fieldValueAt,
+  formatFieldLabel,
   formatFieldValue,
   formatSegmentDuration,
   mergeOverrides,
   observedFieldValue,
   ruleFieldSummaries,
+  withDescriptorDefaults,
   type DisciplineSummaryData,
 } from './discipline-summary.js';
 import { messages } from '../i18n/messages.en.js';
 import { CATALOGS } from '../i18n/ControlIntl.js';
-import type { EventDefinition, FieldPolicy } from '@copalibre/domain';
+import { footballDescriptor, type EventDefinition, type FieldPolicy } from '@copalibre/domain';
 
 const intl = createIntl(
   {
@@ -202,6 +204,76 @@ describe('formatFieldValue', () => {
       expect(formatFieldValue('free text', intl, 'registration.region')).toBe('free text');
       expect(formatFieldValue(3, intl, 'scoring.pointsPerWin')).toBe('3');
     });
+
+    it('formats series.resolutionClass in the active language and falls back for unknown codes', () => {
+      expect(formatFieldValue('best-of', intl, 'series.resolutionClass')).toBe('Best of');
+      expect(formatFieldValue('aggregate', intl, 'series.resolutionClass')).toBe('Aggregate');
+      expect(formatFieldValue('points-per-leg', intl, 'series.resolutionClass')).toBe(
+        'Points per leg',
+      );
+      expect(formatFieldValue('best-of', intlFor('es'), 'series.resolutionClass')).toBe(
+        'Al mejor de',
+      );
+      expect(formatFieldValue('aggregate', intlFor('es'), 'series.resolutionClass')).toBe(
+        'Resultado global',
+      );
+      expect(formatFieldValue('points-per-leg', intlFor('es'), 'series.resolutionClass')).toBe(
+        'Puntos por partido',
+      );
+      expect(formatFieldValue('custom-mode', intl, 'series.resolutionClass')).toBe('Custom mode');
+    });
+
+    it('formats series.standingsAccounting in the active language and falls back for unknown codes', () => {
+      expect(formatFieldValue('series', intl, 'series.standingsAccounting')).toBe('Per series');
+      expect(formatFieldValue('match', intl, 'series.standingsAccounting')).toBe('Per match');
+      expect(formatFieldValue('series', intlFor('es'), 'series.standingsAccounting')).toBe(
+        'Por serie',
+      );
+      expect(formatFieldValue('match', intlFor('es'), 'series.standingsAccounting')).toBe(
+        'Por partido',
+      );
+      expect(formatFieldValue('per-set', intl, 'series.standingsAccounting')).toBe('Per set');
+    });
+  });
+});
+
+describe('formatFieldLabel', () => {
+  const replaced = (): FieldPolicy => ({
+    permission: { kind: 'replaced' },
+    mutationClass: 'safe',
+  });
+
+  it('localizes the four series.* dot-paths when policy declares no custom label', () => {
+    expect(formatFieldLabel('series.span', replaced(), intl)).toBe('Matches per series');
+    expect(formatFieldLabel('series.resolutionClass', replaced(), intl)).toBe('Decided by');
+    expect(formatFieldLabel('series.neutralGround', replaced(), intl)).toBe('Neutral ground');
+    expect(formatFieldLabel('series.standingsAccounting', replaced(), intl)).toBe(
+      'Counts towards standings as',
+    );
+    expect(formatFieldLabel('series.span', replaced(), intlFor('es'))).toBe('Partidos por serie');
+    expect(formatFieldLabel('series.neutralGround', replaced(), intlFor('es'))).toBe(
+      'Cancha neutral',
+    );
+  });
+
+  it('prefers an author-declared policy label over the default catalogue label', () => {
+    const customPolicy: FieldPolicy = {
+      permission: { kind: 'replaced' },
+      mutationClass: 'safe',
+      label: { en: 'Series length', es: 'Largo de serie' },
+    };
+    expect(formatFieldLabel('series.span', customPolicy, intlFor('es'))).toBe('Largo de serie');
+  });
+
+  it('delegates non-series fields to domain policy resolution and returns dotPath when policy is missing', () => {
+    expect(formatFieldLabel('scoring.pointsPerWin', replaced(), intlFor('es'))).toBe(
+      'Puntos Por Victoria',
+    );
+    expect(formatFieldLabel('legacyField', undefined, intl)).toBe('legacyField');
+    const customLocaleIntl = createIntl({ locale: 'ja', messages: {} }, createIntlCache());
+    expect(formatFieldLabel('scoring.pointsPerWin', replaced(), customLocaleIntl)).toBe(
+      'Points Per Win',
+    );
   });
 });
 
@@ -377,6 +449,25 @@ describe('chooseControlKind', () => {
     expect(chooseControlKind(replaced(), 'ORB-1', 'identityRules.federationCode')).toBe('text');
   });
 
+  it('chooses typed controls for the four series.* fields with both undefined and populated values', () => {
+    expect(chooseControlKind(replaced(), undefined, 'series.span')).toBe('series-span');
+    expect(chooseControlKind(replaced(), 3, 'series.span')).toBe('series-span');
+    expect(chooseControlKind(replaced(), undefined, 'series.resolutionClass')).toBe(
+      'series-resolution-class',
+    );
+    expect(chooseControlKind(replaced(), 'best-of', 'series.resolutionClass')).toBe(
+      'series-resolution-class',
+    );
+    expect(chooseControlKind(replaced(), undefined, 'series.neutralGround')).toBe('checkbox');
+    expect(chooseControlKind(replaced(), true, 'series.neutralGround')).toBe('checkbox');
+    expect(chooseControlKind(replaced(), undefined, 'series.standingsAccounting')).toBe(
+      'series-standings-accounting',
+    );
+    expect(chooseControlKind(replaced(), 'series', 'series.standingsAccounting')).toBe(
+      'series-standings-accounting',
+    );
+  });
+
   it('chooses format-select for the format field regardless of its value type', () => {
     expect(chooseControlKind(replaced(), 'round-robin', 'format')).toBe('format-select');
   });
@@ -407,5 +498,41 @@ describe('chooseControlKind', () => {
       mutationClass: 'requires_rebuild',
     };
     expect(chooseControlKind(policy, { overtimeEnabled: false }, 'segments')).toBe('patch-object');
+  });
+
+  it('chooses win-condition and table-layouts for their replaced dotPaths', () => {
+    expect(chooseControlKind(replaced(), undefined, 'winCondition')).toBe('win-condition');
+    expect(chooseControlKind(replaced(), undefined, 'tableLayouts')).toBe('table-layouts');
+  });
+});
+
+describe('winCondition and tableLayouts summary formatting & descriptor defaults', () => {
+  it('resolves localized labels and formatted summaries for winCondition and tableLayouts', () => {
+    const football = footballDescriptor();
+    const policy: FieldPolicy = {
+      permission: { kind: 'replaced' },
+      mutationClass: 'requires_rebuild',
+    };
+
+    expect(formatFieldLabel('winCondition', policy, intl)).toBe('Win condition');
+    expect(formatFieldLabel('tableLayouts', policy, intl)).toBe('Table layouts');
+    expect(formatFieldLabel('winCondition', policy, intlFor('es'))).toBe('Condición de victoria');
+    expect(formatFieldLabel('tableLayouts', policy, intlFor('es'))).toBe('Tablas y rankings');
+
+    expect(formatFieldValue(football.winCondition, intl, 'winCondition')).toBe(
+      'Highest goals at full time',
+    );
+    expect(formatFieldValue(football.tableLayouts, intl, 'tableLayouts')).toBe(
+      'Top Scorers, Assists, Cards',
+    );
+
+    const defaults = withDescriptorDefaults(
+      { format: 'round-robin' },
+      football.winCondition,
+      football.tableLayouts,
+    );
+    expect(fieldValueAt(defaults, 'winCondition')).toEqual(football.winCondition);
+    expect(fieldValueAt(defaults, 'tableLayouts')).toEqual(football.tableLayouts);
+    expect(withDescriptorDefaults({ format: 'round-robin' })).toEqual({ format: 'round-robin' });
   });
 });

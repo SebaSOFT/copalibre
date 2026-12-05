@@ -210,7 +210,7 @@ const toastStyles = `
     border: 1px solid var(--cl-border-strong);
     background: var(--cl-surface-chrome);
     color: var(--cl-text-primary);
-    box-shadow: 0 12px 28px color-mix(in srgb, var(--cl-surface-base) 70%, transparent);
+    box-shadow: 0 12px 28px color-mix(in oklch, var(--cl-surface-base) 70%, transparent);
     pointer-events: auto;
     animation: cl-toast-enter var(--cl-motion-base) var(--cl-motion-easing);
     transition:

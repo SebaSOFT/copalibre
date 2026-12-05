@@ -14,3 +14,8 @@ Include the affected release or commit, the impact, reproduction steps and any r
 details. Avoid attaching credentials, tokens or real personal data.
 
 Maintainers read and handle private reports. No response or fix time is promised.
+
+## Security documentation
+
+- [`docs/security/README.md`](docs/security/README.md) — security release gate, static controls, findings, and exceptions
+- [`docs/security/incident-response.md`](docs/security/incident-response.md) — security alerts and response workflow

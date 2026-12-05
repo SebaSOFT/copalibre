@@ -16,10 +16,18 @@ import {
   updateAction,
   updateCondition,
   type HookScriptVocabulary,
+  type HookVocabularyEntry,
+  type RegistryParameterDefinition,
   type RuleCardDraft,
   type RuleClauseError,
   type RuleValidationLabels,
 } from '../../../lib/rule-canvas.js';
+import {
+  formatVocabularyHint,
+  formatVocabularyLabel,
+  formatVocabularyParamLabel,
+  formatVocabularyPhrase,
+} from '../../../lib/rule-vocabulary-labels.js';
 import { Alert } from '../atoms/alert.js';
 import { Badge } from '../atoms/badge.js';
 import { Button } from '../atoms/button.js';
@@ -91,11 +99,22 @@ export function RuleCanvasEditor({
   const actionEntries = entries.filter((entry) => entry.kind === 'action');
   const hooks = vocabHooks.length > 0 ? vocabHooks : [defaultHookFor(vocabulary)];
 
+  const formatEntryLabel = (entry: HookVocabularyEntry) => formatVocabularyLabel(intl, entry);
+  const formatEntryHint = (entry: HookVocabularyEntry) => formatVocabularyHint(intl, entry);
+  const formatParamLabel = (entry: HookVocabularyEntry, param: RegistryParameterDefinition) =>
+    formatVocabularyParamLabel(intl, entry, param);
+
   const sentenceLabels = {
     alwaysLabel: intl.formatMessage(messages.ruleCanvasAlwaysChip),
     andLabel: intl.formatMessage(messages.wizardRuleAnd),
     chooseActionLabel: intl.formatMessage(messages.wizardRuleChooseAction),
     chooseConditionLabel: intl.formatMessage(messages.ruleCanvasChooseCondition),
+    renderPhrase: (
+      kind: 'condition' | 'action',
+      type: string,
+      entry: HookVocabularyEntry | undefined,
+      clause: RuleCardDraft['conditions'][number],
+    ) => (entry === undefined ? type : formatVocabularyPhrase(intl, kind, entry, clause)),
   };
 
   if (rules.length === 0) {
@@ -294,6 +313,9 @@ export function RuleCanvasEditor({
                               clauseIndex,
                             )}
                             expressionPlaceholder={EXPRESSION_PLACEHOLDER}
+                            formatEntryHint={formatEntryHint}
+                            formatEntryLabel={formatEntryLabel}
+                            formatParamLabel={formatParamLabel}
                             idPrefix={`${idPrefix}-rule-${ruleIndex}-cond-${clauseIndex}`}
                             key={`${idPrefix}-rule-${ruleIndex}-cond-${clauseIndex}`}
                             kind="condition"
@@ -374,6 +396,9 @@ export function RuleCanvasEditor({
                             entries={actionEntries}
                             errorMessage={findClauseError(errors, ruleIndex, 'action', clauseIndex)}
                             expressionPlaceholder={EXPRESSION_PLACEHOLDER}
+                            formatEntryHint={formatEntryHint}
+                            formatEntryLabel={formatEntryLabel}
+                            formatParamLabel={formatParamLabel}
                             idPrefix={`${idPrefix}-rule-${ruleIndex}-act-${clauseIndex}`}
                             key={`${idPrefix}-rule-${ruleIndex}-act-${clauseIndex}`}
                             kind="action"

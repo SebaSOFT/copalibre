@@ -132,8 +132,47 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  cli-bundle:
+    name: Build CLI bundle
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - run: corepack enable
+      - id: setup-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: yarn
+      - name: Cache CLI node_modules
+        id: node-modules-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: cli-node-modules-${{ runner.os }}-node26-${{ hashFiles('yarn.lock', 'apps/copalibre/package.json', 'packages/*/package.json') }}
+      - name: Install CLI workspace dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        run: yarn workspaces focus @copalibre/copalibre
+      - run: yarn workspace @copalibre/copalibre run build
+      - run: yarn workspace @copalibre/copalibre run bundle
+
+      - name: Keep the compiled bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-bundle
+          path: |
+            apps/copalibre/dist
+            !apps/copalibre/dist/binaries
+          retention-days: 1
+          if-no-files-found: error
+
   cli:
     name: Build ${{ matrix.target }}
+    needs: cli-bundle
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -165,14 +204,33 @@ jobs:
           persist-credentials: false
 
       - run: corepack enable
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - id: setup-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: yarn
-      - run: yarn install --immutable
-      - run: yarn workspace @copalibre/copalibre run build
-      - run: yarn workspace @copalibre/copalibre run bundle
-      - run: yarn workspace @copalibre/copalibre run build:binary --target ${{ matrix.target }}
+      - name: Cache CLI node_modules
+        id: node-modules-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: cli-node-modules-${{ runner.os }}-node26-${{ hashFiles('yarn.lock', 'apps/copalibre/package.json', 'packages/*/package.json') }}
+      - name: Install CLI workspace dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        run: yarn workspaces focus @copalibre/copalibre
+      - name: Download compiled CLI bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-bundle
+          path: apps/copalibre/dist
+      - name: Cache Node.js SEA base archives
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/copalibre-node-cache
+          key: node-sea-${{ matrix.target }}-${{ steps.setup-node.outputs.node-version }}
+      - env:
+          COPALIBRE_NODE_CACHE_DIR: ${{ runner.temp }}/copalibre-node-cache
+        run: yarn workspace @copalibre/copalibre run build:binary --target ${{ matrix.target }}
 
       - name: Keep the binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -184,6 +242,7 @@ jobs:
 
   mcpb:
     name: Build MCPB bundle
+    needs: cli-bundle
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
@@ -193,13 +252,25 @@ jobs:
           persist-credentials: false
 
       - run: corepack enable
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - id: setup-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: yarn
-      - run: yarn install --immutable
-      - run: yarn workspace @copalibre/copalibre run build
-      - run: yarn workspace @copalibre/copalibre run bundle
+      - name: Cache CLI node_modules
+        id: node-modules-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: cli-node-modules-${{ runner.os }}-node26-${{ hashFiles('yarn.lock', 'apps/copalibre/package.json', 'packages/*/package.json') }}
+      - name: Install CLI workspace dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        run: yarn workspaces focus @copalibre/copalibre
+      - name: Download compiled CLI bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-bundle
+          path: apps/copalibre/dist
       - run: yarn workspace @copalibre/copalibre run build:mcpb
 
       - name: Keep the bundle
@@ -235,7 +306,8 @@ jobs:
           path: .release-tooling
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - id: setup-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
 

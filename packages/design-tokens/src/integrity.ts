@@ -18,7 +18,9 @@ export type IntegrityKind =
   | 'invisible-text'
   | 'font-size-in-px'
   | 'font-size-below-floor'
-  | 'non-token-breakpoint';
+  | 'non-token-breakpoint'
+  | 'non-oklch-gradient'
+  | 'non-oklch-color-mix';
 
 export interface IntegrityHit {
   readonly file: string;
@@ -32,7 +34,11 @@ interface IntegrityFinding {
   readonly line: number;
   readonly kind: Extract<
     IntegrityKind,
-    'font-size-in-px' | 'font-size-below-floor' | 'non-token-breakpoint'
+    | 'font-size-in-px'
+    | 'font-size-below-floor'
+    | 'non-token-breakpoint'
+    | 'non-oklch-gradient'
+    | 'non-oklch-color-mix'
   >;
   readonly detail: string;
 }
@@ -321,6 +327,78 @@ export function findNonTokenMediaWidths(file: string, source: string): readonly 
   return found;
 }
 
+const GRADIENT_CALL = /(?<![-\w])((?:repeating-)?(?:linear|radial|conic)-gradient)\(/gi;
+const COLOR_MIX_CALL = /(?<![-\w])color-mix\(/gi;
+const GRADIENT_OKLCH_PRELUDE = /\bin\s+oklch\b/i;
+const COLOR_MIX_OKLCH_PRELUDE =
+  /^in\s+oklch(?:\s+(?:shorter|longer|increasing|decreasing)\s+hue)?$/i;
+
+function extractFunctionPrelude(source: string, openParenIndex: number): string | undefined {
+  let depth = 1;
+  for (let i = openParenIndex + 1; i < source.length; i += 1) {
+    const ch = source[i];
+    if (ch === '(') {
+      depth += 1;
+    } else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0) return source.slice(openParenIndex + 1, i);
+    } else if (ch === ',' && depth === 1) {
+      return source.slice(openParenIndex + 1, i);
+    }
+  }
+  return undefined;
+}
+
+function scanInterpolationPattern(
+  clean: string,
+  pattern: RegExp,
+  kind: Extract<IntegrityKind, 'non-oklch-gradient' | 'non-oklch-color-mix'>,
+  isValidPrelude: (normalizedPrelude: string) => boolean,
+  label: (match: RegExpExecArray) => string,
+): IntegrityFinding[] {
+  const found: IntegrityFinding[] = [];
+  for (const match of clean.matchAll(pattern)) {
+    const openParen = match.index + match[0].length - 1;
+    const rawPrelude = extractFunctionPrelude(clean, openParen);
+    if (rawPrelude === undefined) continue;
+    const normalized = rawPrelude.trim().replace(/\s+/g, ' ');
+    if (isValidPrelude(normalized)) continue;
+    const line = clean.slice(0, match.index).split('\n').length;
+    found.push({ line, kind, detail: `${label(match)}(${normalized})` });
+  }
+  return found;
+}
+
+/**
+ * Gradients and color-mix() must interpolate in OKLCH so blends over dark ink
+ * surfaces stay perceptually crisp without sRGB muddy midpoints.
+ */
+export function findNonOklchColorInterpolations(
+  file: string,
+  source: string,
+): readonly IntegrityFinding[] {
+  const stylesheet = stylesheetSource(file, source);
+  if (stylesheet === undefined) return [];
+
+  const clean = stripComments(stylesheet);
+  return [
+    ...scanInterpolationPattern(
+      clean,
+      GRADIENT_CALL,
+      'non-oklch-gradient',
+      (prelude) => GRADIENT_OKLCH_PRELUDE.test(prelude),
+      (match) => match[1] ?? 'gradient',
+    ),
+    ...scanInterpolationPattern(
+      clean,
+      COLOR_MIX_CALL,
+      'non-oklch-color-mix',
+      (prelude) => COLOR_MIX_OKLCH_PRELUDE.test(prelude),
+      () => 'color-mix',
+    ),
+  ];
+}
+
 function isExcepted(
   exceptions: readonly RawColourException[],
   file: string,
@@ -408,6 +486,15 @@ export function checkFile(
     detail: hit.detail,
   }));
 
+  const colorInterpolations: IntegrityHit[] = findNonOklchColorInterpolations(file, source).map(
+    (hit) => ({
+      file,
+      line: hit.line,
+      kind: hit.kind,
+      detail: hit.detail,
+    }),
+  );
+
   return [
     ...undeclared,
     ...rawColours,
@@ -415,28 +502,26 @@ export function checkFile(
     ...invisibleText,
     ...typography,
     ...mediaWidths,
+    ...colorInterpolations,
   ].sort((a, b) => a.line - b.line);
 }
 
+const HIT_FORMATTERS: Record<IntegrityKind, (detail: string) => string> = {
+  'undeclared-token': (detail) => `references undeclared token ${detail}`,
+  'raw-colour': (detail) => `hardcodes ${detail}`,
+  'unsafe-motion': (detail) => `animates a layout property or every property: ${detail}`,
+  'invisible-text': (detail) => `paints text in its own background: ${detail}`,
+  'font-size-in-px': (detail) => `writes font-size in px: ${detail}`,
+  'font-size-below-floor': (detail) => `sets font-size below 0.75rem: ${detail}`,
+  'non-token-breakpoint': (detail) => `uses a non-token media width: ${detail}`,
+  'non-oklch-gradient': (detail) =>
+    `gradient omits OKLCH interpolation (use "in oklch"): ${detail}`,
+  'non-oklch-color-mix': (detail) =>
+    `color-mix omits OKLCH interpolation (use "in oklch"): ${detail}`,
+};
+
 export function formatIntegrityHits(hits: readonly IntegrityHit[]): string {
   return hits
-    .map(
-      (hit) =>
-        `${hit.file}:${hit.line}  ${
-          hit.kind === 'undeclared-token'
-            ? `references undeclared token ${hit.detail}`
-            : hit.kind === 'raw-colour'
-              ? `hardcodes ${hit.detail}`
-              : hit.kind === 'unsafe-motion'
-                ? `animates a layout property or every property: ${hit.detail}`
-                : hit.kind === 'invisible-text'
-                  ? `paints text in its own background: ${hit.detail}`
-                  : hit.kind === 'font-size-in-px'
-                    ? `writes font-size in px: ${hit.detail}`
-                    : hit.kind === 'font-size-below-floor'
-                      ? `sets font-size below 0.75rem: ${hit.detail}`
-                      : `uses a non-token media width: ${hit.detail}`
-        }`,
-    )
+    .map((hit) => `${hit.file}:${hit.line}  ${HIT_FORMATTERS[hit.kind](hit.detail)}`)
     .join('\n');
 }

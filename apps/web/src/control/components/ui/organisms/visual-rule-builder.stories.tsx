@@ -14,54 +14,125 @@ const STORY_VOCABULARY: HookScriptVocabulary = {
   entries: [
     {
       kind: 'condition',
-      type: 'event_is',
-      description: 'Event code matches',
-      phraseTemplate: 'event is {{code}}',
+      type: 'compare_two_numbers',
+      description: 'Compares two numbers',
+      phraseTemplate: '{{op1}} {{comp}} {{op2}}',
       authoring: {
         parameters: [
           {
-            name: 'code',
-            description: 'Event code',
+            name: 'op1',
+            description: 'Left operand',
             required: true,
-            parameterTypes: ['simple_select'],
+            parameterTypes: ['simple_number'],
+            allowExpression: true,
+            valueSchema: { type: 'number' },
+          },
+          {
+            name: 'comp',
+            description: 'Comparison operator',
+            required: true,
+            parameterTypes: ['comparator'],
             allowExpression: false,
-            valueSchema: { enum: ['goal', 'yellow_card', 'red_card'] },
+            valueSchema: { enum: ['=', '!=', '<', '<=', '>', '>='] },
+          },
+          {
+            name: 'op2',
+            description: 'Right operand',
+            required: true,
+            parameterTypes: ['simple_number'],
+            allowExpression: true,
+            valueSchema: { type: 'number' },
           },
         ],
       },
     },
     {
       kind: 'condition',
-      type: 'minute_after',
-      description: 'Match minute reached',
-      phraseTemplate: 'minute >= {{minute}}',
+      type: 'value_in_set',
+      description: 'Tests membership of the list declared in options.values',
+      phraseTemplate: '{{value}} is in the declared list',
       authoring: {
         parameters: [
           {
-            name: 'minute',
-            description: 'Minute',
+            name: 'value',
+            description: 'Value to find',
             required: true,
-            parameterTypes: ['simple_number'],
-            allowExpression: false,
-            valueSchema: { type: 'number', minimum: 0 },
+            parameterTypes: ['simple_string'],
+            allowExpression: true,
+            valueSchema: {},
+          },
+        ],
+        optionsSchema: {
+          type: 'object',
+          required: ['values'],
+          properties: { values: { type: 'array' } },
+          additionalProperties: false,
+        },
+      },
+    },
+    {
+      kind: 'condition',
+      type: 'value_exists',
+      description: 'Tests whether options.path was recorded at all',
+      phraseTemplate: '{{path}} was recorded',
+      authoring: {
+        parameters: [],
+        optionsSchema: {
+          type: 'object',
+          required: ['path'],
+          properties: { path: { type: 'string', minLength: 1 } },
+          additionalProperties: false,
+        },
+      },
+    },
+    {
+      kind: 'action',
+      type: 'notify',
+      description: 'Declares a notification',
+      phraseTemplate: 'Notify: {{title}}',
+      authoring: {
+        parameters: [
+          {
+            name: 'title',
+            description: 'Notification title',
+            required: true,
+            parameterTypes: ['simple_string'],
+            allowExpression: true,
+            valueSchema: { type: 'string', minLength: 1 },
+          },
+          {
+            name: 'message',
+            description: 'Notification message',
+            required: true,
+            parameterTypes: ['simple_string'],
+            allowExpression: true,
+            valueSchema: { type: 'string', minLength: 1 },
           },
         ],
       },
     },
     {
       kind: 'action',
-      type: 'notify',
-      description: 'Send notification',
-      phraseTemplate: 'Notify: {{title}}',
+      type: 'startTimer',
+      description: 'Declares a timer starting at the causing event',
+      phraseTemplate: 'Start timer {{timerId}} for {{durationSeconds}}s',
       authoring: {
         parameters: [
           {
-            name: 'title',
-            description: 'Title',
+            name: 'timerId',
+            description: 'Stable timer identifier',
             required: true,
             parameterTypes: ['simple_string'],
-            allowExpression: true,
+            allowExpression: false,
             valueSchema: { type: 'string', minLength: 1 },
+          },
+          {
+            name: 'durationSeconds',
+            description: 'Timer duration in seconds',
+            required: true,
+            parameterTypes: ['simple_number'],
+            allowExpression: true,
+            valueSchema: { type: 'number', exclusiveMinimum: 0 },
           },
         ],
       },
@@ -82,7 +153,10 @@ const SINGLE_RULE: readonly RuleCardDraft[] = [
     actions: [
       {
         type: 'notify',
-        values: { [parameterValueKey('action', 'notify', 'title')]: 'Match update' },
+        values: {
+          [parameterValueKey('action', 'notify', 'title')]: 'Match update',
+          [parameterValueKey('action', 'notify', 'message')]: 'Second half started',
+        },
         options: {},
       },
     ],
@@ -94,25 +168,35 @@ const MULTI_CLAUSE_RULES: readonly RuleCardDraft[] = [
     hook: 'event.recorded',
     conditions: [
       {
-        type: 'event_is',
-        values: { [parameterValueKey('condition', 'event_is', 'code')]: 'red_card' },
+        type: 'value_in_set',
+        values: { [parameterValueKey('condition', 'value_in_set', 'value')]: '{{ event.code }}' },
         options: {},
       },
       {
-        type: 'minute_after',
-        values: { [parameterValueKey('condition', 'minute_after', 'minute')]: '75' },
+        type: 'compare_two_numbers',
+        values: {
+          [parameterValueKey('condition', 'compare_two_numbers', 'op1')]: '{{ event.minute }}',
+          [parameterValueKey('condition', 'compare_two_numbers', 'comp')]: '>=',
+          [parameterValueKey('condition', 'compare_two_numbers', 'op2')]: '75',
+        },
         options: {},
       },
     ],
     actions: [
       {
         type: 'notify',
-        values: { [parameterValueKey('action', 'notify', 'title')]: 'Late expulsion' },
+        values: {
+          [parameterValueKey('action', 'notify', 'title')]: 'Late expulsion',
+          [parameterValueKey('action', 'notify', 'message')]: 'Red card after minute 75',
+        },
         options: {},
       },
       {
-        type: 'audit',
-        values: {},
+        type: 'startTimer',
+        values: {
+          [parameterValueKey('action', 'startTimer', 'timerId')]: 'penalty-cooldown',
+          [parameterValueKey('action', 'startTimer', 'durationSeconds')]: '120',
+        },
         options: {},
       },
     ],

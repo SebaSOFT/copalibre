@@ -810,7 +810,7 @@ describe('the wizard gates each step', () => {
       ).toBe('shots > 5');
     });
 
-    it('leaves a missing value literal rather than blanking the row', () => {
+    it('replaces missing values with a placeholder rather than leaking raw tokens or blanking the row', () => {
       const draft = {
         type: 'compare_two_numbers',
         values: {
@@ -820,7 +820,7 @@ describe('the wizard gates each step', () => {
       };
       expect(
         renderRulePhrase('condition', 'compare_two_numbers', CONDITION_WITH_PHRASE, draft),
-      ).toBe('shots {{comp}} {{op2}}');
+      ).toBe('shots … …');
     });
 
     it('falls back to type — description when the entry declares no phraseTemplate', () => {

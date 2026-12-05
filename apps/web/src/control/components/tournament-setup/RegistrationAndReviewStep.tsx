@@ -10,7 +10,7 @@ import { Stack } from '../ui/atoms/layout/stack.js';
 import { Field } from '../ui/molecules/field.js';
 import { DisciplineSummary } from '../ui/organisms/discipline-summary.js';
 import type { WizardEmblem } from '../WizardEmblemPane.js';
-import { mergeOverrides } from '../../lib/discipline-summary.js';
+import { mergeOverrides, withDescriptorDefaults } from '../../lib/discipline-summary.js';
 import { formatDateTimeInputHint, formatEnum } from '../../lib/presentation-formatting.js';
 import {
   activeOverrideCount,
@@ -47,6 +47,11 @@ export function RegistrationAndReviewStep({
 }): React.JSX.Element {
   const fieldPolicies = selectedDiscipline?.fieldPolicies ?? {};
   const defaults = selectedDiscipline?.defaults ?? {};
+  const baseDefaults = withDescriptorDefaults(
+    defaults,
+    selectedDiscipline?.winCondition,
+    selectedDiscipline?.tableLayouts,
+  );
   const eligible = eligibleRulesetFields(selectedDiscipline);
   const overrideCount = activeOverrideCount(state, eligible);
   const selectedProfile = profiles.find((profile) => profile.profileId === state.profileId);
@@ -321,7 +326,7 @@ export function RegistrationAndReviewStep({
               compactRules
               data={{
                 fieldPolicies,
-                defaults: mergeOverrides(defaults, state.ruleOverrides, fieldPolicies),
+                defaults: mergeOverrides(baseDefaults, state.ruleOverrides, fieldPolicies),
               }}
               headingLevel={3}
               sections={['rules']}

@@ -1,10 +1,9 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { access, constants } from 'node:fs/promises';
 import { createServer } from 'node:net';
-import { promisify } from 'node:util';
 import semver from 'semver';
 
-const execFileAsync = promisify(execFile);
+export const PREFLIGHT_COMMAND_TIMEOUT_MS = 5_000;
 
 export type PreflightStatus = 'pass' | 'fail' | 'warn';
 
@@ -60,19 +59,64 @@ export async function isSocketAccessible(path: string): Promise<boolean> {
   }
 }
 
+function terminateChildTree(pid: number | undefined): void {
+  if (pid === undefined) return;
+  if (process.platform === 'win32') {
+    const killer = execFile('taskkill', ['/pid', String(pid), '/T', '/F'], () => undefined);
+    killer.unref();
+    return;
+  }
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch {
+    // Process already exited.
+  }
+}
+
 export async function runSystemCommand(
   command: string,
   args: readonly string[],
+  timeoutMs: number = PREFLIGHT_COMMAND_TIMEOUT_MS,
 ): Promise<{ stdout: string; stderr: string }> {
-  try {
-    const result = await execFileAsync(command, [...args], { timeout: 10_000 });
-    return { stdout: result.stdout.trim(), stderr: result.stderr.trim() };
-  } catch (error: unknown) {
-    const err = error as { stdout?: string; stderr?: string; message?: string };
-    const stdout = err.stdout?.trim() ?? '';
-    const stderr = err.stderr?.trim() ?? err.message ?? String(error);
-    return { stdout, stderr };
-  }
+  return new Promise((resolve) => {
+    const child = spawn(command, [...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+
+    const finish = (result: { stdout: string; stderr: string }) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
+
+    const timer = setTimeout(() => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      terminateChildTree(child.pid);
+      child.unref();
+      finish({
+        stdout: stdout.trim(),
+        stderr: stderr.trim() || `Command timed out after ${timeoutMs}ms`,
+      });
+    }, timeoutMs);
+
+    child.stdout?.setEncoding('utf8');
+    child.stdout?.on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr?.setEncoding('utf8');
+    child.stderr?.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+    child.once('error', (error) => {
+      finish({ stdout: stdout.trim(), stderr: stderr.trim() || error.message });
+    });
+    child.once('close', () => {
+      finish({ stdout: stdout.trim(), stderr: stderr.trim() });
+    });
+  });
 }
 
 /**

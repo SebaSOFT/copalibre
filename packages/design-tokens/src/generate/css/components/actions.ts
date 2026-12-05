@@ -72,8 +72,8 @@ export function actionButtons(): string[] {
     '}',
     '.cl-btn--destructive-outline:disabled {',
     '  opacity: 0.75;',
-    '  color: color-mix(in srgb, var(--cl-state-destructive) 85%, var(--cl-text-primary));',
-    '  border-color: color-mix(in srgb, var(--cl-state-destructive) 65%, var(--cl-border-muted));',
+    '  color: color-mix(in oklch, var(--cl-state-destructive) 85%, var(--cl-text-primary));',
+    '  border-color: color-mix(in oklch, var(--cl-state-destructive) 65%, var(--cl-border-muted));',
     '}',
     '',
     /*

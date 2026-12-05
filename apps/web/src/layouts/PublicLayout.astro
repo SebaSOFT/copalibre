@@ -279,8 +279,8 @@ const localeOptions = buildHreflangAlternates('', canonicalPath, intl.locale, lo
   .cl-discipline-background--neutral {
     background:
       radial-gradient(
-        120% 80% at 50% 0%,
-        color-mix(in srgb, var(--cl-surface-chrome) 70%, transparent),
+        120% 80% at 50% 0% in oklch,
+        color-mix(in oklch, var(--cl-surface-chrome) 70%, transparent),
         transparent 70%
       ),
       var(--cl-surface-base);
@@ -289,8 +289,8 @@ const localeOptions = buildHreflangAlternates('', canonicalPath, intl.locale, lo
   :global(html[data-theme='light']) .cl-discipline-background--neutral {
     background:
       radial-gradient(
-        120% 80% at 50% 0%,
-        color-mix(in srgb, var(--cl-surface-chrome) 34%, transparent),
+        120% 80% at 50% 0% in oklch,
+        color-mix(in oklch, var(--cl-surface-chrome) 34%, transparent),
         transparent 70%
       ),
       var(--cl-surface-base);
@@ -300,8 +300,8 @@ const localeOptions = buildHreflangAlternates('', canonicalPath, intl.locale, lo
     :global(html:not([data-theme='dark'])) .cl-discipline-background--neutral {
       background:
         radial-gradient(
-          120% 80% at 50% 0%,
-          color-mix(in srgb, var(--cl-surface-chrome) 34%, transparent),
+          120% 80% at 50% 0% in oklch,
+          color-mix(in oklch, var(--cl-surface-chrome) 34%, transparent),
           transparent 70%
         ),
         var(--cl-surface-base);

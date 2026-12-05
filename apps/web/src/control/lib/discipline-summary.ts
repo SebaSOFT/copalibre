@@ -6,7 +6,9 @@
  */
 import type { IntlShape } from 'react-intl';
 import {
+  isSupportedLanguage,
   mergeWithStrategy,
+  resolveFieldPolicyLabel,
   type ConfigFieldPolicies,
   type EventDefinition,
   type FieldPolicy,
@@ -16,7 +18,9 @@ import {
 import { messages } from '../i18n/messages.en.js';
 import { formatEnum } from './presentation-formatting.js';
 import { STAGE_FORMAT_LABELS } from './stage-format-labels.js';
+import { formatTableLayoutsSummary } from './table-layouts-editor.js';
 import { formatTiebreakerEntry, humanizeCode } from './tiebreaker-labels.js';
+import { formatWinConditionSummary } from './win-condition-editor.js';
 
 /**
  * Only the `EventDefinition` fields the summary renders — never the full
@@ -182,6 +186,77 @@ function formatStageFormat(intl: IntlShape, value: string): string {
     : humanizeCode(value);
 }
 
+/** Merges descriptor-level `winCondition` and `tableLayouts` into `defaults` when absent inside `defaults`. */
+export function withDescriptorDefaults(
+  defaults: RulesetConfig,
+  winCondition?: unknown,
+  tableLayouts?: unknown,
+): RulesetConfig {
+  if (winCondition === undefined && tableLayouts === undefined) return defaults;
+  const next: Record<string, unknown> = { ...defaults };
+  if (next.winCondition === undefined && winCondition !== undefined) {
+    next.winCondition = winCondition;
+  }
+  if (next.tableLayouts === undefined && tableLayouts !== undefined) {
+    next.tableLayouts = tableLayouts;
+  }
+  return next;
+}
+
+const KNOWN_FIELD_LABELS: Readonly<Record<string, typeof messages.wizardFieldSeriesSpan>> = {
+  'series.span': messages.wizardFieldSeriesSpan,
+  'series.resolutionClass': messages.wizardFieldSeriesResolutionClass,
+  'series.neutralGround': messages.stageEditorSeriesNeutralGround,
+  'series.standingsAccounting': messages.wizardFieldSeriesStandingsAccounting,
+  winCondition: messages.rulesetFieldWinCondition,
+  tableLayouts: messages.rulesetFieldTableLayouts,
+};
+
+const SERIES_RESOLUTION_CLASS_LABELS: Readonly<
+  Record<string, typeof messages.rulesetSeriesClassBestOf>
+> = {
+  'best-of': messages.rulesetSeriesClassBestOf,
+  aggregate: messages.rulesetSeriesClassAggregate,
+  'points-per-leg': messages.rulesetSeriesClassPointsPerLeg,
+};
+
+const SERIES_STANDINGS_ACCOUNTING_LABELS: Readonly<
+  Record<string, typeof messages.rulesetSeriesAccountingSeries>
+> = {
+  series: messages.rulesetSeriesAccountingSeries,
+  match: messages.rulesetSeriesAccountingMatch,
+};
+
+/**
+ * Resolves a ruleset field's display label in the operator's active language:
+ * an author-declared `policy.label` always wins; `series.*` dot-paths fall back
+ * to the web catalogue; everything else delegates to `@copalibre/domain`.
+ */
+export function formatFieldLabel(
+  dotPath: string,
+  policy: FieldPolicy | undefined,
+  intl: IntlShape,
+): string {
+  const shortLocale = intl.locale.split('-')[0];
+  const language = isSupportedLanguage(shortLocale) ? shortLocale : 'en';
+  if (policy?.label !== undefined) return resolveFieldPolicyLabel(dotPath, policy, language);
+  const descriptor = KNOWN_FIELD_LABELS[dotPath];
+  if (descriptor !== undefined) return intl.formatMessage(descriptor);
+  return policy !== undefined ? resolveFieldPolicyLabel(dotPath, policy, language) : dotPath;
+}
+
+/** A series resolution class code as concise localized text, falling back to humanized words. */
+export function formatSeriesResolutionClass(intl: IntlShape, value: string): string {
+  const descriptor = SERIES_RESOLUTION_CLASS_LABELS[value];
+  return descriptor !== undefined ? intl.formatMessage(descriptor) : humanizeCode(value);
+}
+
+/** A series standings accounting code as concise localized text, falling back to humanized words. */
+export function formatSeriesStandingsAccounting(intl: IntlShape, value: string): string {
+  const descriptor = SERIES_STANDINGS_ACCOUNTING_LABELS[value];
+  return descriptor !== undefined ? intl.formatMessage(descriptor) : humanizeCode(value);
+}
+
 /**
  * Renders a configured field value as localized display text, in the
  * operator's active language — never raw JSON syntax, a literal `"null"`, or
@@ -191,16 +266,24 @@ function formatStageFormat(intl: IntlShape, value: string): string {
  * readable `Key: value` pairs rather than `JSON.stringify`.
  *
  * Given the field's `dotPath`, a value that is a machine code reads as its name in the operator's
- * language: the stage `format` (`round-robin`) and each `tiebreakers` entry (`score-difference`, or a
- * comparator the discipline declares with its own label). Without a path, or for a field that holds
- * free text or numbers, the value renders as it is.
+ * language: the stage `format` (`round-robin`), `series.resolutionClass`, `series.standingsAccounting`,
+ * and each `tiebreakers` entry (`score-difference`, or a comparator the discipline declares with its
+ * own label). Without a path, or for a field that holds free text or numbers, the value renders as it is.
  */
 export function formatFieldValue(value: unknown, intl: IntlShape, dotPath?: string): string {
   if (value === undefined || value === null) return '—';
+  if (dotPath === 'winCondition') return formatWinConditionSummary(intl, value);
+  if (dotPath === 'tableLayouts') return formatTableLayoutsSummary(intl, value);
   if (typeof value === 'boolean') {
     return intl.formatMessage(value ? messages.booleanYes : messages.booleanNo);
   }
   if (dotPath === 'format' && typeof value === 'string') return formatStageFormat(intl, value);
+  if (dotPath === 'series.resolutionClass' && typeof value === 'string') {
+    return formatSeriesResolutionClass(intl, value);
+  }
+  if (dotPath === 'series.standingsAccounting' && typeof value === 'string') {
+    return formatSeriesStandingsAccounting(intl, value);
+  }
   if (typeof value === 'string' || typeof value === 'number') return String(value);
   if (Array.isArray(value)) {
     const isTiebreakerList = dotPath === 'tiebreakers' || dotPath === 'tiebreaker';
@@ -249,7 +332,18 @@ export function observedFieldValue(
  * `undefined` means the field is not editable at all (`forbidden`/`inherited`).
  */
 export type ControlKind =
-  'checkbox' | 'number' | 'text' | 'format-select' | 'add-to-list' | 'patch-object' | 'raw-json';
+  | 'checkbox'
+  | 'number'
+  | 'text'
+  | 'format-select'
+  | 'series-span'
+  | 'series-resolution-class'
+  | 'series-standings-accounting'
+  | 'win-condition'
+  | 'table-layouts'
+  | 'add-to-list'
+  | 'patch-object'
+  | 'raw-json';
 
 export function chooseControlKind(
   policy: FieldPolicy | undefined,
@@ -265,6 +359,12 @@ export function chooseControlKind(
   }
   // permission.kind === 'replaced'
   if (dotPath === 'format') return 'format-select';
+  if (dotPath === 'series.span') return 'series-span';
+  if (dotPath === 'series.resolutionClass') return 'series-resolution-class';
+  if (dotPath === 'series.neutralGround') return 'checkbox';
+  if (dotPath === 'series.standingsAccounting') return 'series-standings-accounting';
+  if (dotPath === 'winCondition') return 'win-condition';
+  if (dotPath === 'tableLayouts') return 'table-layouts';
   switch (typeof observedValue) {
     case 'boolean':
       return 'checkbox';

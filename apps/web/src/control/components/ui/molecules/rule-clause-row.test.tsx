@@ -127,4 +127,38 @@ describe('RuleClauseRow', () => {
     expect(screen.getByText('Record audit entry')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('uses optional entry label, hint, and param label formatters when provided', () => {
+    render(
+      <RuleClauseRow
+        clause={{
+          type: 'notify',
+          values: {},
+          options: {},
+        }}
+        connectorLabel="1"
+        entries={ACTION_ENTRIES}
+        formatEntryHint={(entry) => (entry.type === 'notify' ? 'Emits an alert' : undefined)}
+        formatEntryLabel={(entry) => (entry.type === 'notify' ? 'Enviar notificación' : entry.type)}
+        formatParamLabel={(_entry, param) =>
+          param.name === 'title' ? 'Título de la notificación' : param.name
+        }
+        idPrefix="clause-fmt"
+        kind="action"
+        onOptionsChange={jest.fn()}
+        onRemove={jest.fn()}
+        onTypeChange={jest.fn()}
+        onValueChange={jest.fn()}
+        optionsLabel="Options (JSON)"
+        removeLabel="Remove action"
+        selectLabel="Action"
+        selectPlaceholder="Choose action"
+      />,
+    );
+
+    const select = screen.getByLabelText('Action') as HTMLSelectElement;
+    expect(select.options[0]?.text).toBe('Enviar notificación');
+    expect(screen.getByText('Emits an alert')).toBeTruthy();
+    expect(screen.getByLabelText('Título de la notificación')).toBeTruthy();
+  });
 });

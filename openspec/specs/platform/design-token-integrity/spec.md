@@ -60,3 +60,27 @@ A left rail in the state colour SHALL be 4px, as `DESIGN.md` prescribes, and SHA
 
 - **WHEN** a tournament card is featured
 - **THEN** its border is the same 1px as every card, and the featured state is said by its badge, not by a thicker edge
+
+### Requirement: All CSS gradients declare OKLCH color interpolation
+Every CSS gradient (`linear-gradient`, `radial-gradient`, `conic-gradient`, and `repeating-*` variants) in `@copalibre/design-tokens` generated stylesheets and first-party `@copalibre/web` surfaces SHALL specify `in oklch` as its color interpolation method, and `yarn workspace @copalibre/design-tokens check:integrity` SHALL fail with `non-oklch-gradient` if any gradient omits `in oklch`.
+
+#### Scenario: Integrity scanner rejects a gradient without OKLCH interpolation
+- **WHEN** `check:integrity` scans a CSS or Astro stylesheet containing `linear-gradient(to right, var(--cl-surface-panel), transparent)` without `in oklch`
+- **THEN** the integrity scanner reports a `non-oklch-gradient` violation citing the file path and line number
+- **AND** exits with a non-zero status code.
+
+#### Scenario: Integrity scanner accepts single-line and multiline OKLCH gradients
+- **WHEN** `check:integrity` scans single-line and multiline `linear-gradient`, `radial-gradient`, `conic-gradient`, and `repeating-*` declarations specifying `in oklch` (including hue modifiers such as `in oklch shorter hue`)
+- **THEN** the integrity scanner reports zero `non-oklch-gradient` violations.
+
+### Requirement: All CSS color-mix expressions declare OKLCH color interpolation
+Every `color-mix(...)` expression in `@copalibre/design-tokens` generated stylesheets and first-party `@copalibre/web` surfaces SHALL specify `in oklch` as its color interpolation method, and `yarn workspace @copalibre/design-tokens check:integrity` SHALL fail with `non-oklch-color-mix` if any `color-mix(...)` uses another color space such as `in srgb`.
+
+#### Scenario: Integrity scanner rejects non-OKLCH color-mix expressions
+- **WHEN** `check:integrity` scans a CSS, Astro, or TSX file containing `color-mix(in srgb, var(--cl-primary) 15%, transparent)`
+- **THEN** the integrity scanner reports a `non-oklch-color-mix` violation citing the file path and line number
+- **AND** exits with a non-zero status code.
+
+#### Scenario: Integrity scanner accepts OKLCH color-mix expressions
+- **WHEN** `check:integrity` scans `color-mix(in oklch, var(--cl-primary) 15%, transparent)` (including optional hue modifiers)
+- **THEN** the integrity scanner reports zero `non-oklch-color-mix` violations.

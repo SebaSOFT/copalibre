@@ -64,6 +64,13 @@ export const DEFAULT_GEOMETRY: BracketGeometry = {
   grid: 8,
 };
 
+export interface PlacedBand {
+  readonly bracket: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+}
+
 export interface PlacedNode {
   readonly matchId: string;
   readonly x: number;
@@ -72,6 +79,7 @@ export interface PlacedNode {
   readonly height: number;
   /** Centre of each slot, absolute — the connectors attach here. */
   readonly slotYs: readonly number[];
+  readonly dropSourceRound?: number;
 }
 
 export interface Connector {
@@ -87,6 +95,7 @@ export interface PlacedBracket {
   readonly connectors: readonly Connector[];
   readonly width: number;
   readonly height: number;
+  readonly bands?: readonly PlacedBand[];
 }
 
 /** Winners before losers before the final, then the placement games: the order a bracket is read in. */
@@ -98,6 +107,8 @@ const BRACKET_ORDER: readonly string[] = [
   'placement',
 ];
 
+const BAND_HEADER_HEIGHT = 32;
+
 export interface PlaceOptions {
   /**
    * Draw a single-elimination tree the way a printed bracket is: the final in the middle, the two
@@ -105,6 +116,12 @@ export interface PlaceOptions {
    * right to left. A drawing that is not one tree ending in one final is placed as usual.
    */
   readonly split?: boolean;
+  /**
+   * Draw a double-elimination bracket as separated Upper and Lower horizontal bands with header
+   * offsets, compact drop-source metadata instead of cross-band loser lines, and the Grand Final
+   * vertically centred between both finals on the right.
+   */
+  readonly compactDoubleElimination?: boolean;
 }
 
 export function placeBracket(
@@ -116,53 +133,20 @@ export function placeBracket(
     const split = placeSplit(matches, geometry);
     if (split !== undefined) return split;
   }
+  if (options.compactDoubleElimination) {
+    const brackets = new Set(matches.map((match) => match.bracket));
+    if (brackets.has('winners') && brackets.has('losers')) {
+      return placeCompactDoubleElimination(matches, geometry);
+    }
+  }
   const placed = new Map<string, PlacedNode & { readonly bracket: string }>();
   const columns = new Map<string, number>();
   let cursorY = 0;
 
   for (const bracket of bracketsOf(matches)) {
     const inBracket = matches.filter((match) => match.bracket === bracket);
-    const baseY = cursorY;
-    let bottom = cursorY;
-    // The lowest edge already taken in each column of this bracket: two matches fed by the same
-    // sources (a fifth- and a seventh-place game) would otherwise be drawn on top of each other.
-    const taken = new Map<number, number>();
-
-    const reading = readingOrder(inBracket);
-    for (const round of roundsOf(inBracket)) {
-      const inRound = inBracket
-        .filter((match) => match.round === round)
-        .sort((a, b) => (reading.get(a.matchId) ?? 0) - (reading.get(b.matchId) ?? 0));
-
-      for (const [index, match] of inRound.entries()) {
-        const column = columnOf(match, columns);
-        columns.set(match.matchId, column);
-
-        const x = snap(column * (geometry.nodeWidth + geometry.columnGap), geometry.grid);
-        const wanted =
-          sourceCentre(match, placed, geometry) ??
-          baseY + index * (geometry.nodeHeight + geometry.rowGap);
-        const free = (taken.get(column) ?? Number.NEGATIVE_INFINITY) + geometry.rowGap;
-        const y = snap(Math.max(wanted, free), geometry.grid);
-        taken.set(column, y + geometry.nodeHeight);
-
-        placed.set(match.matchId, {
-          matchId: match.matchId,
-          bracket: match.bracket,
-          x,
-          y,
-          width: geometry.nodeWidth,
-          height: geometry.nodeHeight,
-          slotYs: match.slots.map(
-            (_slot, slotIndex) =>
-              y + slotCentre(slotIndex, match.slots.length, geometry.nodeHeight),
-          ),
-        });
-        bottom = Math.max(bottom, y + geometry.nodeHeight);
-      }
-    }
-
-    cursorY = bottom + geometry.bracketGap;
+    const result = placeSequentialBand(inBracket, cursorY, geometry, placed, columns);
+    cursorY = result.bottom + geometry.bracketGap;
   }
 
   const nodes = [...placed.values()];
@@ -172,6 +156,236 @@ export function placeBracket(
     width: nodes.reduce((widest, node) => Math.max(widest, node.x + node.width), 0),
     height: nodes.reduce((tallest, node) => Math.max(tallest, node.y + node.height), 0),
   };
+}
+
+interface BandPlacementResult {
+  readonly maxColumn: number;
+  readonly minX: number;
+  readonly maxRight: number;
+  readonly bottom: number;
+}
+
+function placeSequentialBand(
+  inBracket: readonly LayoutMatch[],
+  baseY: number,
+  geometry: BracketGeometry,
+  placed: Map<string, PlacedNode & { readonly bracket: string }>,
+  columns: Map<string, number>,
+  options: {
+    readonly sameBracketColumnsOnly?: boolean;
+    readonly byId?: ReadonlyMap<string, LayoutMatch>;
+  } = {},
+): BandPlacementResult {
+  let bottom = baseY;
+  let maxColumn = 0;
+  let minX = Number.POSITIVE_INFINITY;
+  let maxRight = 0;
+  // The lowest edge already taken in each column of this bracket: two matches fed by the same
+  // sources (a fifth- and a seventh-place game) would otherwise be drawn on top of each other.
+  const taken = new Map<number, number>();
+  const sameBracketIds = options.sameBracketColumnsOnly
+    ? new Set(inBracket.map((match) => match.matchId))
+    : undefined;
+
+  const reading = readingOrder(inBracket);
+  for (const round of roundsOf(inBracket)) {
+    const inRound = inBracket
+      .filter((match) => match.round === round)
+      .sort((a, b) => (reading.get(a.matchId) ?? 0) - (reading.get(b.matchId) ?? 0));
+
+    for (const [index, match] of inRound.entries()) {
+      const column = columnOf(match, columns, sameBracketIds);
+      columns.set(match.matchId, column);
+      maxColumn = Math.max(maxColumn, column);
+
+      const x = snap(column * (geometry.nodeWidth + geometry.columnGap), geometry.grid);
+      const wanted =
+        sourceCentre(match, placed, geometry) ??
+        baseY + index * (geometry.nodeHeight + geometry.rowGap);
+      const free = (taken.get(column) ?? Number.NEGATIVE_INFINITY) + geometry.rowGap;
+      const y = snap(Math.max(wanted, free), geometry.grid);
+      taken.set(column, y + geometry.nodeHeight);
+
+      const dropSourceRound =
+        options.byId === undefined ? undefined : findDropSourceRound(match, options.byId);
+
+      placed.set(match.matchId, {
+        matchId: match.matchId,
+        bracket: match.bracket,
+        x,
+        y,
+        width: geometry.nodeWidth,
+        height: geometry.nodeHeight,
+        slotYs: match.slots.map(
+          (_slot, slotIndex) => y + slotCentre(slotIndex, match.slots.length, geometry.nodeHeight),
+        ),
+        ...(dropSourceRound === undefined ? {} : { dropSourceRound }),
+      });
+      minX = Math.min(minX, x);
+      maxRight = Math.max(maxRight, x + geometry.nodeWidth);
+      bottom = Math.max(bottom, y + geometry.nodeHeight);
+    }
+  }
+
+  return {
+    maxColumn,
+    minX: Number.isFinite(minX) ? minX : 0,
+    maxRight,
+    bottom,
+  };
+}
+
+function placeCompactDoubleElimination(
+  matches: readonly LayoutMatch[],
+  geometry: BracketGeometry,
+): PlacedBracket {
+  const bandHeaderOffset = snap(BAND_HEADER_HEIGHT, geometry.grid);
+  const byId = new Map(matches.map((match) => [match.matchId, match]));
+  const placed = new Map<string, PlacedNode & { readonly bracket: string }>();
+  const columns = new Map<string, number>();
+  const bands: PlacedBand[] = [];
+
+  const winnersMatches = matches.filter((match) => match.bracket === 'winners');
+  const wbResult = placeSequentialBand(winnersMatches, bandHeaderOffset, geometry, placed, columns);
+  bands.push({
+    bracket: 'winners',
+    x: wbResult.minX,
+    y: 0,
+    width: Math.max(0, wbResult.maxRight - wbResult.minX),
+  });
+
+  const losersMatches = matches.filter((match) => match.bracket === 'losers');
+  const losersBaseY = snap(wbResult.bottom + geometry.bracketGap + bandHeaderOffset, geometry.grid);
+  const lbResult = placeSequentialBand(losersMatches, losersBaseY, geometry, placed, columns, {
+    sameBracketColumnsOnly: true,
+    byId,
+  });
+  bands.push({
+    bracket: 'losers',
+    x: lbResult.minX,
+    y: losersBaseY - bandHeaderOffset,
+    width: Math.max(0, lbResult.maxRight - lbResult.minX),
+  });
+
+  const gfMatches = matches.filter((match) => match.bracket === 'grand-final');
+  let gfBottom = 0;
+  if (gfMatches.length > 0) {
+    const gfResult = placeCompactGrandFinal(
+      gfMatches,
+      winnersMatches,
+      losersMatches,
+      Math.max(wbResult.maxColumn, lbResult.maxColumn) + 1,
+      bandHeaderOffset,
+      geometry,
+      placed,
+    );
+    bands.push(gfResult.band);
+    gfBottom = gfResult.bottom;
+  }
+
+  let cursorY = Math.max(lbResult.bottom, gfBottom) + geometry.bracketGap;
+  for (const bracket of bracketsOf(matches)) {
+    if (bracket === 'winners' || bracket === 'losers' || bracket === 'grand-final') continue;
+    const inBracket = matches.filter((match) => match.bracket === bracket);
+    const extra = placeSequentialBand(inBracket, cursorY, geometry, placed, columns);
+    cursorY = extra.bottom + geometry.bracketGap;
+  }
+
+  const nodes = [...placed.values()];
+  const nodeWidth = nodes.reduce((widest, node) => Math.max(widest, node.x + node.width), 0);
+  const bandWidth = bands.reduce((widest, band) => Math.max(widest, band.x + band.width), 0);
+  return {
+    nodes,
+    connectors: connectorsOf(matches, placed, { omitCrossBandLosers: true, byId }),
+    width: Math.max(nodeWidth, bandWidth),
+    height: nodes.reduce((tallest, node) => Math.max(tallest, node.y + node.height), 0),
+    bands,
+  };
+}
+
+function finalCentreY(
+  bracketMatches: readonly LayoutMatch[],
+  placed: ReadonlyMap<string, PlacedNode>,
+): number {
+  const maxRound = Math.max(...bracketMatches.map((match) => match.round));
+  const finals = bracketMatches
+    .filter((match) => match.round === maxRound)
+    .map((match) => placed.get(match.matchId))
+    .filter((node): node is PlacedNode => node !== undefined);
+  if (finals.length === 0) return 0;
+  const total = finals.reduce((sum, node) => sum + node.y + node.height / 2, 0);
+  return total / finals.length;
+}
+
+function placeCompactGrandFinal(
+  gfMatches: readonly LayoutMatch[],
+  winnersMatches: readonly LayoutMatch[],
+  losersMatches: readonly LayoutMatch[],
+  startCol: number,
+  bandHeaderOffset: number,
+  geometry: BracketGeometry,
+  placed: Map<string, PlacedNode & { readonly bracket: string }>,
+): { readonly band: PlacedBand; readonly bottom: number } {
+  const wbCentre = finalCentreY(winnersMatches, placed);
+  const lbCentre = finalCentreY(losersMatches, placed);
+  const gfY = Math.max(
+    bandHeaderOffset,
+    snap((wbCentre + lbCentre) / 2 - geometry.nodeHeight / 2, geometry.grid),
+  );
+  const gfRounds = roundsOf(gfMatches);
+  const minRound = gfRounds[0] ?? 1;
+  const startX = snap(startCol * (geometry.nodeWidth + geometry.columnGap), geometry.grid);
+  let maxRight = startX;
+  let bottom = gfY;
+
+  for (const round of gfRounds) {
+    const inRound = gfMatches
+      .filter((match) => match.round === round)
+      .sort((a, b) => a.position - b.position);
+    const col = startCol + (round - minRound);
+    const x = snap(col * (geometry.nodeWidth + geometry.columnGap), geometry.grid);
+
+    for (const [index, match] of inRound.entries()) {
+      const y = snap(gfY + index * (geometry.nodeHeight + geometry.rowGap), geometry.grid);
+      placed.set(match.matchId, {
+        matchId: match.matchId,
+        bracket: match.bracket,
+        x,
+        y,
+        width: geometry.nodeWidth,
+        height: geometry.nodeHeight,
+        slotYs: match.slots.map(
+          (_slot, slotIndex) => y + slotCentre(slotIndex, match.slots.length, geometry.nodeHeight),
+        ),
+      });
+      maxRight = Math.max(maxRight, x + geometry.nodeWidth);
+      bottom = Math.max(bottom, y + geometry.nodeHeight);
+    }
+  }
+
+  return {
+    band: {
+      bracket: 'grand-final',
+      x: startX,
+      y: gfY - bandHeaderOffset,
+      width: Math.max(0, maxRight - startX),
+    },
+    bottom,
+  };
+}
+
+function findDropSourceRound(
+  match: LayoutMatch,
+  byId: ReadonlyMap<string, LayoutMatch>,
+): number | undefined {
+  if (match.bracket !== 'losers') return undefined;
+  for (const slot of match.slots) {
+    const link = sourceOfSlot(slot);
+    if (link?.kind !== 'loser-of') continue;
+    const source = byId.get(link.matchId);
+    if (source?.bracket === 'winners') return source.round;
+  }
+  return undefined;
 }
 
 /**
@@ -310,11 +524,19 @@ function readingOrder(inBracket: readonly LayoutMatch[]): ReadonlyMap<string, nu
  * bracket round one, so it is played *after* it — placing both in column zero would draw a
  * connector going backwards, and stack two nodes on the same coordinates.
  */
-function columnOf(match: LayoutMatch, columns: ReadonlyMap<string, number>): number {
+function columnOf(
+  match: LayoutMatch,
+  columns: ReadonlyMap<string, number>,
+  allowedSourceIds?: ReadonlySet<string>,
+): number {
   const sourceColumns = match.slots
     .map((slot) => {
       const source = sourceOfSlot(slot);
-      return source === undefined ? undefined : columns.get(source.matchId);
+      if (source === undefined) return undefined;
+      if (allowedSourceIds !== undefined && !allowedSourceIds.has(source.matchId)) {
+        return undefined;
+      }
+      return columns.get(source.matchId);
     })
     .filter((column): column is number => column !== undefined);
 
@@ -350,9 +572,27 @@ function sourceCentre(
   return middle - geometry.nodeHeight / 2;
 }
 
+function isOmittedCrossBandDrop(
+  match: LayoutMatch,
+  link: { readonly matchId: string; readonly kind: 'winner-of' | 'loser-of' },
+  options: {
+    readonly omitCrossBandLosers?: boolean;
+    readonly byId?: ReadonlyMap<string, LayoutMatch>;
+  },
+): boolean {
+  if (!options.omitCrossBandLosers || link.kind !== 'loser-of' || match.bracket !== 'losers') {
+    return false;
+  }
+  return options.byId?.get(link.matchId)?.bracket === 'winners';
+}
+
 function connectorsOf(
   matches: readonly LayoutMatch[],
   placed: ReadonlyMap<string, PlacedNode>,
+  options: {
+    readonly omitCrossBandLosers?: boolean;
+    readonly byId?: ReadonlyMap<string, LayoutMatch>;
+  } = {},
 ): readonly Connector[] {
   const connectors: Connector[] = [];
 
@@ -364,6 +604,7 @@ function connectorsOf(
       const link = sourceOfSlot(slot);
       const source = link === undefined ? undefined : placed.get(link.matchId);
       if (link === undefined || !source) continue;
+      if (isOmittedCrossBandDrop(match, link, options)) continue;
       // A link runs from the edge of the source that faces the target to the facing edge of the
       // target: rightward on the winners' side, leftward on the mirrored one.
       const leftward = source.x > target.x;

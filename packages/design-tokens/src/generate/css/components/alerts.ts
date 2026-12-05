@@ -22,7 +22,7 @@ export function alerts(): string[] {
     '}',
     '@keyframes cl-alert-live-pulse {',
     '  from { border-left-color: var(--cl-state-positive); }',
-    '  to { border-left-color: color-mix(in srgb, var(--cl-state-positive) 65%, transparent); }',
+    '  to { border-left-color: color-mix(in oklch, var(--cl-state-positive) 65%, transparent); }',
     '}',
     '@media (prefers-reduced-motion: reduce) { .cl-inline-alert--live { animation: none; } }',
     // Only where an alert carries more than one line. The base rule stays a
