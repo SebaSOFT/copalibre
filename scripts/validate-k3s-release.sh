@@ -418,13 +418,21 @@ test_ssr_routes_are_served() {
   [ -n "${control_html}" ] || fail "GET /control/ through the Helm ingress returned no HTML"
   grep -Fq 'content="0;url=/control/login"' <<<"${control_html}" \
     || fail "Ingress /control/ HTML has no same-origin fallback"
-  grep -Fq 'window.location.origin' <<<"${control_html}" \
-    || fail "Ingress /control/ HTML does not resolve login against the serving origin"
-  grep -Fq "get('returnTo')" <<<"${control_html}" \
-    || fail "Ingress /control/ HTML does not preserve returnTo at runtime"
+  grep -Fq 'src="/scripts/control-entry.js"' <<<"${control_html}" \
+    || fail "Ingress /control/ HTML does not load /scripts/control-entry.js"
   if grep -Eq 'https?://[^" ]+/control/login' <<<"${control_html}"; then
     fail "Ingress /control/ HTML contains an absolute build-time login origin"
   fi
+  local control_entry_js
+  control_entry_js=$(kubectl exec "${pod}" -- curl -fsS --max-time 20 \
+    -H 'Host: copalibre-validate.localhost' \
+    http://traefik.kube-system.svc.cluster.local/scripts/control-entry.js || true)
+  [ -n "${control_entry_js}" ] \
+    || fail "GET /scripts/control-entry.js through the Helm ingress returned no script"
+  grep -Fq 'window.location.origin' <<<"${control_entry_js}" \
+    || fail "Ingress /scripts/control-entry.js does not resolve login against the serving origin"
+  grep -Fq "get('returnTo')" <<<"${control_entry_js}" \
+    || fail "Ingress /scripts/control-entry.js does not preserve returnTo at runtime"
   log "OK: Helm ingress serves the same-origin /control/ redirect entry"
 
   # A Control session's HttpOnly cookie is sent only to the hostname that set
