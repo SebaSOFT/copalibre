@@ -32,6 +32,7 @@ From 2.0.5, 2.0.1, or 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.
 ### Fixed
 
 - Fixed compact rules table overflow on narrow viewports and `[object Object]` rendering on mixed string/object tiebreakers ([#651](https://github.com/SebaSOFT/copalibre/pull/651)).
+- Upgraded `cross-spawn` to `7.1.2` (GHSA-w3gc-668g-rf8f) and `minimatch` to `11.0.10` (GHSA-3924-r96c-gp9w) to resolve npm audit advisories.
 
 ## [2.0.5](https://github.com/SebaSOFT/copalibre/compare/v2.0.1...v2.0.5) (2026-12-02)
 
