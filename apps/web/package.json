@@ -71,7 +71,7 @@
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "jsdom": "^31.0.1",
-    "storybook": "10.6.9",
+    "storybook": "11.0.2",
     "ts-jest": "^29.4.15",
     "typescript": "^6.0.3",
     "undici": "8.13.1",
