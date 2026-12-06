@@ -58,7 +58,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@copalibre/rules": "workspace:^",
-    "@storybook/react-vite": "10.6.9",
+    "@storybook/react-vite": "11.0.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
