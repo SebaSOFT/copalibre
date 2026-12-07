@@ -41,7 +41,8 @@ const patchedFloors = {
   // 6.x (through Scalar 1.85): no advisory covers it, and 6.0.0 shipped after the last 5.x fix
   // (GHSA-28wg-ghj8-5hjv, 5.1.16), so the whole line starts patched.
   nanoid: { 3: '3.3.18', 5: '5.1.16', 6: '6.0.0' },
-  storybook: { 10: '10.6.2' },
+  // 11.x shipped after 10.6.2 with no open advisories on the 11.x line.
+  storybook: { 10: '10.6.2', 11: '11.0.0' },
   vite: { 8: '8.1.6' },
   zod: { 4: '4.6.7' },
 };
@@ -91,7 +92,6 @@ for (const [selector, name] of [
   ['source-map-js@npm:^1.2.1', 'source-map-js'],
   ['nanoid@npm:^3.3.16', 'nanoid'],
   ['nodemailer', 'nodemailer'],
-  ['storybook@npm:10.6.2', 'storybook'],
   ['vite@npm:^8.3.4', 'vite'],
   ['http-cache-semantics@npm:^4.1.1', 'http-cache-semantics'],
   ['hono@npm:^4.11.4', 'hono'],
