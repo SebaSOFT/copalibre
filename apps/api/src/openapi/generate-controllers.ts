@@ -41,6 +41,7 @@ import {
 } from '../controllers/reports.controller.js';
 import { PublicProjectionsController } from '../controllers/public-projections.controller.js';
 import { PublicTournamentListingController } from '../controllers/public-tournament-listing.controller.js';
+import { PublicSitemapController } from '../controllers/public-sitemap.controller.js';
 import { PublicOrganizationClubController } from '../controllers/public-organization-club.controller.js';
 import {
   NativeAuthController,
@@ -92,6 +93,7 @@ export const OPENAPI_CONTROLLERS = [
   ReportReviewController,
   InstallationBootstrapController,
   PublicTournamentListingController,
+  PublicSitemapController,
   PublicOrganizationClubController,
   PublicProjectionsController,
   PublicObjectsController,

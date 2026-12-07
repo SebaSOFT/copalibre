@@ -43,9 +43,9 @@ export const KNOWN_OVERSIZED_FILES = new Map([
   [
     'packages/persistence/src/schema.ts',
     {
-      ceiling: 1034,
+      ceiling: 1042,
       reason:
-        'The single Kysely `Database` map; every table shape in one place is its purpose, including email dispatch secrets',
+        'The single Kysely `Database` map; every table shape in one place is its purpose, including email dispatch secrets and catalog updated_at columns',
     },
   ],
   [

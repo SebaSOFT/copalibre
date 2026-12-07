@@ -197,6 +197,41 @@ describe('what a crawler is told', () => {
       '&lt;bad&gt;',
     );
   });
+
+  it('includes validated static entries, deduplicates root, and rejects non-indexable prefixes', () => {
+    const withStatic = buildSitemap(
+      'https://copalibre.test/',
+      [{ input: BASE, lastModified: '2026-08-01T10:00:00.000Z', changeFrequency: 'hourly' }],
+      [
+        { path: '/', changeFrequency: 'daily' },
+        { path: '/es', changeFrequency: 'daily' },
+        { path: '/es', changeFrequency: 'daily' },
+        { path: '/help/', lastModified: '2026-08-01', changeFrequency: 'weekly' },
+        { path: '/es/help/getting-started/', changeFrequency: 'weekly' },
+      ],
+    );
+
+    expect(withStatic.match(/<loc>https:\/\/copalibre\.test\/<\/loc>/g)).toHaveLength(1);
+    expect(withStatic.match(/<loc>https:\/\/copalibre\.test\/es<\/loc>/g)).toHaveLength(1);
+    expect(withStatic).toContain(
+      '<loc>https://copalibre.test/help/</loc><lastmod>2026-08-01</lastmod><changefreq>weekly</changefreq>',
+    );
+    expect(withStatic).toContain('<loc>https://copalibre.test/es/help/getting-started/</loc>');
+
+    for (const badPath of [
+      'help/',
+      '/control',
+      '/control/app',
+      '/tv',
+      '/tv/liga/tournaments/t1',
+      '/events/public',
+      '/invitations/accept',
+    ]) {
+      expect(() => buildSitemap('https://copalibre.test', [], [{ path: badPath }])).toThrow(
+        RouteError,
+      );
+    }
+  });
 });
 
 describe('parseControlPath', () => {

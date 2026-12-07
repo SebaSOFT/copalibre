@@ -60,6 +60,12 @@ export type PublicOverviewStageResponse = components['schemas']['PublicOverviewS
 export type PublicPersonCompetitionHistoryResponse =
   components['schemas']['PublicPersonCompetitionHistoryResponse'];
 export type PublicPersonProfileResponse = components['schemas']['PublicPersonProfileResponse'];
+export type PublicSitemapCatalogResponse = components['schemas']['PublicSitemapCatalogResponse'];
+export type PublicSitemapClubResponse = components['schemas']['PublicSitemapClubResponse'];
+export type PublicSitemapOrganizationResponse =
+  components['schemas']['PublicSitemapOrganizationResponse'];
+export type PublicSitemapTournamentResponse =
+  components['schemas']['PublicSitemapTournamentResponse'];
 export type PublicStandingsRowResponse = components['schemas']['PublicStandingsRowResponse'];
 export type PublicTournamentEntrantPodiumResponse =
   components['schemas']['PublicTournamentEntrantPodiumResponse'];

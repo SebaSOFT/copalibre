@@ -1,67 +1,105 @@
-import type { SitemapEntry } from '@copalibre/routing';
-import {
-  fetchOrganizations,
-  fetchOrganizationTournaments,
-  fetchOverview,
-} from './public-api-client.js';
+import { homePath, type SitemapEntry, type StaticSitemapEntry } from '@copalibre/routing';
+import { isValidClubAlias } from './club-url.js';
+import { fetchSitemapCatalog } from './public-api-client.js';
 
 export const NON_PRIMARY_LOCALES = ['es', 'fr', 'pt', 'it', 'de', 'ru', 'zh'] as const;
 
+export interface SitemapClubInput {
+  readonly alias: string;
+  readonly updatedAt?: string;
+}
+
 export interface OrgWithTournaments {
   readonly organizationAlias: string;
+  readonly updatedAt?: string;
   /** The organization's aliased clubs, each with an organization club page. */
   readonly clubAliases?: readonly string[];
+  readonly clubs?: readonly SitemapClubInput[];
   readonly tournaments: readonly {
     readonly alias: string;
+    readonly updatedAt?: string;
     readonly clubAliases?: readonly string[];
+    readonly clubs?: readonly SitemapClubInput[];
   }[];
+}
+
+function normalizeClubs(
+  clubs?: readonly SitemapClubInput[],
+  clubAliases?: readonly string[],
+): readonly SitemapClubInput[] {
+  if (clubs !== undefined) return clubs;
+  return (clubAliases ?? []).map((alias) => ({ alias }));
+}
+
+export function buildStaticSitemapEntries(
+  helpRoutes: readonly string[],
+): readonly StaticSitemapEntry[] {
+  const entries: StaticSitemapEntry[] = NON_PRIMARY_LOCALES.map((locale) => ({
+    path: homePath(locale),
+    changeFrequency: 'daily',
+  }));
+
+  for (const path of helpRoutes) {
+    entries.push({ path, changeFrequency: 'weekly' });
+  }
+
+  return entries;
 }
 
 export function buildSitemapEntries(data: readonly OrgWithTournaments[]): readonly SitemapEntry[] {
   const entries: SitemapEntry[] = [];
 
   for (const org of data) {
+    const orgLastModified = org.updatedAt ? { lastModified: org.updatedAt } : {};
     entries.push({
       input: { organizationAlias: org.organizationAlias },
       changeFrequency: 'daily',
+      ...orgLastModified,
     });
 
     for (const locale of NON_PRIMARY_LOCALES) {
       entries.push({
         input: { organizationAlias: org.organizationAlias, locale },
         changeFrequency: 'daily',
+        ...orgLastModified,
       });
     }
 
-    for (const clubAlias of org.clubAliases ?? []) {
+    for (const club of normalizeClubs(org.clubs, org.clubAliases)) {
+      const clubLastModified = club.updatedAt ? { lastModified: club.updatedAt } : orgLastModified;
       entries.push({
-        input: { organizationAlias: org.organizationAlias, clubAlias },
+        input: { organizationAlias: org.organizationAlias, clubAlias: club.alias },
         changeFrequency: 'daily',
+        ...clubLastModified,
       });
       for (const locale of NON_PRIMARY_LOCALES) {
         entries.push({
-          input: { organizationAlias: org.organizationAlias, clubAlias, locale },
+          input: { organizationAlias: org.organizationAlias, clubAlias: club.alias, locale },
           changeFrequency: 'daily',
+          ...clubLastModified,
         });
       }
     }
 
     for (const t of org.tournaments) {
+      const tournamentLastModified = t.updatedAt ? { lastModified: t.updatedAt } : orgLastModified;
       entries.push({
         input: { organizationAlias: org.organizationAlias, tournamentAlias: t.alias },
         changeFrequency: 'hourly',
+        ...tournamentLastModified,
       });
 
       for (const locale of NON_PRIMARY_LOCALES) {
         entries.push({
           input: { organizationAlias: org.organizationAlias, tournamentAlias: t.alias, locale },
           changeFrequency: 'hourly',
+          ...tournamentLastModified,
         });
       }
 
       // A tournament without clubs has no club index and no club page to advertise.
-      const clubAliases = t.clubAliases ?? [];
-      if (clubAliases.length === 0) continue;
+      const tournamentClubs = normalizeClubs(t.clubs, t.clubAliases);
+      if (tournamentClubs.length === 0) continue;
 
       entries.push({
         input: {
@@ -70,6 +108,7 @@ export function buildSitemapEntries(data: readonly OrgWithTournaments[]): readon
           clubIndex: true,
         },
         changeFrequency: 'daily',
+        ...tournamentLastModified,
       });
 
       for (const locale of NON_PRIMARY_LOCALES) {
@@ -81,17 +120,22 @@ export function buildSitemapEntries(data: readonly OrgWithTournaments[]): readon
             locale,
           },
           changeFrequency: 'daily',
+          ...tournamentLastModified,
         });
       }
 
-      for (const clubAlias of clubAliases) {
+      for (const club of tournamentClubs) {
+        const clubLastModified = club.updatedAt
+          ? { lastModified: club.updatedAt }
+          : tournamentLastModified;
         entries.push({
           input: {
             organizationAlias: org.organizationAlias,
             tournamentAlias: t.alias,
-            clubAlias,
+            clubAlias: club.alias,
           },
           changeFrequency: 'daily',
+          ...clubLastModified,
         });
 
         for (const locale of NON_PRIMARY_LOCALES) {
@@ -99,10 +143,11 @@ export function buildSitemapEntries(data: readonly OrgWithTournaments[]): readon
             input: {
               organizationAlias: org.organizationAlias,
               tournamentAlias: t.alias,
-              clubAlias,
+              clubAlias: club.alias,
               locale,
             },
             changeFrequency: 'daily',
+            ...clubLastModified,
           });
         }
       }
@@ -131,32 +176,37 @@ export async function mapWithConcurrency<T, R>(
   return results;
 }
 
-/** Overview fetches in flight at once while the sitemap is built; bounded so a large catalogue is not a burst. */
-export const SITEMAP_OVERVIEW_CONCURRENCY = 4;
+export interface PublicSitemapCatalogResult {
+  readonly entries: readonly SitemapEntry[];
+  readonly lastModified?: string;
+}
 
-export async function fetchPublicSitemapRoutes(): Promise<readonly SitemapEntry[]> {
-  const orgs = (await fetchOrganizations()) ?? [];
-  const orgData: OrgWithTournaments[] = [];
-
-  for (const org of orgs) {
-    const tournamentList = await fetchOrganizationTournaments(org.alias);
-    const tournaments = await mapWithConcurrency(
-      tournamentList?.tournaments ?? [],
-      SITEMAP_OVERVIEW_CONCURRENCY,
-      async (t) => {
-        const overview = await fetchOverview(org.alias, t.alias).catch(() => undefined);
-        const clubAliases = (overview?.clubs ?? []).map((club) => club.alias);
-        return { alias: t.alias, clubAliases };
-      },
-    );
-    orgData.push({
-      organizationAlias: org.alias,
-      clubAliases: (tournamentList?.clubs ?? []).map((club) => club.alias),
-      tournaments,
-    });
+export async function fetchPublicSitemapCatalog(): Promise<PublicSitemapCatalogResult> {
+  const catalog = await fetchSitemapCatalog();
+  if (!catalog) {
+    return { entries: [] };
   }
 
-  return buildSitemapEntries(orgData);
+  const orgData: OrgWithTournaments[] = catalog.organizations.map((org) => ({
+    organizationAlias: org.organizationAlias,
+    updatedAt: org.updatedAt,
+    clubs: org.clubs.filter((club) => isValidClubAlias(club.alias)),
+    tournaments: org.tournaments.map((t) => ({
+      alias: t.alias,
+      updatedAt: t.updatedAt,
+      clubs: t.clubs.filter((club) => isValidClubAlias(club.alias)),
+    })),
+  }));
+
+  return {
+    entries: buildSitemapEntries(orgData),
+    ...(catalog.lastModified ? { lastModified: catalog.lastModified } : {}),
+  };
+}
+
+export async function fetchPublicSitemapRoutes(): Promise<readonly SitemapEntry[]> {
+  const catalog = await fetchPublicSitemapCatalog();
+  return catalog.entries;
 }
 
 /** Public canonical routes fallback/fixture for static testing. */

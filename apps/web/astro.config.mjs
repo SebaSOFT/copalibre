@@ -7,6 +7,7 @@ import starlightLlmsTxt from 'starlight-llms-txt';
 
 import node from '@astrojs/node';
 import cspStaticInlineHashes from './integrations/csp-static-inline-hashes.mjs';
+import helpSitemapManifest from './integrations/help-sitemap-manifest.mjs';
 
 const site = process.env.COPALIBRE_SITE ?? 'http://localhost:4321';
 const siteHostname = new URL(site).hostname;
@@ -96,6 +97,7 @@ export default defineConfig({
     },
     react(),
     cspStaticInlineHashes(),
+    helpSitemapManifest(),
     starlight({
       title: 'CopaLibre Help',
       description: 'Operator documentation for self-hosted CopaLibre tournaments.',

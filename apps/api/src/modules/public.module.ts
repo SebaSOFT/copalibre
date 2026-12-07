@@ -4,6 +4,7 @@ import { PublicTournamentListingController } from '../controllers/public-tournam
 import { PublicOrganizationClubController } from '../controllers/public-organization-club.controller.js';
 import { DisplayTokenController } from '../controllers/broadcast.controller.js';
 import { PublicObjectsController } from '../controllers/public-objects.controller.js';
+import { PublicSitemapController } from '../controllers/public-sitemap.controller.js';
 import { CoreModule } from './core.module.js';
 
 @Module({
@@ -13,6 +14,7 @@ import { CoreModule } from './core.module.js';
     PublicOrganizationClubController,
     PublicProjectionsController,
     PublicObjectsController,
+    PublicSitemapController,
     DisplayTokenController,
   ],
 })

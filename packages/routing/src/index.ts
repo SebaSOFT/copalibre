@@ -17,5 +17,10 @@ export {
   type RouteInput,
   type ViewMode,
 } from './paths.js';
-export { buildSitemap, buildRobots, type SitemapEntry } from './discovery.js';
+export {
+  buildSitemap,
+  buildRobots,
+  type SitemapEntry,
+  type StaticSitemapEntry,
+} from './discovery.js';
 export { parseControlPath, type ControlRoute } from './control-path-parser.js';

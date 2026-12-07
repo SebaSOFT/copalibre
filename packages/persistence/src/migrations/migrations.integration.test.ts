@@ -285,6 +285,23 @@ describe('migrations (integration)', () => {
     }
 
     expect(afterUp).toContain('email_dispatch_secrets');
+    for (const table of ['organizations', 'tournaments', 'clubs']) {
+      expect(afterUpTables.find((candidate) => candidate.name === table)?.columns).toEqual(
+        expect.arrayContaining([expect.objectContaining({ name: 'updated_at' })]),
+      );
+    }
+
+    const sitemapCatalogUpdatedAtDown = await migrateDownOneStep(scratch.db);
+    expect(sitemapCatalogUpdatedAtDown.error).toBeUndefined();
+    await expect(readAppliedSchemaVersion(scratch.db)).resolves.toBe('0050-email-dispatch-secrets');
+    const afterSitemapDownTables = await scratch.db.introspection.getTables();
+    for (const table of ['organizations', 'tournaments', 'clubs']) {
+      expect(
+        afterSitemapDownTables
+          .find((candidate) => candidate.name === table)
+          ?.columns.map((column) => column.name),
+      ).not.toContain('updated_at');
+    }
 
     const emailDispatchSecretsDown = await migrateDownOneStep(scratch.db);
     expect(emailDispatchSecretsDown.error).toBeUndefined();

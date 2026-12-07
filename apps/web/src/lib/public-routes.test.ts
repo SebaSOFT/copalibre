@@ -1,6 +1,13 @@
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { buildSitemap } from '@copalibre/routing';
-import { buildSitemapEntries, mapWithConcurrency, NON_PRIMARY_LOCALES } from './public-routes.js';
+import {
+  buildSitemapEntries,
+  buildStaticSitemapEntries,
+  fetchPublicSitemapCatalog,
+  fetchPublicSitemapRoutes,
+  mapWithConcurrency,
+  NON_PRIMARY_LOCALES,
+} from './public-routes.js';
 
 const ORIGIN = 'https://copalibre.test';
 
@@ -63,6 +70,107 @@ describe('buildSitemapEntries club routes', () => {
       '<loc>https://copalibre.test/liga-mendocina/tournaments/apertura-2026</loc>',
     );
     expect(xml).not.toContain('/clubs');
+  });
+  it('propagates catalog updatedAt into <lastmod> tags for orgs, clubs, and tournaments', () => {
+    const entries = buildSitemapEntries([
+      {
+        organizationAlias: 'liga-mendocina',
+        updatedAt: '2026-08-01T10:00:00.000Z',
+        clubs: [{ alias: 'club-hispano', updatedAt: '2026-08-02T10:00:00.000Z' }],
+        tournaments: [
+          {
+            alias: 'apertura-2026',
+            updatedAt: '2026-08-03T10:00:00.000Z',
+            clubs: [{ alias: 'club-hispano', updatedAt: '2026-08-04T10:00:00.000Z' }],
+          },
+        ],
+      },
+    ]);
+    const xml = buildSitemap(ORIGIN, entries);
+
+    expect(xml).toContain(
+      '<loc>https://copalibre.test/liga-mendocina</loc><lastmod>2026-08-01T10:00:00.000Z</lastmod><changefreq>daily</changefreq>',
+    );
+    expect(xml).toContain(
+      '<loc>https://copalibre.test/liga-mendocina/clubs/club-hispano</loc><lastmod>2026-08-02T10:00:00.000Z</lastmod><changefreq>daily</changefreq>',
+    );
+    expect(xml).toContain(
+      '<loc>https://copalibre.test/liga-mendocina/tournaments/apertura-2026</loc><lastmod>2026-08-03T10:00:00.000Z</lastmod><changefreq>hourly</changefreq>',
+    );
+    expect(xml).toContain(
+      '<loc>https://copalibre.test/liga-mendocina/tournaments/apertura-2026/clubs/club-hispano</loc><lastmod>2026-08-04T10:00:00.000Z</lastmod><changefreq>daily</changefreq>',
+    );
+  });
+});
+
+describe('buildStaticSitemapEntries', () => {
+  it('emits all localized home routes plus provided help routes', () => {
+    const entries = buildStaticSitemapEntries(['/help/', '/es/help/', '/help/api-reference/']);
+    const xml = buildSitemap(ORIGIN, [], entries);
+
+    expect(xml).toContain('<loc>https://copalibre.test/</loc>');
+    for (const locale of NON_PRIMARY_LOCALES) {
+      expect(xml).toContain(`<loc>https://copalibre.test/${locale}</loc>`);
+    }
+    expect(xml).toContain('<loc>https://copalibre.test/help/</loc>');
+    expect(xml).toContain('<loc>https://copalibre.test/es/help/</loc>');
+    expect(xml).toContain('<loc>https://copalibre.test/help/api-reference/</loc>');
+  });
+});
+
+describe('fetchPublicSitemapCatalog', () => {
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  it('fetches the aggregated catalog endpoint and filters invalid club aliases', async () => {
+    global.fetch = jest.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            lastModified: '2026-08-05T12:00:00.000Z',
+            organizations: [
+              {
+                organizationAlias: 'liga-mendocina',
+                updatedAt: '2026-08-05T12:00:00.000Z',
+                clubs: [
+                  { alias: 'club-hispano', updatedAt: '2026-08-04T12:00:00.000Z' },
+                  { alias: 'INVALID ALIAS', updatedAt: '2026-08-04T12:00:00.000Z' },
+                ],
+                tournaments: [
+                  {
+                    alias: 'apertura-2026',
+                    updatedAt: '2026-08-05T12:00:00.000Z',
+                    clubs: [{ alias: 'club-hispano', updatedAt: '2026-08-05T12:00:00.000Z' }],
+                  },
+                ],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    ) as unknown as typeof fetch;
+
+    const result = await fetchPublicSitemapCatalog();
+    expect(result.lastModified).toBe('2026-08-05T12:00:00.000Z');
+    const xml = buildSitemap(ORIGIN, result.entries);
+    expect(xml).toContain('/liga-mendocina/clubs/club-hispano');
+    expect(xml).not.toContain('INVALID');
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+
+    const routesOnly = await fetchPublicSitemapRoutes();
+    expect(routesOnly.length).toBe(result.entries.length);
+  });
+
+  it('returns empty entries when the catalog endpoint responds 404', async () => {
+    global.fetch = jest.fn(
+      async () => new Response(null, { status: 404 }),
+    ) as unknown as typeof fetch;
+    const result = await fetchPublicSitemapCatalog();
+    expect(result).toEqual({ entries: [] });
   });
 });
 

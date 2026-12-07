@@ -126,7 +126,7 @@ export class TournamentLifecycleRepository {
   ): Promise<Tournament> {
     const row = await uow.tx
       .updateTable('tournaments')
-      .set({ name: input.name })
+      .set({ name: input.name, updated_at: new Date() })
       .where('tournament_id', '=', input.tournamentId)
       .returningAll()
       .executeTakeFirst();
@@ -168,7 +168,7 @@ export class TournamentLifecycleRepository {
 
     const row = await uow.tx
       .updateTable('tournaments')
-      .set({ status: 'published' })
+      .set({ status: 'published', updated_at: new Date() })
       .where('tournament_id', '=', input.tournamentId)
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -227,9 +227,10 @@ export class TournamentLifecycleRepository {
       });
     }
 
+    const now = new Date();
     const row = await uow.tx
       .updateTable('tournaments')
-      .set({ status: 'archived', archived_at: new Date() })
+      .set({ status: 'archived', archived_at: now, updated_at: now })
       .where('tournament_id', '=', input.tournamentId)
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -282,7 +283,7 @@ export class TournamentLifecycleRepository {
 
     const row = await uow.tx
       .updateTable('tournaments')
-      .set({ featured: input.featured })
+      .set({ featured: input.featured, updated_at: new Date() })
       .where('tournament_id', '=', input.tournamentId)
       .where('organization_id', '=', input.organizationId)
       .returningAll()
@@ -338,6 +339,7 @@ export class TournamentLifecycleRepository {
       .set({
         includes_minors: input.includesMinors,
         show_youth_profiles: input.showYouthProfiles,
+        updated_at: new Date(),
       })
       .where('tournament_id', '=', input.tournamentId)
       .where('organization_id', '=', input.organizationId)
@@ -408,7 +410,7 @@ export class TournamentLifecycleRepository {
 
     const row = await uow.tx
       .updateTable('tournaments')
-      .set({ minimum_rest_minutes: minutes })
+      .set({ minimum_rest_minutes: minutes, updated_at: new Date() })
       .where('tournament_id', '=', input.tournamentId)
       .where('organization_id', '=', input.organizationId)
       .returningAll()
@@ -451,7 +453,7 @@ export class TournamentLifecycleRepository {
 
     const row = await uow.tx
       .updateTable('tournaments')
-      .set({ emblem_object_id: input.emblemObjectId })
+      .set({ emblem_object_id: input.emblemObjectId, updated_at: new Date() })
       .where('tournament_id', '=', input.tournamentId)
       .where('organization_id', '=', input.organizationId)
       .returningAll()
