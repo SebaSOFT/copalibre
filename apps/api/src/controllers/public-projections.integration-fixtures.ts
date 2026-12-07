@@ -6,12 +6,14 @@ import {
   PublicProjectionsController,
   PublicTournamentListingController,
 } from './public-projections.controller.js';
+import { PublicSitemapController } from './public-sitemap.controller.js';
 import { PublicOrganizationClubController } from './public-organization-club.controller.js';
 
 export function buildPublicProjectionsApp() {
   return buildTestApp([
     PublicProjectionsController,
     PublicTournamentListingController,
+    PublicSitemapController,
     PublicOrganizationClubController,
   ]);
 }

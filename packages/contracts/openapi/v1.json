@@ -7948,6 +7948,29 @@
         ]
       }
     },
+    "/api/public/sitemap-catalog": {
+      "get": {
+        "description": "Returns public organizations, aliased clubs, published tournaments, participating tournament clubs, and catalog-level update timestamps.",
+        "operationId": "PublicSitemapController_getCatalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSitemapCatalogResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Aggregated public catalog for sitemap.xml generation",
+        "tags": [
+          "Public Projections"
+        ]
+      }
+    },
     "/api/organizations/{organizationAlias}/public/clubs/{clubAlias}": {
       "get": {
         "description": "A former alias of a renamed club answers with that club, whose `club.alias` is the current one.",
@@ -20903,6 +20926,97 @@
           "organizationName",
           "tournaments",
           "clubs"
+        ]
+      },
+      "PublicSitemapClubResponse": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "example": "club-hispano"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-08-01T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "alias",
+          "updatedAt"
+        ]
+      },
+      "PublicSitemapTournamentResponse": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "example": "apertura-2026"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-08-01T12:00:00.000Z"
+          },
+          "clubs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSitemapClubResponse"
+            }
+          }
+        },
+        "required": [
+          "alias",
+          "updatedAt",
+          "clubs"
+        ]
+      },
+      "PublicSitemapOrganizationResponse": {
+        "type": "object",
+        "properties": {
+          "organizationAlias": {
+            "type": "string",
+            "example": "liga-mendocina"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-08-01T12:00:00.000Z"
+          },
+          "clubs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSitemapClubResponse"
+            }
+          },
+          "tournaments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSitemapTournamentResponse"
+            }
+          }
+        },
+        "required": [
+          "organizationAlias",
+          "updatedAt",
+          "clubs",
+          "tournaments"
+        ]
+      },
+      "PublicSitemapCatalogResponse": {
+        "type": "object",
+        "properties": {
+          "lastModified": {
+            "type": "string",
+            "example": "2026-08-01T12:00:00.000Z",
+            "description": "Latest catalog-level update timestamp across all listed entities."
+          },
+          "organizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSitemapOrganizationResponse"
+            }
+          }
+        },
+        "required": [
+          "organizations"
         ]
       },
       "PublicOverviewClubResponse": {

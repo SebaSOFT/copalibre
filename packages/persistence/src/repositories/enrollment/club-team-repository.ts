@@ -194,6 +194,7 @@ export class ClubTeamRepository {
         ...(input.alias === undefined ? {} : { alias: input.alias }),
         ...(input.abbreviation === undefined ? {} : { abbreviation: input.abbreviation }),
         ...(input.emblemObjectId === undefined ? {} : { emblem_object_id: input.emblemObjectId }),
+        updated_at: new Date(),
       })
       .where('club_id', '=', input.clubId)
       .returningAll()

@@ -1,5 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { buildSitemap } from '@copalibre/routing';
+import { fileURLToPath } from 'node:url';
+import { buildSitemap, homePath } from '@copalibre/routing';
+import { collectHelpRoutes } from '../integrations/help-sitemap-manifest.mjs';
 
 /**
  * Asserts the built output over the built output.
@@ -109,9 +111,27 @@ const sampleRoutes = [
   })),
 ];
 
-const sitemap = buildSitemap('http://localhost:4321', sampleRoutes);
-check('the sitemap has no operator route', !sitemap.includes('/control/'));
-check('the sitemap has no venue route', !sitemap.includes('/tv/'));
+const staticEntries = [
+  ...NON_PRIMARY_LOCALES.map(({ locale }) => ({
+    path: homePath(locale),
+    changeFrequency: 'daily',
+  })),
+  ...collectHelpRoutes(fileURLToPath(new URL('../src/content/docs', import.meta.url))).map(
+    (path) => ({
+      path,
+      changeFrequency: 'weekly',
+    }),
+  ),
+];
+
+const sitemap = buildSitemap('http://localhost:4321', sampleRoutes, staticEntries);
+check(
+  'the sitemap has no operator route',
+  !/<loc>https?:\/\/[^/<]+\/control(?:\/|<)/.test(sitemap),
+);
+check('the sitemap has no venue route', !/<loc>https?:\/\/[^/<]+\/tv(?:\/|<)/.test(sitemap));
+check('the sitemap lists the English help index', sitemap.includes('/help/</loc>'));
+check('the sitemap lists the API reference', sitemap.includes('/help/api-reference/</loc>'));
 check('the sitemap lists the organization', sitemap.includes('/liga-mendocina'));
 check(
   'the sitemap lists the tournament',
@@ -119,6 +139,8 @@ check(
 );
 
 for (const { locale, name } of NON_PRIMARY_LOCALES) {
+  check(`the sitemap lists the ${name} home variant`, sitemap.includes(`/${locale}</loc>`));
+  check(`the sitemap lists the ${name} help index`, sitemap.includes(`/${locale}/help/</loc>`));
   check(
     `the sitemap lists the ${name} organization variant`,
     sitemap.includes(`/${locale}/liga-mendocina`),

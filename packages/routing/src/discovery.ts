@@ -1,4 +1,4 @@
-import { homePath, publicPath, type RouteInput } from './paths.js';
+import { homePath, publicPath, RouteError, type RouteInput } from './paths.js';
 
 /**
  * What a crawler is told about.
@@ -15,17 +15,57 @@ export interface SitemapEntry {
   readonly changeFrequency?: 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly';
 }
 
-export function buildSitemap(origin: string, entries: readonly SitemapEntry[]): string {
+export interface StaticSitemapEntry {
+  readonly path: string;
+  readonly lastModified?: string;
+  readonly changeFrequency?: 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly';
+}
+
+const DISALLOWED_STATIC_PREFIX = /^\/(?:control|tv|events|invitations)(?:\/|$)/;
+
+function validateStaticSitemapPath(path: string): void {
+  if (!path.startsWith('/')) {
+    throw new RouteError(`Static sitemap path "${path}" must start with "/"`);
+  }
+  if (DISALLOWED_STATIC_PREFIX.test(path)) {
+    throw new RouteError(`Static sitemap path "${path}" targets a non-indexable surface`);
+  }
+}
+
+function renderUrl(
+  origin: string,
+  path: string,
+  lastModified?: string,
+  changeFrequency?: SitemapEntry['changeFrequency'],
+): string {
+  const parts = [`<loc>${escapeXml(join(origin, path))}</loc>`];
+  if (lastModified) parts.push(`<lastmod>${escapeXml(lastModified)}</lastmod>`);
+  if (changeFrequency) parts.push(`<changefreq>${changeFrequency}</changefreq>`);
+  return `  <url>${parts.join('')}</url>`;
+}
+
+export function buildSitemap(
+  origin: string,
+  entries: readonly SitemapEntry[],
+  staticEntries: readonly StaticSitemapEntry[] = [],
+): string {
+  const root = homePath();
+  const seenStatic = new Set<string>([root]);
+  const staticUrls: string[] = [];
+
+  for (const entry of staticEntries) {
+    validateStaticSitemapPath(entry.path);
+    if (seenStatic.has(entry.path)) continue;
+    seenStatic.add(entry.path);
+    staticUrls.push(renderUrl(origin, entry.path, entry.lastModified, entry.changeFrequency));
+  }
+
   const urls = [
-    `  <url><loc>${escapeXml(join(origin, homePath()))}</loc></url>`,
-    ...entries.map((entry) => {
-      const parts = [`<loc>${escapeXml(join(origin, publicPath(entry.input)))}</loc>`];
-      if (entry.lastModified) parts.push(`<lastmod>${escapeXml(entry.lastModified)}</lastmod>`);
-      if (entry.changeFrequency) {
-        parts.push(`<changefreq>${entry.changeFrequency}</changefreq>`);
-      }
-      return `  <url>${parts.join('')}</url>`;
-    }),
+    renderUrl(origin, root),
+    ...staticUrls,
+    ...entries.map((entry) =>
+      renderUrl(origin, publicPath(entry.input), entry.lastModified, entry.changeFrequency),
+    ),
   ];
 
   return [
