@@ -13,6 +13,7 @@ export const RELEASED_COMPOSE_FINGERPRINTS: Readonly<Record<string, string>> = {
   '2.0.1': '11fe498e855d6842ca646d6f7b72463983f2379267c90be5a855f6967102b105',
   '2.0.5': '11fe498e855d6842ca646d6f7b72463983f2379267c90be5a855f6967102b105',
   '2.0.6': '11fe498e855d6842ca646d6f7b72463983f2379267c90be5a855f6967102b105',
+  '2.0.7': '11fe498e855d6842ca646d6f7b72463983f2379267c90be5a855f6967102b105',
 };
 
 /** The SHA-256 of the gateway Caddyfile each stable release shipped, where it shipped one. */
@@ -26,4 +27,5 @@ export const RELEASED_GATEWAY_CADDYFILE_FINGERPRINTS: Readonly<Record<string, st
   '2.0.1': 'ea92d24a1aeb11a120490917e3a26444ef363cf9cd7a40e4b838bdeae1863d71',
   '2.0.5': 'ea92d24a1aeb11a120490917e3a26444ef363cf9cd7a40e4b838bdeae1863d71',
   '2.0.6': 'ea92d24a1aeb11a120490917e3a26444ef363cf9cd7a40e4b838bdeae1863d71',
+  '2.0.7': 'ea92d24a1aeb11a120490917e3a26444ef363cf9cd7a40e4b838bdeae1863d71',
 };
