@@ -109,7 +109,8 @@ export class OrganizationRepository {
       primary_language?: SupportedLanguage;
       timezone?: string;
       emblem_object_id?: string;
-    } = {};
+      updated_at: Date;
+    } = { updated_at: new Date() };
     if (input.name !== undefined) {
       updates.name = input.name;
     }

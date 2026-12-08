@@ -10,6 +10,7 @@ import type {
   PlayerStatisticsDrilldownResponse,
   PublicOrganizationTournamentListResponse,
   PublicOrganizationClubHistoryResponse,
+  PublicSitemapCatalogResponse,
   PublicTournamentWinnerZoneResponse,
   OrganizationResponse,
   TournamentCompletionResponse,
@@ -88,6 +89,12 @@ export async function fetchOrganizations(): Promise<readonly OrganizationRespons
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}/organizations`;
   return fetchOr404<OrganizationResponse[]>(url);
+}
+
+export async function fetchSitemapCatalog(): Promise<PublicSitemapCatalogResponse | undefined> {
+  const baseUrl = getApiBaseUrl();
+  const url = `${baseUrl}/public/sitemap-catalog`;
+  return fetchOr404<PublicSitemapCatalogResponse>(url);
 }
 
 /**

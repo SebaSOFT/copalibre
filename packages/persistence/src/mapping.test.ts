@@ -54,6 +54,7 @@ describe('snake_case row → camelCase domain mapping', () => {
       timezone: 'UTC',
       emblem_object_id: null,
       created_at: CREATED,
+      updated_at: CREATED,
     };
     expect(toOrganization(row)).toEqual({
       organizationId: 'org-1',
@@ -73,6 +74,7 @@ describe('snake_case row → camelCase domain mapping', () => {
       timezone: 'UTC',
       emblem_object_id: 'object-1',
       created_at: CREATED,
+      updated_at: CREATED,
     };
     expect(toOrganization(row)).toEqual({
       organizationId: 'org-1',
@@ -159,6 +161,7 @@ describe('snake_case row → camelCase domain mapping', () => {
       includes_minors: false,
       show_youth_profiles: false,
       minimum_rest_minutes: null,
+      updated_at: CREATED,
     };
     expect(toTournament(row)).toEqual({
       tournamentId: 't-1',
@@ -201,6 +204,7 @@ describe('snake_case row → camelCase domain mapping', () => {
       abbreviation: 'C I',
       emblem_object_id: null,
       created_at: CREATED,
+      updated_at: CREATED,
     };
 
     expect(toClub(club)).toEqual({
@@ -425,6 +429,7 @@ describe('mapping edge cases', () => {
       includes_minors: false,
       show_youth_profiles: false,
       minimum_rest_minutes: null,
+      updated_at: CREATED,
     };
     expect(toTournament(row).rulesetId).toBe('rs-1');
     expect(toTournament({ ...row, archived_at: CREATED }).archivedAt).toBe(

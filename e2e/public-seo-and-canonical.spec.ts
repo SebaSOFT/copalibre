@@ -86,11 +86,36 @@ const liveDashboard = {
 };
 
 let apiServer: Server;
+let sitemapCatalogHits = 0;
+
+const sitemapCatalog = {
+  lastModified: '2026-08-05T12:00:00.000Z',
+  organizations: [
+    {
+      organizationAlias: ORGANIZATION,
+      updatedAt: '2026-08-05T12:00:00.000Z',
+      clubs: [],
+      tournaments: [
+        {
+          alias: TOURNAMENT_ALIAS,
+          updatedAt: '2026-08-05T12:00:00.000Z',
+          clubs: [],
+        },
+      ],
+    },
+  ],
+};
 
 test.beforeAll(async ({ workerPort }) => {
   apiServer = createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
     const [path] = (req.url ?? '').split('?');
+
+    if (path === '/api/public/sitemap-catalog') {
+      sitemapCatalogHits += 1;
+      res.end(JSON.stringify(sitemapCatalog));
+      return;
+    }
 
     if (path === '/api/organizations') {
       res.end(JSON.stringify(organizationsList));
@@ -153,16 +178,53 @@ test.describe('SEO & Public Discoverability Hardening', () => {
     const response = await request.get('/sitemap.xml');
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('application/xml');
+    expect(response.headers()['cache-control']).toContain('max-age=300');
+    const etag = response.headers()['etag'];
+    const lastModified = response.headers()['last-modified'];
+    expect(etag).toBeTruthy();
+    expect(lastModified).toBeTruthy();
 
     const body = await response.text();
-    // Site root
+    // Site root and localized home routes
     expect(body).toContain('<loc>');
-    // Organization canonical and Spanish locale variant
-    expect(body).toContain(`/${ORGANIZATION}</loc>`);
-    expect(body).toContain(`/es/${ORGANIZATION}</loc>`);
-    // Tournament canonical and Spanish locale variant
-    expect(body).toContain(`/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}</loc>`);
-    expect(body).toContain(`/es/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}</loc>`);
+    expect(body).toContain('/es</loc>');
+    // Static help docs and API reference
+    expect(body).toContain('/help/</loc>');
+    expect(body).toContain('/es/help/</loc>');
+    expect(body).toContain('/help/api-reference/</loc>');
+    // Organization canonical and Spanish locale variant with <lastmod>
+    expect(body).toContain(`/${ORGANIZATION}</loc><lastmod>`);
+    expect(body).toContain(`/es/${ORGANIZATION}</loc><lastmod>`);
+    // Tournament canonical and Spanish locale variant with <lastmod>
+    expect(body).toContain(`/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}</loc><lastmod>`);
+    expect(body).toContain(`/es/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}</loc><lastmod>`);
+    // Non-indexable and fine-grained subroutes remain excluded
+    expect(body).not.toMatch(/<loc>https?:\/\/[^/<]+\/control(?:\/|<)/);
+    expect(body).not.toMatch(/<loc>https?:\/\/[^/<]+\/tv(?:\/|<)/);
+    expect(body).not.toContain('/stages/');
+    expect(body).not.toContain('/matches</loc>');
+
+    // Conditional 304 Not Modified via If-None-Match
+    const notModifiedEtag = await request.get('/sitemap.xml', {
+      headers: { 'If-None-Match': String(etag) },
+    });
+    expect(notModifiedEtag.status()).toBe(304);
+    expect(await notModifiedEtag.text()).toBe('');
+
+    // Conditional 304 Not Modified via If-Modified-Since
+    const notModifiedDate = await request.get('/sitemap.xml', {
+      headers: { 'If-Modified-Since': String(lastModified) },
+    });
+    expect(notModifiedDate.status()).toBe(304);
+    expect(await notModifiedDate.text()).toBe('');
+
+    // Repeated requests within the 5-minute TTL are served from web-ssr cache without re-querying API
+    expect(sitemapCatalogHits).toBe(1);
+
+    // /help/api-reference/ is indexable (no conflicting noindex meta tag)
+    const apiRef = await request.get('/help/api-reference/');
+    expect(apiRef.status()).toBe(200);
+    expect(await apiRef.text()).not.toContain('name="robots" content="noindex"');
   });
 
   test('tournament overview page carries Open Graph, Twitter cards, hreflang, and JSON-LD SportsEvent', async ({

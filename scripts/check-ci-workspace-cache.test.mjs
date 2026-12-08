@@ -7,7 +7,7 @@ import { parse } from 'yaml';
 const REPO_ROOT = new URL('../', import.meta.url).pathname;
 
 const PINNED_ACTION_SHAS = new Map([
-  ['actions/setup-node', '949feb2413d6458794dcd2491c4babbbce0c15c1'],
+  ['actions/setup-node', '8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'],
   ['actions/cache', '55cc8345863c7cc4c66a329aec7e433d2d1c52a9'],
 ]);
 

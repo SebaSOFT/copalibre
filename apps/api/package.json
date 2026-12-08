@@ -1,6 +1,6 @@
 {
   "name": "@copalibre/api",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
@@ -34,7 +34,7 @@
     "jose": "^6",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@copalibre/demo-datasets": "workspace:^",
@@ -42,7 +42,7 @@
     "@nestjs/testing": "^12.6.3",
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "^6.0.3",
-    "vite": "^8.4.0",
+    "vite": "^8.4.1",
     "vitest": "5.1.2"
   },
   "type": "module"

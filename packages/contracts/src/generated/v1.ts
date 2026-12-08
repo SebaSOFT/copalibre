@@ -1938,6 +1938,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/sitemap-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aggregated public catalog for sitemap.xml generation
+         * @description Returns public organizations, aliased clubs, published tournaments, participating tournament clubs, and catalog-level update timestamps.
+         */
+        get: operations["PublicSitemapController_getCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organizations/{organizationAlias}/public/clubs/{clubAlias}": {
         parameters: {
             query?: never;
@@ -6190,6 +6210,35 @@ export interface components {
             organizationEmblemObjectId?: string;
             tournaments: components["schemas"]["PublicTournamentListingItemResponse"][];
             clubs: components["schemas"]["PublicOrganizationClubResponse"][];
+        };
+        PublicSitemapClubResponse: {
+            /** @example club-hispano */
+            alias: string;
+            /** @example 2026-08-01T12:00:00.000Z */
+            updatedAt: string;
+        };
+        PublicSitemapTournamentResponse: {
+            /** @example apertura-2026 */
+            alias: string;
+            /** @example 2026-08-01T12:00:00.000Z */
+            updatedAt: string;
+            clubs: components["schemas"]["PublicSitemapClubResponse"][];
+        };
+        PublicSitemapOrganizationResponse: {
+            /** @example liga-mendocina */
+            organizationAlias: string;
+            /** @example 2026-08-01T12:00:00.000Z */
+            updatedAt: string;
+            clubs: components["schemas"]["PublicSitemapClubResponse"][];
+            tournaments: components["schemas"]["PublicSitemapTournamentResponse"][];
+        };
+        PublicSitemapCatalogResponse: {
+            /**
+             * @description Latest catalog-level update timestamp across all listed entities.
+             * @example 2026-08-01T12:00:00.000Z
+             */
+            lastModified?: string;
+            organizations: components["schemas"]["PublicSitemapOrganizationResponse"][];
         };
         PublicOverviewClubResponse: {
             /** Format: uuid */
@@ -12297,6 +12346,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicOrganizationTournamentListResponse"];
+                };
+            };
+        };
+    };
+    PublicSitemapController_getCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSitemapCatalogResponse"];
                 };
             };
         };

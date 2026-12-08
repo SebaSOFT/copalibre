@@ -58,6 +58,7 @@ import { idempotencyClaim } from './0047-idempotency-claim.js';
 import { requiredClubAlias } from './0048-required-club-alias.js';
 import { matchStreamUrl } from './0049-match-stream-url.js';
 import { emailDispatchSecrets } from './0050-email-dispatch-secrets.js';
+import { sitemapCatalogUpdatedAt } from './0051-sitemap-catalog-updated-at.js';
 
 /**
  * Migrations are explicit, ordered, and code-defined (no filesystem scanning),
@@ -116,6 +117,7 @@ export const MIGRATIONS: Readonly<Record<string, Migration>> = {
   '0048-required-club-alias': requiredClubAlias,
   '0049-match-stream-url': matchStreamUrl,
   '0050-email-dispatch-secrets': emailDispatchSecrets,
+  '0051-sitemap-catalog-updated-at': sitemapCatalogUpdatedAt,
 };
 
 /** The version `apps/api`'s readiness check expects to find applied. */

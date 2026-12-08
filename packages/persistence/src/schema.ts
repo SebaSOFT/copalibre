@@ -13,6 +13,11 @@ import type { ColumnType, JSONColumnType } from 'kysely';
  */
 
 type Timestamp = ColumnType<Date, Date | string, Date | string>;
+type OptionalTimestamp = ColumnType<
+  Date | null,
+  Date | string | null | undefined,
+  Date | string | null
+>;
 
 export interface OrganizationsTable {
   organization_id: string;
@@ -25,6 +30,7 @@ export interface OrganizationsTable {
   /** FK into `object_metadata.object_id`; null until an emblem is uploaded. */
   emblem_object_id: string | null;
   created_at: Timestamp;
+  updated_at: OptionalTimestamp;
 }
 
 /** Internal principal; OIDC remains a replaceable external credential. */
@@ -197,6 +203,7 @@ export interface ClubsTable {
   /** FK into `object_metadata.object_id`; null until an emblem is uploaded. */
   emblem_object_id: string | null;
   created_at: Timestamp;
+  updated_at: OptionalTimestamp;
 }
 
 export interface DisciplineDescriptorsTable {
@@ -259,6 +266,7 @@ export interface TournamentsTable {
   show_youth_profiles: ColumnType<boolean, boolean | undefined, boolean>;
   /** Minimum minutes between an entrant's matches; null declares no rest rule. */
   minimum_rest_minutes: ColumnType<number | null, number | null | undefined, number | null>;
+  updated_at: OptionalTimestamp;
 }
 
 /**

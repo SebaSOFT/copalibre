@@ -136,7 +136,7 @@ export class RulesetRepository {
 
     await uow.tx
       .updateTable('tournaments')
-      .set({ ruleset_id: rulesetId })
+      .set({ ruleset_id: rulesetId, updated_at: new Date() })
       .where('tournament_id', '=', input.tournamentId)
       .execute();
 
