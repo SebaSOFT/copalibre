@@ -644,24 +644,29 @@ NOT canonicalize to a different locale's URL.
 - **THEN** the page's `canonical` link points at the unprefixed URL, unchanged from existing behavior
 
 ### Requirement: The sitemap enumerates all published organizations and tournaments
-`sitemap.xml` SHALL be generated from a query against the installation's actual published organizations
-and tournaments at request/build time, not from a fixed list. Every published organization and
-tournament, and their public child routes, SHALL appear, each with its full set of locale-variant
-entries per the existing "Sitemap advertises every locale variant" requirement.
+
+`sitemap.xml` SHALL enumerate published organizations, their aliased clubs, published tournaments, and participating aliased tournament clubs from an aggregated public catalog query rather than a fixed list. Each listed dynamic route SHALL appear in all eight supported locales and carry a `<lastmod>` timestamp derived from catalog entity updates. Individual stages, matches, live boards, and player profiles SHALL remain absent from `sitemap.xml`.
 
 #### Scenario: A newly published tournament appears in the sitemap without a code change
+
 - **WHEN** an organizer publishes a new tournament
-- **AND** `sitemap.xml` is subsequently generated
-- **THEN** the new tournament's canonical route and locale variants appear in the sitemap, with no
-  change to `public-routes.ts` or any other source file required
+- **AND** `sitemap.xml` is subsequently generated after cache expiry
+- **THEN** the new tournament's canonical route and all seven non-primary locale variants appear in the sitemap with a `<lastmod>` timestamp, with no source-code change required
 
 #### Scenario: An organization with no published tournaments is still listed
+
 - **WHEN** an organization exists but has not yet published any tournament
-- **THEN** the organization's own canonical route still appears in the sitemap
+- **THEN** the organization's own canonical route and locale variants still appear in the sitemap
 
 #### Scenario: A draft tournament is absent from the sitemap
+
 - **WHEN** an organization has both published and draft tournaments
 - **THEN** only the published tournament's routes appear in the sitemap
+
+#### Scenario: Stage and match subroutes are omitted from the sitemap
+
+- **WHEN** a published tournament has stages, scheduled matches, live matches, and player profiles
+- **THEN** `sitemap.xml` includes the tournament landing and its club routes but contains no `/stages/`, `/matches`, `/live`, or `/players/` URLs
 
 ### Requirement: Internal navigation stays within the current locale
 Every internal link a public page renders for site-wide navigation (including the brand/logo link)
@@ -1481,3 +1486,47 @@ When `apps/api` is unreachable (network error, connection refused, timeout) or r
 #### Scenario: CSV export recovers after 401 via silent renewal
 - **WHEN** `requestText` receives HTTP `401` and `renewSessionOnce()` succeeds
 - **THEN** `requestText` retries once and returns the exported CSV body
+
+### Requirement: Sitemap includes localized home pages and public documentation routes
+
+`sitemap.xml` SHALL include the primary site root (`/`), all seven non-primary localized home routes (`/es`, `/fr`, `/pt`, `/it`, `/de`, `/ru`, `/zh`), every published Starlight documentation page under `/help/**` across all eight supported locales, and `/help/api-reference/`. The `/help/api-reference/` page SHALL NOT carry a `noindex` robots directive.
+
+#### Scenario: Localized home pages appear in the sitemap
+
+- **WHEN** `sitemap.xml` is fetched
+- **THEN** it contains `<loc>` entries for `/` and for each non-primary locale root (`/es`, `/fr`, `/pt`, `/it`, `/de`, `/ru`, `/zh`)
+
+#### Scenario: Help documentation pages across all locales appear in the sitemap
+
+- **WHEN** `sitemap.xml` is fetched
+- **THEN** it contains `<loc>` entries for English help pages under `/help/` and localized help pages under `/{locale}/help/` for every supported non-primary locale
+
+#### Scenario: API reference page is listed and indexable
+
+- **WHEN** `sitemap.xml` is fetched and `/help/api-reference/` is inspected
+- **THEN** `/help/api-reference/` appears in `sitemap.xml` and its HTML document does not contain a `noindex` meta robots directive
+
+### Requirement: Sitemap responses are cached and support conditional validation
+
+`sitemap.xml` SHALL be cached in memory for up to 5 minutes with in-flight request coalescing so repeated crawler requests do not re-query the backend on every hit. Responses SHALL include `Cache-Control`, a strong `ETag` derived from the rendered XML, and `Last-Modified` reflecting the latest catalog update timestamp. Matching `If-None-Match` or `If-Modified-Since` requests SHALL return `304 Not Modified` with an empty body.
+
+#### Scenario: Repeated requests within the TTL reuse cached XML
+
+- **WHEN** two consecutive `GET /sitemap.xml` requests arrive within 5 minutes
+- **THEN** both receive the same XML payload and `ETag`, and the second request is served from cache without querying the catalog API again
+
+#### Scenario: Conditional request with matching ETag returns 304 Not Modified
+
+- **WHEN** a client sends `GET /sitemap.xml` with `If-None-Match` matching the current `ETag`
+- **THEN** the server responds with status `304`, an empty body, and the `ETag`, `Last-Modified`, and `Cache-Control` headers
+
+#### Scenario: Conditional request with current If-Modified-Since returns 304 Not Modified
+
+- **WHEN** a client sends `GET /sitemap.xml` with `If-Modified-Since` greater than or equal to the current `Last-Modified` timestamp and no mismatching `If-None-Match`
+- **THEN** the server responds with status `304` and an empty body
+
+#### Scenario: Catalog update invalidates conditional validators after cache refresh
+
+- **WHEN** a new tournament is published or an organization, tournament, or club catalog record is updated
+- **AND** `sitemap.xml` is requested after the cache TTL expires with the previous `ETag`
+- **THEN** the server responds with status `200`, updated XML including the new `<lastmod>`, and a new `ETag` and `Last-Modified` header

@@ -5,7 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/SebaSOFT/copalibre/compare/v2.0.6...develop)
+## [Unreleased](https://github.com/SebaSOFT/copalibre/compare/v2.0.7...develop)
+
+## [2.0.7](https://github.com/SebaSOFT/copalibre/compare/v2.0.6...v2.0.7) (2026-12-08)
+
+From 2.0.6, 2.0.5, 2.0.1, or 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.
+
+### Upgrading
+
+- `copalibre upgrade` recognizes 2.0.6 installations ([#666](https://github.com/SebaSOFT/copalibre/pull/666)).
+
+### Added
+
+- Aggregated `GET /api/public/sitemap-catalog` endpoint backed by catalog-level `updated_at` timestamps (migration `0051-sitemap-catalog-updated-at`), replacing the `1 + O + T` fan-out in `GET /sitemap.xml` ([#673](https://github.com/SebaSOFT/copalibre/pull/673)).
+- Localized home routes (`/es`, `/fr`, `/pt`, `/it`, `/de`, `/ru`, `/zh`), build-time Starlight `/help/**` manifest across all 8 locales, indexable `/help/api-reference/`, `<lastmod>` tags, 5-minute in-memory TTL caching with in-flight coalescing, strong SHA-256 `ETag`, `Last-Modified`, and RFC 9110 `304 Not Modified` responses ([#673](https://github.com/SebaSOFT/copalibre/pull/673)).
+
+### Changed
+
+- Updated dependencies across the monorepo and CI workflows: Storybook `11.0.2`, Puppeteer Core `26.0.0`, `actions/setup-node` `7.2.0`, Playwright `1.65.2`, Astro `7.4.14`, Vite `8.4.1`, Scalar `1.86.2`, ESLint `10.16.0`, Prettier `3.10.2`, Undici `8.14.0`, Nodemailer `10.6.3`, and `tar` `8.1.2` ([#675](https://github.com/SebaSOFT/copalibre/pull/675)).
+
+### Fixed
+
+- Validated externalized `/scripts/control-entry.js` redirect handling in the k3s deployment check ([#665](https://github.com/SebaSOFT/copalibre/pull/665)).
 
 ## [2.0.6](https://github.com/SebaSOFT/copalibre/compare/v2.0.5...v2.0.6) (2026-12-04)
 
