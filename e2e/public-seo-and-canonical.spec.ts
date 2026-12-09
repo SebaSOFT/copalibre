@@ -1,4 +1,7 @@
-import { createServer, type Server } from 'node:http';
+import { spawn } from 'node:child_process';
+import { createServer, request as httpRequest, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from './fixtures.js';
 
 /**
@@ -265,4 +268,205 @@ test.describe('SEO & Public Discoverability Hardening', () => {
       url: expect.stringContaining(`/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}`),
     });
   });
+
+  test('robots.txt is rendered at runtime with disallow rules and sitemap URL', async ({
+    request,
+  }) => {
+    const response = await request.get('/robots.txt');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('text/plain');
+    expect(response.headers()['cache-control']).toContain('max-age=300');
+
+    const body = await response.text();
+    expect(body).toContain('Disallow: /control/');
+    expect(body).toContain('Disallow: /tv/');
+    expect(body).toContain('Sitemap: http://localhost:');
+    expect(body).toContain('/sitemap.xml');
+  });
+
+  test('spoofed Host and X-Forwarded headers never leak into sitemap.xml, robots.txt, or homepage canonicals', async ({
+    workerPort,
+  }) => {
+    const defaultPort = Number(process.env.PLAYWRIGHT_PORT ?? 4321);
+    const forgedHeaders = {
+      Host: 'spoofed.example',
+      'X-Forwarded-Host': 'spoofed.example',
+      'X-Forwarded-Proto': 'https',
+      'x-copalibre-api-port': String(workerPort),
+    };
+
+    for (const path of ['/sitemap.xml', '/robots.txt', '/']) {
+      const result = await rawHttpGet(defaultPort, path, forgedHeaders);
+      expect(result.status).toBe(200);
+      expect(result.body).not.toContain('spoofed.example');
+    }
+  });
+
+  test('COPALIBRE_APP_URL=https://play.copalibre.test controls sitemap.xml, robots.txt, and SSR SEO tags with zero localhost:4321 leakage', async ({
+    page,
+    workerPort,
+  }) => {
+    const runtimeOrigin = 'https://play.copalibre.test';
+    const customPort = await allocateFreePort();
+    const serverScript = fileURLToPath(
+      new URL('../apps/web/scripts/serve-with-security-headers.mjs', import.meta.url),
+    );
+    const child = spawn(process.execPath, [serverScript], {
+      env: {
+        ...process.env,
+        COPALIBRE_APP_URL: `${runtimeOrigin}/`,
+        COPALIBRE_WEB_EDGE_HEADERS: '1',
+        COPALIBRE_CSP_IDENTITY_ORIGIN: 'https://identity.example',
+        HOST: '127.0.0.1',
+        PORT: String(customPort),
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    try {
+      await waitForServerReady(child);
+
+      const proxyHeaders = {
+        Host: 'web-ssr:3005',
+        'X-Forwarded-Host': 'spoofed-proxy.example',
+        'X-Forwarded-Proto': 'http',
+        'x-copalibre-api-port': String(workerPort),
+      };
+
+      const sitemapRes = await rawHttpGet(customPort, '/sitemap.xml', proxyHeaders);
+      expect(sitemapRes.status).toBe(200);
+      expect(sitemapRes.body).toContain(`<loc>${runtimeOrigin}/</loc>`);
+      expect(sitemapRes.body).toContain(
+        `<loc>${runtimeOrigin}/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}</loc>`,
+      );
+      expect(sitemapRes.body).not.toContain('localhost:4321');
+      expect(sitemapRes.body).not.toContain('spoofed-proxy.example');
+      expect(sitemapRes.body).not.toContain('web-ssr:3005');
+      const locs = [...sitemapRes.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+      expect(locs.length).toBeGreaterThan(0);
+      for (const loc of locs) {
+        expect(loc?.startsWith(runtimeOrigin)).toBe(true);
+      }
+
+      const robotsRes = await rawHttpGet(customPort, '/robots.txt', proxyHeaders);
+      expect(robotsRes.status).toBe(200);
+      expect(robotsRes.headers['content-type']).toContain('text/plain');
+      expect(robotsRes.body).toContain('Disallow: /control/');
+      expect(robotsRes.body).toContain('Disallow: /tv/');
+      expect(robotsRes.body).toContain(`Sitemap: ${runtimeOrigin}/sitemap.xml`);
+      expect(robotsRes.body).not.toContain('localhost:4321');
+      expect(robotsRes.body).not.toContain('spoofed-proxy.example');
+
+      const homeRes = await rawHttpGet(customPort, '/', proxyHeaders);
+      expect(homeRes.status).toBe(200);
+      expect(homeRes.body).toContain(`<link rel="canonical" href="${runtimeOrigin}/">`);
+      expect(homeRes.body).toContain(`<meta property="og:url" content="${runtimeOrigin}/">`);
+      expect(homeRes.body).toContain(
+        `<link rel="alternate" hreflang="es" href="${runtimeOrigin}/es">`,
+      );
+      expect(homeRes.body).not.toContain('localhost:4321');
+      expect(homeRes.body).not.toContain('spoofed-proxy.example');
+
+      await page.goto(
+        `http://127.0.0.1:${customPort}/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}`,
+      );
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+        'href',
+        `${runtimeOrigin}/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}`,
+      );
+      await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+        'content',
+        `${runtimeOrigin}/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}`,
+      );
+      await expect(page.locator('link[rel="alternate"][hreflang="es"]')).toHaveAttribute(
+        'href',
+        `${runtimeOrigin}/es/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}`,
+      );
+      const ldJsonText = await page.locator('script[type="application/ld+json"]').textContent();
+      expect(JSON.parse(ldJsonText || '{}')).toMatchObject({
+        '@type': 'SportsEvent',
+        url: `${runtimeOrigin}/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}`,
+      });
+    } finally {
+      child.kill('SIGTERM');
+      await new Promise<void>((resolve) => {
+        if (child.exitCode !== null || child.signalCode !== null) {
+          resolve();
+          return;
+        }
+        child.once('exit', () => resolve());
+      });
+    }
+  });
 });
+
+function allocateFreePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as AddressInfo;
+      server.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+}
+
+function waitForServerReady(child: ReturnType<typeof spawn>): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let stderr = '';
+    const timer = setTimeout(() => {
+      reject(new Error(`Timed out waiting for custom-origin web server: ${stderr}`));
+    }, 15_000);
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    child.stdout?.on('data', (chunk: Buffer) => {
+      if (chunk.toString().includes('[copalibre] web listening on')) {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Custom-origin web server exited prematurely (${code}): ${stderr}`));
+    });
+  });
+}
+
+function rawHttpGet(
+  port: number,
+  path: string,
+  headers: Record<string, string>,
+): Promise<{
+  status: number;
+  headers: Record<string, string | string[] | undefined>;
+  body: string;
+}> {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path,
+        method: 'GET',
+        headers,
+      },
+      (res) => {
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk: string) => {
+          body += chunk;
+        });
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode ?? 0,
+            headers: res.headers,
+            body,
+          });
+        });
+      },
+    );
+    req.once('error', reject);
+    req.end();
+  });
+}

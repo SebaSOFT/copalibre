@@ -228,6 +228,39 @@ describe('copalibre init (integration)', () => {
     });
   });
 
+  it('re-prompts interactively when Public application URL is invalid and writes the valid URL', async () => {
+    await withInstanceDirectory(async (directory) => {
+      const result = await runCliWithTty(
+        [
+          'init',
+          '--skip-preflight',
+          '--email-provider',
+          'smtp',
+          '--email-credential',
+          'smtp://host.docker.internal:1025',
+          '--email-from',
+          'noreply@copalibre.local',
+        ],
+        directory,
+        [
+          'not-a-url',
+          'ftp://invalid.example',
+          'https://play.example.test',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ].join('\n') + '\n',
+      );
+
+      expect(result.code).toBe(0);
+      expect(result.stdout).toContain('Invalid public application URL');
+      const env = await readFile(resolve(directory, '.env'), 'utf8');
+      expect(env).toContain('COPALIBRE_APP_URL=https://play.example.test');
+    });
+  });
+
   /**
    * `migrate`/`upgrade-check` refuse end-to-end against a real,
    * fabricated version mismatch — not the unit-level `assertVersionCompatible`

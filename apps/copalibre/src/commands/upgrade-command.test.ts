@@ -47,7 +47,7 @@ async function withInstallation<T>(compose: string, run: () => Promise<T>): Prom
   await writeFile(join(directory, 'docker-compose.yml'), compose);
   await writeFile(
     join(directory, '.env'),
-    'COPALIBRE_JWKS_URI=http://api:3001/.well-known/jwks.json\n',
+    'COPALIBRE_APP_URL=https://torneos.example\nCOPALIBRE_JWKS_URI=http://api:3001/.well-known/jwks.json\n',
   );
   try {
     return await run();
@@ -197,4 +197,30 @@ describe('copalibre upgrade', () => {
       expect(calls.some((call) => call.includes('pg_dump'))).toBe(true);
     });
   });
+
+  it.each([
+    'COPALIBRE_JWKS_URI=http://api:3001/.well-known/jwks.json\n',
+    'COPALIBRE_APP_URL=   \n',
+    'COPALIBRE_APP_URL=ftp://torneos.example\n',
+    'COPALIBRE_APP_URL=not-a-url\n',
+  ])(
+    'aborts upfront on full upgrade and --skip-services when .env omits or invalidates COPALIBRE_APP_URL (%j)',
+    async (envBody) => {
+      await withInstallation(await repositoryFile('docker-compose.yml'), async () => {
+        await writeFile('.env', envBody);
+        const docker = dockerWithPostgres17();
+        for (const args of [UPGRADE, [...UPGRADE, '--skip-services']]) {
+          const output = captureOutput();
+          try {
+            await expect(runCli(args, assets, docker)).resolves.toBe(1);
+          } finally {
+            output.restore();
+          }
+          expect(output.text()).toContain('COPALIBRE_APP_URL');
+          expect(docker.run).not.toHaveBeenCalled();
+          expect(await readFile('.env', 'utf8')).toBe(envBody);
+        }
+      });
+    },
+  );
 });

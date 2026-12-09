@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { Command, Option } from 'clipanion';
 import type { CliContext } from '../cli-context.js';
+import { validateEnvFileAppUrl } from '../app-url.js';
 import { readCopalibreVersion } from '../banner.js';
 import { runCommand } from '../command-support.js';
 import { isContainer, refuseForKubernetesMode, requireComposeTarget } from '../compose-target.js';
@@ -127,6 +129,12 @@ export class UpgradeCommand extends Command<CliContext> {
       if (!isContainer(environment)) {
         await refuseForKubernetesMode('helm upgrade copalibre deploy/helm/copalibre');
         await requireComposeTarget(environment);
+      }
+
+      const appUrlProblem = await validateEnvFileAppUrl(join(process.cwd(), '.env'));
+      if (appUrlProblem) {
+        process.stderr.write(`Upgrade aborted: ${appUrlProblem}\n`);
+        return 1;
       }
 
       // Interactive confirmation if running in interactive terminal

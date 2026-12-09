@@ -25,6 +25,7 @@ import {
   isPublicLocaleSegment,
   isReservedOrganizationAlias,
 } from '../../lib/public-route-guards.ts';
+import { resolvePublicOrigin } from '../../lib/public-origin.ts';
 import type { SupportedLanguage } from '@copalibre/domain';
 import type { PublicTournamentListingItemResponse } from '@copalibre/contracts';
 
@@ -97,15 +98,16 @@ const organizationEmblemSrc = listData?.organizationEmblemObjectId
 // are not already there follow in the curated section.
 const featuredOnly = featured.filter((tournament) => tournament.status !== 'live');
 
+const publicOrigin = resolvePublicOrigin({ site: Astro.site });
 const pageTitle = listData?.organizationName ?? intl.formatMessage(messages.orgPageNotFoundTitle);
 const structuredData = listData
   ? {
       '@type': 'SportsOrganization' as const,
       name: listData.organizationName,
-      url: `${Astro.site?.toString().replace(/\/$/, '') ?? ''}${canonicalPath}`,
+      url: `${publicOrigin}${canonicalPath}`,
       ...(listData.organizationEmblemObjectId
         ? {
-            logo: `${Astro.site?.toString().replace(/\/$/, '') ?? ''}${organizationEmblemUrl(organization!)}`,
+            logo: `${publicOrigin}${organizationEmblemUrl(organization!)}`,
           }
         : {}),
     }

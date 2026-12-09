@@ -82,7 +82,10 @@ async function inInstallation<T>(run: (directory: string) => Promise<T>): Promis
   process.chdir(directory);
   try {
     await writeFile('docker-compose.yml', OLD_COMPOSE);
-    await writeFile('.env', 'COPALIBRE_JWKS_URI=http://api:3001/.well-known/jwks.json\n');
+    await writeFile(
+      '.env',
+      'COPALIBRE_APP_URL=https://torneos.example\nCOPALIBRE_JWKS_URI=http://api:3001/.well-known/jwks.json\n',
+    );
     await writeInstallationMarker(directory, '1.2.6');
     return await run(directory);
   } finally {
@@ -350,7 +353,10 @@ describe('upgradeInstallation in other states', () => {
   it('recreates the stack without moving data when PostgreSQL is already current', async () => {
     await inInstallation(async (directory) => {
       await writeFile('docker-compose.yml', NEW_COMPOSE);
-      await writeFile('.env', 'COPALIBRE_JWKS_URI=http://api:3001/api/auth/jwks.json\n');
+      await writeFile(
+        '.env',
+        'COPALIBRE_APP_URL=https://torneos.example\nCOPALIBRE_JWKS_URI=http://api:3001/api/auth/jwks.json\n',
+      );
       const docker = fakeDocker();
       const current: InstallationSurvey = {
         composeOrigin: { kind: 'current' },
@@ -386,7 +392,10 @@ describe('upgradeInstallation in other states', () => {
       );
       expect(doctorLacksDataVolume(legacy207Compose)).toBe(true);
       await writeFile('docker-compose.yml', legacy207Compose);
-      await writeFile('.env', 'COPALIBRE_JWKS_URI=http://api:3001/api/auth/jwks.json\n');
+      await writeFile(
+        '.env',
+        'COPALIBRE_APP_URL=https://torneos.example\nCOPALIBRE_JWKS_URI=http://api:3001/api/auth/jwks.json\n',
+      );
       await updateInstallationMarkerVersion(directory, '2.0.7');
 
       const docker = fakeDocker();
@@ -414,6 +423,31 @@ describe('upgradeInstallation in other states', () => {
       );
     });
   });
+
+  it.each([
+    'COPALIBRE_JWKS_URI=http://api:3001/api/auth/jwks.json\n',
+    'COPALIBRE_APP_URL=   \n',
+    'COPALIBRE_APP_URL=not-a-url\n',
+    'COPALIBRE_APP_URL=ftp://torneos.example\n',
+  ])(
+    'aborts upfront before pulling, stopping, backing up, or writing files when .env has invalid COPALIBRE_APP_URL (%j)',
+    async (envBody) => {
+      await inInstallation(async (directory) => {
+        await writeFile('.env', envBody);
+        const docker = fakeDocker();
+        const upgrade = options(directory, docker, {
+          survey: { ...LEGACY_SURVEY, composeOrigin: { kind: 'modified' } },
+        });
+        await expect(upgradeInstallation(upgrade)).resolves.toBe(1);
+        expect(docker.calls).toEqual([]);
+        expect(existsSync('docker-compose.yml.new')).toBe(false);
+        expect(existsSync('backups')).toBe(false);
+        expect(await readFile('docker-compose.yml', 'utf8')).toBe(OLD_COMPOSE);
+        expect(await readFile('.env', 'utf8')).toBe(envBody);
+        expect(upgrade.output.join('')).toContain('COPALIBRE_APP_URL');
+      });
+    },
+  );
 });
 
 describe('row counts', () => {

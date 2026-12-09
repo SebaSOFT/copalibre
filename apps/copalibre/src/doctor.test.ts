@@ -119,6 +119,42 @@ describe('copalibre doctor', () => {
     );
   });
 
+  it.each(['not-a-url', 'ftp://copalibre.example'])(
+    'rejects non-http(s) or malformed COPALIBRE_APP_URL (%s) in host and container doctor checks',
+    async (invalidAppUrl) => {
+      const hostReport = validateHostEnvironment({
+        ...environment,
+        COPALIBRE_APP_URL: invalidAppUrl,
+        GARAGE_RPC_SECRET: 'generated-garage-secret',
+      });
+      expect(hostReport.ok).toBe(false);
+      expect(hostReport.checks).toContainEqual(
+        expect.objectContaining({
+          name: 'host-env:COPALIBRE_APP_URL',
+          status: 'fail',
+          message: expect.stringContaining(
+            'COPALIBRE_APP_URL must be a valid http:// or https:// URL',
+          ),
+        }),
+      );
+
+      const containerReport = await runDoctor(
+        { ...environment, COPALIBRE_APP_URL: invalidAppUrl },
+        dependencies(),
+      );
+      expect(containerReport.ok).toBe(false);
+      expect(containerReport.checks).toContainEqual(
+        expect.objectContaining({
+          name: 'secret:COPALIBRE_APP_URL',
+          status: 'fail',
+          message: expect.stringContaining(
+            'COPALIBRE_APP_URL must be a valid http:// or https:// URL',
+          ),
+        }),
+      );
+    },
+  );
+
   it('accepts POSTGRES_PASSWORD when DATABASE_URL is omitted', () => {
     const report = validateHostEnvironment({
       ...environment,

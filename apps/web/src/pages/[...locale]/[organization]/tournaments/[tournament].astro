@@ -68,15 +68,15 @@ import {
 import { buildTickerItems } from '../../../../lib/ticker-items.ts';
 import { getLocalizedNotFoundPath, resolvePathLocale } from '../../../../lib/locale.ts';
 import { isPublicLocaleSegment } from '../../../../lib/public-route-guards.ts';
+import { resolvePublicOrigin } from '../../../../lib/public-origin.ts';
 import { messages } from '../../../../lib/i18n/public-messages.en.ts';
 import { isSupportedLanguage, type SupportedLanguage } from '@copalibre/domain';
 
 /**
  * B1, the tournament overview.
  *
- * Everything a spectator needs is server-rendered. The SSE stream is
- * an improvement on this page, never a requirement for it: a venue on hotel
- * Wi-Fi still gets the score.
+ * Everything a spectator needs is server-rendered. The SSE stream is an improvement on this page,
+ * never a requirement for it: a venue on hotel Wi-Fi still gets the score.
  *
  * `[[locale]]` is an optional Astro route segment: English, the
  * primary locale, is generated with `locale: undefined` (no URL segment);
@@ -528,7 +528,7 @@ const description = intl.formatMessage(messages.tournamentPageDescription, {
 const structuredData = {
   '@type': 'SportsEvent' as const,
   name: displayName(model),
-  url: `${Astro.site?.toString().replace(/\/$/, '') ?? ''}${canonicalPath}`,
+  url: `${resolvePublicOrigin({ site: Astro.site })}${canonicalPath}`,
   ...(earliestStart ? { startDate: earliestStart } : {}),
   description,
 };

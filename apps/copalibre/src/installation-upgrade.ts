@@ -3,6 +3,7 @@ import { chmod, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs
 import { join } from 'node:path';
 import * as tar from 'tar';
 import { createBackupPacket, restoreBackupPacket } from './backup-packet.js';
+import { validateEnvFileAppUrl } from './app-url.js';
 import { reconcileEnvContent } from './compose-reconciler.js';
 import { updateInstallationMarkerVersion } from './installation-marker.js';
 import {
@@ -327,6 +328,12 @@ function rollbackSteps(
 export async function upgradeInstallation(options: InstallationUpgradeOptions): Promise<number> {
   const { survey, io, cwd } = options;
   const now = options.now ?? (() => new Date());
+
+  const appUrlProblem = await validateEnvFileAppUrl(join(cwd, '.env'));
+  if (appUrlProblem) {
+    io.err(`Upgrade aborted: ${appUrlProblem}\n`);
+    return 1;
+  }
 
   if (survey.composeOrigin.kind === 'modified') {
     const next = join(cwd, 'docker-compose.yml.new');

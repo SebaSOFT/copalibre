@@ -15,6 +15,7 @@ import {
 import { sql } from 'kysely';
 import { createRemoteJWKSet, customFetch, type FetchImplementation } from 'jose';
 import { GENERATED_DATABASE_SECRETS, LOCAL_DEFAULTS } from './init.js';
+import { appUrlValidationError, isValidHttpAppUrl } from './app-url.js';
 import {
   CONFIGURABLE_SETTINGS,
   detectEmailProblem,
@@ -135,7 +136,14 @@ export function validateRequiredConfiguration(
 ): readonly DoctorCheck[] {
   const checks: DoctorCheck[] = [];
   for (const name of ['DATABASE_URL', 'COPALIBRE_APP_URL', 'COPALIBRE_BOOTSTRAP_TOKEN']) {
-    checks.push(requiredCheck(environment, name));
+    if (name === 'COPALIBRE_APP_URL') {
+      const problem = appUrlValidationError(environment.COPALIBRE_APP_URL);
+      checks.push(
+        problem ? fail(`secret:${name}`, problem) : pass(`secret:${name}`, `${name} is configured`),
+      );
+    } else {
+      checks.push(requiredCheck(environment, name));
+    }
   }
 
   try {
@@ -217,7 +225,8 @@ export function validateSessionCookieSetting(environment: NodeJS.ProcessEnv): Do
     return fail(name, error instanceof Error ? error.message : String(error));
   }
   const appUrl = environment.COPALIBRE_APP_URL?.trim();
-  if (!appUrl || !URL.canParse(appUrl)) return skip(name, 'COPALIBRE_APP_URL is not a usable URL');
+  if (!appUrl || !isValidHttpAppUrl(appUrl))
+    return skip(name, 'COPALIBRE_APP_URL is not a usable URL');
   const mismatch = sessionCookieMismatch(config, appUrl);
   return mismatch === undefined
     ? pass(name, `Session cookies ${config.secure ? 'carry' : 'omit'} Secure, matching ${appUrl}`)
@@ -266,8 +275,12 @@ export function validateHostEnvironment(
     }
   }
 
+  const appUrlProblem = appUrlValidationError(environment.COPALIBRE_APP_URL);
+  if (appUrlProblem) {
+    checks.push(fail('host-env:COPALIBRE_APP_URL', `${appUrlProblem}; configure it in .env`));
+  }
+
   for (const name of [
-    'COPALIBRE_APP_URL',
     'COPALIBRE_JWKS_URI',
     'COPALIBRE_JWT_ISSUER',
     'COPALIBRE_JWT_AUDIENCE',

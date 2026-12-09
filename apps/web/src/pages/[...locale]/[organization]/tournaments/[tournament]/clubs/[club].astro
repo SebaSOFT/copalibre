@@ -28,6 +28,7 @@ import {
 } from '../../../../../../lib/club-page.ts';
 import { clubIndexUrl, clubPageUrl, isValidClubAlias } from '../../../../../../lib/club-url.ts';
 import { columnHint } from '../../../../../../lib/column-hints.ts';
+import { resolvePublicOrigin } from '../../../../../../lib/public-origin.ts';
 import { buildOverview, displayName } from '../../../../../../lib/overview.ts';
 import type { MatchCardData } from '../../../../../../lib/matches-view.ts';
 import {
@@ -350,13 +351,12 @@ const bracketPathHref = knockoutPath
     }`
   : undefined;
 
+const publicOrigin = resolvePublicOrigin({ site: Astro.site });
 const structuredData = {
   '@type': 'SportsOrganization' as const,
   name: clubInfo.name,
-  url: `${Astro.site?.toString().replace(/\/$/, '') ?? ''}${canonicalPath}`,
-  ...(clubEmblemSrc
-    ? { logo: `${Astro.site?.toString().replace(/\/$/, '') ?? ''}${clubEmblemSrc}` }
-    : {}),
+  url: `${publicOrigin}${canonicalPath}`,
+  ...(clubEmblemSrc ? { logo: `${publicOrigin}${clubEmblemSrc}` } : {}),
 };
 ---
 
