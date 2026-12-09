@@ -245,15 +245,23 @@ scope.
 - **THEN** the API rejects the request
 
 ### Requirement: Verification reports module assets stored under another profile or missing
-Verifying an installed module SHALL compare each asset's recorded storage profile with the active profile and SHALL read each asset through the active storage. A differing profile SHALL be reported as a verification failure naming the asset, the recorded profile and the active profile. An asset that cannot be read SHALL be reported as a verification failure naming the asset, and SHALL NOT end the command with an unhandled error.
+Verifying an installed module SHALL compare each asset's recorded storage profile with the active profile and read each asset through the active storage. A differing profile SHALL fail naming both profiles and object-storage remediation. An unreadable asset SHALL fail without throwing, surfacing its error code and tailoring remediation to the active profile (local directory, volume mount, and permissions for `filesystem`; `COPALIBRE_OBJECT_STORAGE_*` variables for `s3`).
 
 #### Scenario: An asset imported under another profile is reported
-- **WHEN** an installed module's asset was recorded under the filesystem profile and verification runs with the object-storage profile active
-- **THEN** verification fails for that asset and names both profiles
+- **WHEN** an installed module's asset was recorded under one storage profile and verification runs with a different profile active
+- **THEN** verification fails for that asset, names both profiles, and includes object-storage profile remediation
 
 #### Scenario: A missing object is a failure, not a crash
 - **WHEN** an asset's record exists but the object is absent from the active storage
-- **THEN** verification reports that asset as failed and continues with the others
+- **THEN** verification reports that asset as failed, includes the error code when available without leaking credentials, and continues with the others
+
+#### Scenario: An unreadable object under filesystem storage gives filesystem remediation
+- **WHEN** an asset's record matches the active `filesystem` profile but reading the file from disk fails with an OS error
+- **THEN** verification reports that asset as failed, includes the error code (such as `ENOENT` or `EACCES`) without leaking paths or credentials, gives filesystem-specific remediation (`COPALIBRE_DATA_DIR`, `copalibre-data` mount, permissions, or re-adding the module), omits `COPALIBRE_OBJECT_STORAGE_*`, and continues with the remaining assets
+
+#### Scenario: An unreadable object under S3 storage gives object-storage remediation
+- **WHEN** an asset's record matches the active `s3` profile but reading the object fails
+- **THEN** verification reports that asset as failed without throwing, omits credentials or endpoint secrets, includes `COPALIBRE_OBJECT_STORAGE_*` remediation, and continues with the remaining assets
 
 #### Scenario: Matching profile and present object pass
 - **WHEN** every asset is recorded under the active profile and readable

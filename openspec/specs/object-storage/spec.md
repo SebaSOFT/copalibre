@@ -46,14 +46,23 @@ the request that accepted the upload.
   with the failure visible to an operator through the existing audit/notification path
 
 ### Requirement: Object-storage health check
-`copalibre doctor` SHALL verify object storage with a real write/read/delete round-trip against the
-configured endpoint or filesystem profile, not only that the configured URL is reachable.
+`copalibre doctor` SHALL verify object storage with a write/read/delete round-trip using a unique temporary probe key against the active endpoint or filesystem profile, SHALL delete the probe object even when read-back or verification fails, and SHALL check real write permission (`W_OK`) on `COPALIBRE_DATA_DIR` so read-only mounts fail both `persistent-path` and `object-storage`.
 
 #### Scenario: Doctor catches a misconfigured bucket or credential before first use
-- **WHEN** `copalibre doctor` runs against a configured object-storage endpoint the installation cannot
-  actually write to (wrong credentials, missing bucket, read-only mount)
-- **THEN** doctor reports a clear failure naming the object-storage check, rather than passing on
-  reachability alone
+- **WHEN** `copalibre doctor` runs against a configured object-storage endpoint the installation cannot actually write to (wrong credentials, missing bucket, read-only mount)
+- **THEN** doctor reports a clear failure naming the object-storage check, rather than passing on reachability alone
+
+#### Scenario: Doctor catches a read-only persistent volume on filesystem storage
+- **WHEN** `copalibre doctor` runs with `filesystem` storage against an existing read-only `COPALIBRE_DATA_DIR` directory or mount
+- **THEN** both `persistent-path` and `object-storage` report `FAIL` instead of passing
+
+#### Scenario: Failed round-trip cleans up temporary probe object
+- **WHEN** `copalibre doctor` writes its temporary `doctor-probe/<uuid>` object and the subsequent read-back or byte comparison fails
+- **THEN** `doctor` still attempts to delete the probe object before failing `object-storage`, leaving no residual probe artifact in shared storage
+
+#### Scenario: Concurrent doctor runs do not collide on probe keys
+- **WHEN** two `copalibre doctor` invocations execute concurrently against the same `copalibre-data` volume or S3 bucket
+- **THEN** each invocation uses a distinct probe key and deletes only its own probe object without interfering with the other invocation
 
 ### Requirement: A capability may mark an object kind as publicly servable
 
