@@ -7,6 +7,7 @@ import {
   generateRandomSecret,
   sessionCookieSecureSetting,
 } from './init.js';
+import { doctorLacksDataVolume } from './doctor-compose-volumes.js';
 import { readInstallationMarker } from './installation-marker.js';
 
 export interface EnvReconciliationResult {
@@ -28,6 +29,11 @@ export interface ComposeReconciliationResult {
    * adopts the shipped services.
    */
   readonly lacksDatabaseRoles: boolean;
+  /**
+   * `services.doctor` exists without a volume mount targeting `COPALIBRE_DATA_DIR`,
+   * so under `filesystem` storage `doctor` inspects an ephemeral container directory.
+   */
+  readonly lacksDoctorDataVolume: boolean;
 }
 
 /**
@@ -68,6 +74,7 @@ export interface InstallationReconciliationResult {
   readonly addedSessionCookieSecure?: string;
   readonly loopbackPorts: readonly string[];
   readonly lacksDatabaseRoles: boolean;
+  readonly lacksDoctorDataVolume: boolean;
 }
 
 /**
@@ -249,6 +256,7 @@ export function reconcileComposeContent(
     updatedImages,
     loopbackPorts: loopback.moved,
     lacksDatabaseRoles: !/^ {2}database-setup:/m.test(loopback.content),
+    lacksDoctorDataVolume: doctorLacksDataVolume(loopback.content),
   };
 }
 
@@ -275,6 +283,7 @@ export async function reconcileInstallationDirectory(
   let updatedImages: readonly string[] = [];
   let loopbackPorts: readonly string[] = [];
   let lacksDatabaseRoles = false;
+  let lacksDoctorDataVolume = false;
   let addedSessionCookieSecure: string | undefined;
 
   if (existsSync(envPath)) {
@@ -300,6 +309,7 @@ export async function reconcileInstallationDirectory(
     updatedImages = composeResult.updatedImages;
     loopbackPorts = composeResult.loopbackPorts;
     lacksDatabaseRoles = composeResult.lacksDatabaseRoles;
+    lacksDoctorDataVolume = composeResult.lacksDoctorDataVolume;
   }
 
   const existingMarker = await readInstallationMarker(cwd);
@@ -326,6 +336,7 @@ export async function reconcileInstallationDirectory(
     updatedImages,
     loopbackPorts,
     lacksDatabaseRoles,
+    lacksDoctorDataVolume,
     ...(addedSessionCookieSecure === undefined ? {} : { addedSessionCookieSecure }),
   };
 }

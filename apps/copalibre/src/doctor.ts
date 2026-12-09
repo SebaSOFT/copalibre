@@ -1,7 +1,4 @@
-import { access, mkdir } from 'node:fs/promises';
 import { lookup } from 'node:dns/promises';
-import { randomUUID } from 'node:crypto';
-import { dirname } from 'node:path';
 import {
   authConfigFromEnv,
   sessionCookieConfigFromEnv,
@@ -34,6 +31,7 @@ import {
   type ModuleAssetsSnapshot,
 } from './doctor-module-assets.js';
 import { probeDataIntegrity } from './doctor-data-probe.js';
+import { ensurePersistentPathWritable, runObjectStorageRoundTrip } from './doctor-storage.js';
 
 /** `warn` reports something an operator should fix without blocking: it never fails the run. */
 export type DoctorCheckStatus = 'pass' | 'warn' | 'fail' | 'skip';
@@ -749,11 +747,7 @@ function systemDoctorDependencies(): DoctorDependencies {
         await database.destroy();
       }
     },
-    ensureWritable: async (path) => {
-      await mkdir(path, { recursive: true });
-      await access(dirname(path));
-      await access(path);
-    },
+    ensureWritable: ensurePersistentPathWritable,
     retirableModules: async (connectionString) => {
       const database = createDatabase({ connectionString, maxConnections: 1 });
       try {
@@ -807,17 +801,7 @@ function systemDoctorDependencies(): DoctorDependencies {
       }
     },
     fetch,
-    objectStorageRoundTrip: async (environment) => {
-      const adapter = createObjectStorageAdapter(objectStorageConfigFromEnv(environment));
-      const key = `doctor-probe/${randomUUID()}`;
-      const probe = new TextEncoder().encode('copalibre doctor round-trip probe');
-      const reference = await adapter.put(key, probe, 'text/plain');
-      const read = await adapter.get(reference);
-      if (Buffer.compare(Buffer.from(read.body), Buffer.from(probe)) !== 0) {
-        throw new Error('read back different bytes than were written');
-      }
-      await adapter.delete(reference);
-    },
+    objectStorageRoundTrip: runObjectStorageRoundTrip,
   };
 }
 

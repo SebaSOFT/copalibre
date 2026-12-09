@@ -266,6 +266,9 @@ services:
     depends_on:
       database-setup:
         condition: service_completed_successfully
+    volumes:
+      - copalibre-data:/var/lib/copalibre
+      - ./modules:/var/lib/copalibre/modules:ro
 
   upgrade-check:
     <<: *application-service

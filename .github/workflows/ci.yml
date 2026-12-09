@@ -1198,6 +1198,7 @@ jobs:
             sed "s|^${key}=.*|${key}=${!key}|" .env > .env.next
             mv .env.next .env
           done
+          node --input-type=module -e "import { readFileSync } from 'node:fs'; import assert from 'node:assert/strict'; import { parse } from '../node_modules/yaml/dist/index.js'; const doc = parse(readFileSync('docker-compose.yml', 'utf8')); const volumes = doc?.services?.doctor?.volumes ?? []; assert(volumes.includes('copalibre-data:/var/lib/copalibre'), 'Expected doctor to mount copalibre-data:/var/lib/copalibre'); assert(volumes.includes('./modules:/var/lib/copalibre/modules:ro'), 'Expected doctor to mount ./modules:/var/lib/copalibre/modules:ro');"
           ../copalibre doctor
           ../copalibre start
           ../copalibre create-admin --organization-alias integrity-league --organization-name "Integrity League" --email admin@example.test | tee create-admin.out

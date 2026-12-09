@@ -3,6 +3,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 
 const SOURCE_DIRECTORY = dirname(fileURLToPath(import.meta.url));
 const CLI_EXECUTABLE = resolve(SOURCE_DIRECTORY, '../dist/main.js');
@@ -131,6 +132,14 @@ describe('copalibre init (integration)', () => {
       const configResult = await run('docker', ['compose', 'config'], directory, withFakeSecrets());
       expect(configResult.code).toBe(0);
       expect(configResult.stderr).toBe('');
+
+      const writtenCompose = parse(
+        await readFile(resolve(directory, 'docker-compose.yml'), 'utf8'),
+      ) as { services?: { doctor?: { volumes?: unknown[] } } };
+      expect(writtenCompose.services?.doctor?.volumes).toEqual([
+        'copalibre-data:/var/lib/copalibre',
+        './modules:/var/lib/copalibre/modules:ro',
+      ]);
     });
   });
 

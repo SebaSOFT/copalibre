@@ -54,7 +54,61 @@ describe('evaluateModuleAssets', () => {
     expect(check.status).toBe('warn');
     expect(check.message).toContain('missing or unreadable');
     expect(check.message).toContain('NoSuchKey');
+    expect(check.message).toContain('COPALIBRE_OBJECT_STORAGE_URL');
     // It names the variables to set, never a value: no URL and no assignment.
+    expect(check.message).not.toMatch(/https?:|=/);
+  });
+
+  it('warns on an unreadable filesystem asset with its OS error code and filesystem remedy', () => {
+    for (const code of ['ENOENT', 'EACCES'] as const) {
+      const check = evaluateModuleAssets({
+        inspected: 1,
+        problems: [
+          {
+            alias: 'rink-hockey',
+            version: '1.1.1',
+            path: 'rink-hockey-01.jpg',
+            problem: {
+              kind: 'unreadable',
+              recordedProfile: 'filesystem',
+              activeProfile: 'filesystem',
+              reason: code,
+            },
+          },
+        ],
+      });
+
+      expect(check.status).toBe('warn');
+      expect(check.message).toContain('rink-hockey@1.1.1 rink-hockey-01.jpg');
+      expect(check.message).toContain(`(${code})`);
+      expect(check.message).toContain('COPALIBRE_DATA_DIR');
+      expect(check.message).toContain('copalibre-data');
+      expect(check.message).not.toContain('COPALIBRE_OBJECT_STORAGE_');
+      expect(check.message).not.toMatch(/https?:|=/);
+    }
+  });
+
+  it('warns with object-storage remediation when an s3 asset is inspected under filesystem storage', () => {
+    const check = evaluateModuleAssets({
+      inspected: 1,
+      problems: [
+        {
+          alias: 'rink-hockey',
+          version: '1.1.1',
+          path: 'rink-hockey-01.jpg',
+          problem: {
+            kind: 'profile-mismatch',
+            recordedProfile: 's3',
+            activeProfile: 'filesystem',
+          },
+        },
+      ],
+    });
+
+    expect(check.status).toBe('warn');
+    expect(check.message).toContain('"s3"');
+    expect(check.message).toContain('"filesystem"');
+    expect(check.message).toContain('COPALIBRE_OBJECT_STORAGE_URL');
     expect(check.message).not.toMatch(/https?:|=/);
   });
 
