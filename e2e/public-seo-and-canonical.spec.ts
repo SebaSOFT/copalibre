@@ -285,9 +285,10 @@ test.describe('SEO & Public Discoverability Hardening', () => {
   });
 
   test('spoofed Host and X-Forwarded headers never leak into sitemap.xml, robots.txt, or homepage canonicals', async ({
+    baseURL,
     workerPort,
   }) => {
-    const defaultPort = Number(process.env.PLAYWRIGHT_PORT ?? 4321);
+    const targetOrigin = baseURL ?? `http://localhost:${process.env.PLAYWRIGHT_PORT ?? 4321}`;
     const forgedHeaders = {
       Host: 'spoofed.example',
       'X-Forwarded-Host': 'spoofed.example',
@@ -296,7 +297,7 @@ test.describe('SEO & Public Discoverability Hardening', () => {
     };
 
     for (const path of ['/sitemap.xml', '/robots.txt', '/']) {
-      const result = await rawHttpGet(defaultPort, path, forgedHeaders);
+      const result = await rawHttpGet(targetOrigin, path, forgedHeaders);
       expect(result.status).toBe(200);
       expect(result.body).not.toContain('spoofed.example');
     }
@@ -333,7 +334,8 @@ test.describe('SEO & Public Discoverability Hardening', () => {
         'x-copalibre-api-port': String(workerPort),
       };
 
-      const sitemapRes = await rawHttpGet(customPort, '/sitemap.xml', proxyHeaders);
+      const customServerOrigin = `http://127.0.0.1:${customPort}`;
+      const sitemapRes = await rawHttpGet(customServerOrigin, '/sitemap.xml', proxyHeaders);
       expect(sitemapRes.status).toBe(200);
       expect(sitemapRes.body).toContain(`<loc>${runtimeOrigin}/</loc>`);
       expect(sitemapRes.body).toContain(
@@ -348,7 +350,7 @@ test.describe('SEO & Public Discoverability Hardening', () => {
         expect(loc?.startsWith(runtimeOrigin)).toBe(true);
       }
 
-      const robotsRes = await rawHttpGet(customPort, '/robots.txt', proxyHeaders);
+      const robotsRes = await rawHttpGet(customServerOrigin, '/robots.txt', proxyHeaders);
       expect(robotsRes.status).toBe(200);
       expect(robotsRes.headers['content-type']).toContain('text/plain');
       expect(robotsRes.body).toContain('Disallow: /control/');
@@ -357,7 +359,7 @@ test.describe('SEO & Public Discoverability Hardening', () => {
       expect(robotsRes.body).not.toContain('localhost:4321');
       expect(robotsRes.body).not.toContain('spoofed-proxy.example');
 
-      const homeRes = await rawHttpGet(customPort, '/', proxyHeaders);
+      const homeRes = await rawHttpGet(customServerOrigin, '/', proxyHeaders);
       expect(homeRes.status).toBe(200);
       expect(homeRes.body).toContain(`<link rel="canonical" href="${runtimeOrigin}/">`);
       expect(homeRes.body).toContain(`<meta property="og:url" content="${runtimeOrigin}/">`);
@@ -434,7 +436,7 @@ function waitForServerReady(child: ReturnType<typeof spawn>): Promise<void> {
 }
 
 function rawHttpGet(
-  port: number,
+  origin: string,
   path: string,
   headers: Record<string, string>,
 ): Promise<{
@@ -442,11 +444,12 @@ function rawHttpGet(
   headers: Record<string, string | string[] | undefined>;
   body: string;
 }> {
+  const target = new URL(origin);
   return new Promise((resolve, reject) => {
     const req = httpRequest(
       {
-        hostname: '127.0.0.1',
-        port,
+        hostname: target.hostname,
+        port: target.port ? Number(target.port) : target.protocol === 'https:' ? 443 : 80,
         path,
         method: 'GET',
         headers,
