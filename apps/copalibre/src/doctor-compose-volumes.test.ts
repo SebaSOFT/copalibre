@@ -3,17 +3,24 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import {
+  DEFAULT_COMPOSE_DATA_DIR,
   checkDoctorComposeVolume,
   doctorLacksDataVolume,
+  resolveDoctorComposeDataDir,
   warnIfDoctorVolumeMissing,
 } from './doctor-compose-volumes.js';
 
 describe('doctorLacksDataVolume', () => {
-  it('accepts the canonical shipped docker-compose.yml doctor volumes', async () => {
+  it('accepts the canonical shipped docker-compose.yml doctor volumes and resolves YAML merge keys', async () => {
     const shipped = await readFile(new URL('../../../docker-compose.yml', import.meta.url), 'utf8');
-    const parsed = parse(shipped) as { services?: { doctor?: { volumes?: unknown[] } } };
+    const parsed = parse(shipped, { merge: true }) as {
+      services?: { doctor?: { environment?: Record<string, unknown>; volumes?: unknown[] } };
+    };
 
+    expect(parsed.services?.doctor?.environment?.COPALIBRE_DATA_DIR).toBe('/var/lib/copalibre');
     expect(doctorLacksDataVolume(shipped)).toBe(false);
+    // Shipped Compose pins literal /var/lib/copalibre via x-application-environment merge key.
+    expect(doctorLacksDataVolume(shipped, '/srv/other-host-dir')).toBe(false);
     expect(parsed.services?.doctor?.volumes).toEqual([
       'copalibre-data:/var/lib/copalibre',
       './modules:/var/lib/copalibre/modules:ro',
@@ -69,6 +76,67 @@ describe('doctorLacksDataVolume', () => {
       ),
     ).toBe(false);
   });
+
+  it('honors literal absolute COPALIBRE_DATA_DIR in services.doctor.environment (mapping and array) and ignores interpolations', () => {
+    const mappingCompose = [
+      'services:',
+      '  doctor:',
+      '    environment:',
+      '      PRODUCT_ROLE: doctor',
+      '      COPALIBRE_DATA_DIR: /srv/doctor-map',
+      '    volumes:',
+      '      - copalibre-data:/var/lib/copalibre',
+      '',
+    ].join('\n');
+    expect(doctorLacksDataVolume(mappingCompose)).toBe(true);
+    expect(
+      doctorLacksDataVolume(mappingCompose.replace('/var/lib/copalibre', '/srv/doctor-map')),
+    ).toBe(false);
+
+    const arrayCompose = [
+      'services:',
+      '  doctor:',
+      '    environment:',
+      '      - PRODUCT_ROLE=doctor',
+      '      - 123',
+      '      - COPALIBRE_DATA_DIR=/srv/doctor-array',
+      '    volumes:',
+      '      - copalibre-data:/var/lib/copalibre',
+      '',
+    ].join('\n');
+    expect(doctorLacksDataVolume(arrayCompose)).toBe(true);
+    expect(
+      doctorLacksDataVolume(arrayCompose.replace('/var/lib/copalibre', '/srv/doctor-array')),
+    ).toBe(false);
+
+    const interpolatedCompose = [
+      'services:',
+      '  doctor:',
+      '    environment:',
+      '      COPALIBRE_DATA_DIR: ${COPALIBRE_DATA_DIR:-/var/lib/copalibre}',
+      '    volumes:',
+      '      - copalibre-data:/var/lib/copalibre',
+      '',
+    ].join('\n');
+    expect(doctorLacksDataVolume(interpolatedCompose, '/srv/from-env')).toBe(true);
+    expect(doctorLacksDataVolume(interpolatedCompose, '/var/lib/copalibre')).toBe(false);
+  });
+});
+
+describe('resolveDoctorComposeDataDir', () => {
+  it('ignores relative paths and falls back to DEFAULT_COMPOSE_DATA_DIR', () => {
+    expect(resolveDoctorComposeDataDir({})).toBe(DEFAULT_COMPOSE_DATA_DIR);
+    expect(resolveDoctorComposeDataDir({ COPALIBRE_DATA_DIR: '' })).toBe(DEFAULT_COMPOSE_DATA_DIR);
+    expect(resolveDoctorComposeDataDir({ COPALIBRE_DATA_DIR: './data' })).toBe(
+      DEFAULT_COMPOSE_DATA_DIR,
+    );
+    expect(resolveDoctorComposeDataDir({ COPALIBRE_DATA_DIR: 'data/copalibre' })).toBe(
+      DEFAULT_COMPOSE_DATA_DIR,
+    );
+    expect(resolveDoctorComposeDataDir({ COPALIBRE_DATA_DIR: ' /srv/copalibre ' })).toBe(
+      '/srv/copalibre',
+    );
+  });
 });
 
 describe('checkDoctorComposeVolume & warnIfDoctorVolumeMissing', () => {
@@ -96,20 +164,43 @@ describe('checkDoctorComposeVolume & warnIfDoctorVolumeMissing', () => {
     expect(messages[0]).toContain('copalibre-data:/var/lib/copalibre');
   });
 
-  it('uses COPALIBRE_DATA_DIR when checking custom mount targets', async () => {
+  it('uses custom absolute COPALIBRE_DATA_DIR from environment or .env and ignores relative ./data in .env', async () => {
     await writeFile(
       join(directory, 'docker-compose.yml'),
       'services:\n  doctor:\n    volumes:\n      - copalibre-data:/var/lib/copalibre\n',
     );
-    const check = await checkDoctorComposeVolume(directory, {
-      COPALIBRE_DATA_DIR: '/custom/data',
-    });
+    await writeFile(join(directory, '.env'), 'COPALIBRE_DATA_DIR=./data\n');
+    await expect(checkDoctorComposeVolume(directory, {})).resolves.toBeUndefined();
 
-    expect(check).toMatchObject({
+    await writeFile(join(directory, '.env'), 'COPALIBRE_DATA_DIR=/srv/from-dotenv\n');
+    const dotenvCheck = await checkDoctorComposeVolume(directory, {});
+    expect(dotenvCheck).toMatchObject({
       name: 'compose:doctor-volume',
       status: 'warn',
     });
-    expect(check?.message).toContain('/custom/data');
+    expect(dotenvCheck?.message).toContain('/srv/from-dotenv');
+
+    const envCheck = await checkDoctorComposeVolume(directory, {
+      COPALIBRE_DATA_DIR: '/custom/data',
+    });
+    expect(envCheck?.message).toContain('/custom/data');
+
+    await writeFile(
+      join(directory, 'docker-compose.yml'),
+      [
+        'services:',
+        '  doctor:',
+        '    environment:',
+        '      COPALIBRE_DATA_DIR: /srv/compose-override',
+        '    volumes:',
+        '      - copalibre-data:/var/lib/copalibre',
+        '',
+      ].join('\n'),
+    );
+    const composeOverrideCheck = await checkDoctorComposeVolume(directory, {
+      COPALIBRE_DATA_DIR: '/custom/data',
+    });
+    expect(composeOverrideCheck?.message).toContain('/srv/compose-override');
   });
 
   it('stays silent when S3 is active via environment or .env, when mounted, or when Compose is absent', async () => {

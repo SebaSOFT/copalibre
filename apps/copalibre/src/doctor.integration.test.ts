@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   InstalledModuleRepository,
+  SYSTEM_ORGANIZATION,
   newId,
   withTransaction,
 } from '../../../packages/persistence/src/index.js';
@@ -120,7 +121,7 @@ describe('copalibre doctor command (integration)', () => {
           requiresCopalibre: '^2.0.0',
           sourceKind: 'curated',
           sourceRepositoryUrl: 'https://github.com/SebaSOFT/copalibre-modules.git',
-          organizationId: '00000000-0000-7000-8000-000000000000',
+          organizationId: SYSTEM_ORGANIZATION,
           actor: 'integration-test',
           authorizationContext: 'system',
         });
@@ -164,7 +165,7 @@ describe('copalibre doctor command (integration)', () => {
           requiresCopalibre: '^2.0.0',
           sourceKind: 'curated',
           sourceRepositoryUrl: 'https://github.com/SebaSOFT/copalibre-modules.git',
-          organizationId: '00000000-0000-7000-8000-000000000000',
+          organizationId: SYSTEM_ORGANIZATION,
           actor: 'integration-test',
           authorizationContext: 'system',
         });

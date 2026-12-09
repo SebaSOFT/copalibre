@@ -8,8 +8,13 @@ import type { DoctorCheck } from './doctor.js';
 export const DEFAULT_COMPOSE_DATA_DIR = '/var/lib/copalibre';
 export const DOCTOR_COMPOSE_VOLUME_CHECK = 'compose:doctor-volume';
 
+interface ComposeServiceDefinition {
+  readonly environment?: unknown;
+  readonly volumes?: unknown[];
+}
+
 interface ComposeDocument {
-  readonly services?: Record<string, { readonly volumes?: unknown[] } | undefined>;
+  readonly services?: Record<string, ComposeServiceDefinition | undefined>;
 }
 
 function normalizeMountTarget(value: string): string {
@@ -35,36 +40,79 @@ function extractVolumeTarget(entry: unknown): string | undefined {
   return undefined;
 }
 
+function toLiteralAbsoluteDataDir(rawValue: unknown): string | undefined {
+  if (typeof rawValue !== 'string') return undefined;
+  const trimmed = rawValue.trim();
+  return trimmed.startsWith('/') && !trimmed.includes('$') ? trimmed : undefined;
+}
+
+function extractComposeDoctorEnvDataDir(environment: unknown): string | undefined {
+  if (Array.isArray(environment)) {
+    let rawValue: unknown;
+    for (const entry of environment) {
+      if (typeof entry === 'string' && entry.trim().startsWith('COPALIBRE_DATA_DIR=')) {
+        rawValue = entry.trim().slice('COPALIBRE_DATA_DIR='.length);
+      }
+    }
+    return toLiteralAbsoluteDataDir(rawValue);
+  }
+  if (environment !== null && typeof environment === 'object') {
+    const record = environment as Record<string, unknown>;
+    return toLiteralAbsoluteDataDir(record.COPALIBRE_DATA_DIR);
+  }
+  return undefined;
+}
+
+function parseComposeDoctor(composeContent: string): ComposeServiceDefinition | undefined {
+  let document: ComposeDocument | null;
+  try {
+    document = parse(composeContent, { merge: true }) as ComposeDocument | null;
+  } catch {
+    return undefined;
+  }
+  const doctor = document?.services?.doctor;
+  return doctor && typeof doctor === 'object' ? doctor : undefined;
+}
+
+function inspectDoctorComposeVolume(
+  composeContent: string,
+  fallbackDataDir: string,
+): { readonly lacksVolume: boolean; readonly targetDataDir: string } {
+  const doctor = parseComposeDoctor(composeContent);
+  const targetDataDir = extractComposeDoctorEnvDataDir(doctor?.environment) ?? fallbackDataDir;
+  if (!doctor) {
+    return { lacksVolume: false, targetDataDir };
+  }
+  const normalizedTarget = normalizeMountTarget(targetDataDir);
+  const volumes = Array.isArray(doctor.volumes) ? doctor.volumes : [];
+  const hasMount = volumes.some((entry) => {
+    const target = extractVolumeTarget(entry);
+    return target !== undefined && normalizeMountTarget(target) === normalizedTarget;
+  });
+  return { lacksVolume: !hasMount, targetDataDir };
+}
+
 /**
  * Inspects a Compose YAML file and returns `true` when `services.doctor` is defined
- * without a volume mount targeting `dataDir`. Returns `false` when `services.doctor`
- * is absent or when the file cannot be parsed so synthetic test fixtures or unrelated
- * overrides do not trigger false positives.
+ * without a volume mount targeting `services.doctor.environment.COPALIBRE_DATA_DIR`
+ * (when defined as a literal absolute path) or `dataDir`. Returns `false` when
+ * `services.doctor` is absent or when the file cannot be parsed so synthetic test
+ * fixtures or unrelated overrides do not trigger false positives.
  */
 export function doctorLacksDataVolume(
   composeContent: string,
   dataDir: string = DEFAULT_COMPOSE_DATA_DIR,
 ): boolean {
-  let document: ComposeDocument | null;
-  try {
-    document = parse(composeContent) as ComposeDocument | null;
-  } catch {
-    return false;
-  }
-  const doctor = document?.services?.doctor;
-  if (!doctor || typeof doctor !== 'object') return false;
-  const targetDir = normalizeMountTarget(dataDir);
-  const volumes = Array.isArray(doctor.volumes) ? doctor.volumes : [];
-  return !volumes.some((entry) => {
-    const target = extractVolumeTarget(entry);
-    return target !== undefined && normalizeMountTarget(target) === targetDir;
-  });
+  return inspectDoctorComposeVolume(composeContent, dataDir).lacksVolume;
 }
 
-/** Resolves the container data directory from `COPALIBRE_DATA_DIR`, defaulting to `/var/lib/copalibre`. */
+/**
+ * Resolves the container data directory from `COPALIBRE_DATA_DIR`, ignoring relative
+ * host-local paths (such as `./data`) and defaulting to `/var/lib/copalibre`.
+ */
 export function resolveDoctorComposeDataDir(environment: NodeJS.ProcessEnv): string {
   const configured = environment.COPALIBRE_DATA_DIR?.trim();
-  return configured ? configured : DEFAULT_COMPOSE_DATA_DIR;
+  return configured && configured.startsWith('/') ? configured : DEFAULT_COMPOSE_DATA_DIR;
 }
 
 /** Formats the actionable warning emitted when `services.doctor` omits the `COPALIBRE_DATA_DIR` volume mount. */
@@ -107,14 +155,18 @@ export async function checkDoctorComposeVolume(
   } catch {
     return undefined;
   }
-  const dataDir = resolveDoctorComposeDataDir(effectiveEnv);
-  if (!doctorLacksDataVolume(composeContent, dataDir)) {
+  const fallbackDataDir = resolveDoctorComposeDataDir(effectiveEnv);
+  const { lacksVolume, targetDataDir } = inspectDoctorComposeVolume(
+    composeContent,
+    fallbackDataDir,
+  );
+  if (!lacksVolume) {
     return undefined;
   }
   return {
     name: DOCTOR_COMPOSE_VOLUME_CHECK,
     status: 'warn',
-    message: formatDoctorComposeVolumeWarning(dataDir),
+    message: formatDoctorComposeVolumeWarning(targetDataDir),
   };
 }
 
