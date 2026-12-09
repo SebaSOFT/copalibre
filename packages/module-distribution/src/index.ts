@@ -61,6 +61,7 @@ export {
 
 export {
   ASSET_STORAGE_REMEDY,
+  FILESYSTEM_ASSET_STORAGE_REMEDY,
   describeAssetStorageProblem,
   evaluateCoreVersionCompatibility,
   readInstalledAsset,

@@ -118,24 +118,44 @@ export async function readInstalledAsset(
   try {
     return { body: (await storage.get({ key: asset.storageKey })).body };
   } catch (error) {
+    const code =
+      error !== null &&
+      typeof error === 'object' &&
+      'code' in error &&
+      typeof error.code === 'string' &&
+      error.code.length > 0
+        ? error.code
+        : undefined;
     return {
       problem: {
         kind: 'unreadable',
         ...base,
-        reason: error instanceof Error ? error.name : 'unknown error',
+        reason: code ?? (error instanceof Error ? error.name : 'unknown error'),
       },
     };
   }
 }
 
-/** The one-line remedy for either problem; it names the variables, never their values. */
+/** The one-line remedy for S3 or profile-mismatch problems; it names the variables, never their values. */
 export const ASSET_STORAGE_REMEDY =
   "add the module again with the stack's object-storage variables (COPALIBRE_OBJECT_STORAGE_URL, _ACCESS_KEY, _SECRET_KEY and _BUCKET)";
 
+/** The one-line remedy for unreadable assets under the local filesystem profile; never names S3 credentials or paths. */
+export const FILESYSTEM_ASSET_STORAGE_REMEDY =
+  'verify the file exists under COPALIBRE_DATA_DIR with readable permissions, confirm the copalibre-data volume is mounted on doctor, or add the module again against the active storage directory';
+
+/** Formats a human-readable diagnostic explaining why an installed asset is unavailable under the active storage profile. */
 export function describeAssetStorageProblem(problem: AssetStorageProblem): string {
-  return problem.kind === 'profile-mismatch'
-    ? `stored under the "${problem.recordedProfile}" storage profile, but the active profile is "${problem.activeProfile}"; ${ASSET_STORAGE_REMEDY}`
-    : `missing or unreadable in the active "${problem.activeProfile}" storage (${problem.reason ?? 'unknown error'}); ${ASSET_STORAGE_REMEDY}`;
+  if (problem.kind === 'profile-mismatch') {
+    const remedy =
+      problem.activeProfile === 'filesystem'
+        ? "configure the stack's object-storage variables (COPALIBRE_OBJECT_STORAGE_URL, _ACCESS_KEY, _SECRET_KEY and _BUCKET) or add the module again against the active local storage"
+        : ASSET_STORAGE_REMEDY;
+    return `stored under the "${problem.recordedProfile}" storage profile, but the active profile is "${problem.activeProfile}"; ${remedy}`;
+  }
+  const remedy =
+    problem.activeProfile === 'filesystem' ? FILESYSTEM_ASSET_STORAGE_REMEDY : ASSET_STORAGE_REMEDY;
+  return `missing or unreadable in the active "${problem.activeProfile}" storage (${problem.reason ?? 'unknown error'}); ${remedy}`;
 }
 
 export async function verifyAssets(

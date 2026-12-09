@@ -1,8 +1,14 @@
 import { spawn } from 'node:child_process';
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  InstalledModuleRepository,
+  SYSTEM_ORGANIZATION,
+  newId,
+  withTransaction,
+} from '../../../packages/persistence/src/index.js';
 import {
   createMigratedDatabase,
   type ScratchDatabase,
@@ -81,14 +87,111 @@ describe('copalibre doctor command (integration)', () => {
     }
   });
 
-  it('fails the object-storage check clearly against a read-only filesystem path', async () => {
+  it('fails both persistent-path and object-storage clearly against a read-only filesystem path', async () => {
     const dataDirectory = await mkdtemp(resolve(tmpdir(), 'copalibre-doctor-'));
     await chmod(dataDirectory, 0o444);
     try {
       const result = await runDoctorProcess(dataDirectory);
+      expect(result.stdout).toContain('FAIL persistent-path:');
       expect(result.stdout).toContain('FAIL object-storage: Object storage round-trip failed:');
     } finally {
       await chmod(dataDirectory, 0o755);
+      await rm(dataDirectory, { force: true, recursive: true });
+    }
+  });
+
+  it('passes persistent-path, object-storage, and data:module-assets when filesystem assets exist', async () => {
+    const dataDirectory = await mkdtemp(resolve(tmpdir(), 'copalibre-doctor-'));
+    let scratch: ScratchDatabase | undefined;
+    try {
+      scratch = await createMigratedDatabase('doctor_assets_pass');
+      const assetKey = 'modules/rink-hockey/1.1.1/rink-hockey-01.jpg';
+      const assetDir = join(dataDirectory, 'objects', 'modules', 'rink-hockey', '1.1.1');
+      await mkdir(assetDir, { recursive: true });
+      await writeFile(join(assetDir, 'rink-hockey-01.jpg'), Buffer.from([0xff, 0xd8, 0xff]));
+
+      const modules = new InstalledModuleRepository(scratch.db);
+      await withTransaction(scratch.db, async (uow) => {
+        const installed = await modules.save(uow, {
+          kind: 'discipline',
+          alias: 'rink-hockey',
+          version: '1.1.1',
+          documentId: newId(),
+          attribution: { author: 'CopaLibre', licence: 'MIT' },
+          requiresCopalibre: '^2.0.0',
+          sourceKind: 'curated',
+          sourceRepositoryUrl: 'https://github.com/SebaSOFT/copalibre-modules.git',
+          organizationId: SYSTEM_ORGANIZATION,
+          actor: 'integration-test',
+          authorizationContext: 'system',
+        });
+        await modules.saveAsset(uow, {
+          moduleId: installed.moduleId,
+          path: 'rink-hockey-01.jpg',
+          kind: 'background',
+          contentType: 'image/jpeg',
+          sizeBytes: 3,
+          storageBucket: 'filesystem',
+          storageKey: assetKey,
+        });
+      });
+
+      const result = await runDoctorProcess(dataDirectory, {
+        DATABASE_URL: scratch.connectionString,
+      });
+
+      expect(result.stdout).toContain('PASS persistent-path:');
+      expect(result.stdout).toContain('PASS object-storage:');
+      expect(result.stdout).toContain('PASS data:module-assets: 1 installed module asset(s)');
+    } finally {
+      await scratch?.drop();
+      await rm(dataDirectory, { force: true, recursive: true });
+    }
+  });
+
+  it('warns on data:module-assets with ENOENT and filesystem remedy when a filesystem asset is missing', async () => {
+    const dataDirectory = await mkdtemp(resolve(tmpdir(), 'copalibre-doctor-'));
+    let scratch: ScratchDatabase | undefined;
+    try {
+      scratch = await createMigratedDatabase('doctor_assets_enoent');
+      const modules = new InstalledModuleRepository(scratch.db);
+      await withTransaction(scratch.db, async (uow) => {
+        const installed = await modules.save(uow, {
+          kind: 'discipline',
+          alias: 'rink-hockey',
+          version: '1.1.1',
+          documentId: newId(),
+          attribution: { author: 'CopaLibre', licence: 'MIT' },
+          requiresCopalibre: '^2.0.0',
+          sourceKind: 'curated',
+          sourceRepositoryUrl: 'https://github.com/SebaSOFT/copalibre-modules.git',
+          organizationId: SYSTEM_ORGANIZATION,
+          actor: 'integration-test',
+          authorizationContext: 'system',
+        });
+        await modules.saveAsset(uow, {
+          moduleId: installed.moduleId,
+          path: 'rink-hockey-01.jpg',
+          kind: 'background',
+          contentType: 'image/jpeg',
+          sizeBytes: 3,
+          storageBucket: 'filesystem',
+          storageKey: 'modules/rink-hockey/1.1.1/rink-hockey-01.jpg',
+        });
+      });
+
+      const result = await runDoctorProcess(dataDirectory, {
+        DATABASE_URL: scratch.connectionString,
+      });
+
+      expect(result.stdout).toContain('WARN data:module-assets:');
+      expect(result.stdout).toContain('rink-hockey@1.1.1 rink-hockey-01.jpg');
+      expect(result.stdout).toContain('(ENOENT)');
+      expect(result.stdout).toContain('COPALIBRE_DATA_DIR');
+      expect(result.stdout).toContain('copalibre-data');
+      expect(result.stdout).not.toContain('COPALIBRE_OBJECT_STORAGE_');
+    } finally {
+      await scratch?.drop();
       await rm(dataDirectory, { force: true, recursive: true });
     }
   });

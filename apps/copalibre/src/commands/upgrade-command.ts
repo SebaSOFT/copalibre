@@ -7,6 +7,7 @@ import { readCopalibreVersion } from '../banner.js';
 import { runCommand } from '../command-support.js';
 import { isContainer, refuseForKubernetesMode, requireComposeTarget } from '../compose-target.js';
 import { reconcileInstallationDirectory } from '../compose-reconciler.js';
+import { warnIfDoctorVolumeMissing } from '../doctor-compose-volumes.js';
 import { GENERATED_DATABASE_SECRETS, readAsset } from '../init.js';
 import {
   describePlan,
@@ -273,6 +274,11 @@ async function reconcileFilesOnly(
     process.stdout.write(
       `Added ${addedDatabaseSecrets.join(' and ')} to .env, with new random values: the passwords of the database's schema owner and runtime role.\n`,
     );
+  }
+  if (reconcileResult.lacksDoctorDataVolume) {
+    await warnIfDoctorVolumeMissing(process.cwd(), environment, (text) => {
+      process.stdout.write(text);
+    });
   }
   return 0;
 }

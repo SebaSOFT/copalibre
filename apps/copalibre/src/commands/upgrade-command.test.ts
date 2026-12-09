@@ -140,6 +140,28 @@ describe('copalibre upgrade', () => {
       expect(await readFile('.env', 'utf8')).toContain(
         'COPALIBRE_JWKS_URI=http://api:3001/api/auth/jwks.json',
       );
+      expect(output.text()).not.toContain('compose:doctor-volume');
+    });
+  });
+
+  it('warns on --skip-services when customized Compose omits doctor data volume under filesystem storage', async () => {
+    const customCompose = [
+      'services:',
+      '  database-setup:',
+      '    image: ghcr.io/sebasoft/copalibre:2.0.7',
+      '  doctor:',
+      '    image: ghcr.io/sebasoft/copalibre:2.0.7',
+      '',
+    ].join('\n');
+    await withInstallation(customCompose, async () => {
+      const docker = dockerWithPostgres17();
+      const output = captureOutput();
+      try {
+        await expect(runCli([...UPGRADE, '--skip-services'], assets, docker)).resolves.toBe(0);
+      } finally {
+        output.restore();
+      }
+      expect(output.text()).toContain('WARN compose:doctor-volume:');
     });
   });
 

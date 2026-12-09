@@ -3,6 +3,7 @@ import { Command, Option } from 'clipanion';
 import type { CliContext } from '../cli-context.js';
 import { runCommand } from '../command-support.js';
 import { BEFORE_START_VARIABLE } from '../doctor.js';
+import { warnIfDoctorVolumeMissing } from '../doctor-compose-volumes.js';
 import { DEV_COMPOSE_FILE, resolveDeploymentTopology } from '../process-lifecycle.js';
 import {
   cleanUpAfterSuccess,
@@ -53,6 +54,9 @@ export class StartCommand extends Command<CliContext> {
       }
       const database = await processes.run('docker', ['compose', 'up', '--detach', 'postgres']);
       if (database !== 0) return database;
+      await warnIfDoctorVolumeMissing(process.cwd(), environment, (text) => {
+        process.stdout.write(text);
+      });
       const doctor = await processes.run('docker', [
         'compose',
         'run',

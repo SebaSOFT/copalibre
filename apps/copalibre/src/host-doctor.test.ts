@@ -234,6 +234,57 @@ describe('copalibre doctor without a terminal', () => {
     expect(blocked.code).toBe(1);
     expect(blocked.output).toContain('Actionable remediation: add the user to the docker group');
   });
+
+  it('emits WARN compose:doctor-volume under filesystem storage when doctor lacks the data mount', async () => {
+    await writeFile(
+      join(directory, 'docker-compose.yml'),
+      'services:\n  doctor:\n    image: copalibre\n',
+    );
+    const processes = docker();
+    const { code, output } = await doctor(
+      { ...CONFIGURED, COPALIBRE_EMAIL_FROM: 'a@liga.example' },
+      processes,
+    );
+    expect(code).toBe(0);
+    expect(output).toContain('WARN compose:doctor-volume:');
+    expect(processes.run).toHaveBeenCalledWith('docker', [
+      'compose',
+      'run',
+      '--pull',
+      'missing',
+      '--rm',
+      'doctor',
+    ]);
+  });
+
+  it('omits WARN compose:doctor-volume when doctor mounts copalibre-data or when S3 is active', async () => {
+    await writeFile(
+      join(directory, 'docker-compose.yml'),
+      'services:\n  doctor:\n    volumes:\n      - copalibre-data:/var/lib/copalibre\n',
+    );
+    const mounted = await doctor(
+      { ...CONFIGURED, COPALIBRE_EMAIL_FROM: 'a@liga.example' },
+      docker(),
+    );
+    expect(mounted.output).not.toContain('compose:doctor-volume');
+
+    await writeFile(
+      join(directory, 'docker-compose.yml'),
+      'services:\n  doctor:\n    image: copalibre\n',
+    );
+    const s3 = await doctor(
+      {
+        ...CONFIGURED,
+        COPALIBRE_EMAIL_FROM: 'a@liga.example',
+        COPALIBRE_OBJECT_STORAGE_URL: 'http://object-storage:3900',
+        COPALIBRE_OBJECT_STORAGE_ACCESS_KEY: 'ak',
+        COPALIBRE_OBJECT_STORAGE_SECRET_KEY: 'sk',
+        COPALIBRE_OBJECT_STORAGE_BUCKET: 'copalibre',
+      },
+      docker(),
+    );
+    expect(s3.output).not.toContain('compose:doctor-volume');
+  });
 });
 
 describe('copalibre doctor in a terminal', () => {
