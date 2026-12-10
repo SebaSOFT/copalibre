@@ -16,6 +16,7 @@ import {
   writeInstallationAssets,
   writeLocalDefaults,
 } from './init.js';
+import { runCli } from './cli.js';
 
 describe('copalibre init', () => {
   it('writes complete defaults into a new local file', async () => {
@@ -142,6 +143,37 @@ describe('writeInstallationAssets', () => {
     expect(env).toContain('COPALIBRE_NATIVE_JWT_ISSUER=https://tournaments.example.com');
     expect(env).toContain('COPALIBRE_MODULE_SOURCE_ALLOWLIST=file:///var/lib/copalibre/modules');
   });
+
+  it.each(['', '   ', 'not-a-url', 'ftp://tournaments.example.com'])(
+    'rejects invalid appUrl (%j) in sessionCookieSecureSetting, writeInstallationAssets, and init --app-url',
+    async (invalidAppUrl) => {
+      expect(() => sessionCookieSecureSetting(invalidAppUrl)).toThrow(/COPALIBRE_APP_URL/);
+
+      const cwd = await mkdtemp(join(tmpdir(), 'copalibre-instance-'));
+      const assetsDir = await stubAssetsDir();
+      await expect(
+        writeInstallationAssets(cwd, { assetsDir, appUrl: invalidAppUrl }),
+      ).rejects.toThrow(/COPALIBRE_APP_URL/);
+      expect(await readdir(cwd)).toEqual([]);
+
+      const originalCwd = process.cwd();
+      const stderr = jest.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      process.chdir(cwd);
+      try {
+        const code = await runCli(
+          ['init', '--skip-preflight', '--non-interactive', '--app-url', invalidAppUrl],
+          {},
+          { run: async () => 0 },
+        );
+        expect(code).toBe(1);
+        expect(stderr.mock.calls.some((call) => String(call[0]).includes('--app-url'))).toBe(true);
+        expect(await readdir(cwd)).toEqual([]);
+      } finally {
+        process.chdir(originalCwd);
+        stderr.mockRestore();
+      }
+    },
+  );
 
   it('scaffolds local ./modules directory hierarchy and starter disciplines', async () => {
     const cwd = await mkdtemp(join(tmpdir(), 'copalibre-instance-'));

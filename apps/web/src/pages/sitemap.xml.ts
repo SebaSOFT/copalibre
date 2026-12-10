@@ -1,6 +1,7 @@
 import { buildSitemap } from '@copalibre/routing';
 import { HELP_SITEMAP_ROUTES } from 'virtual:copalibre-help-routes';
 import { getApiBaseUrl } from '../lib/public-api-client.js';
+import { resolvePublicOrigin } from '../lib/public-origin.js';
 import { buildStaticSitemapEntries, fetchPublicSitemapCatalog } from '../lib/public-routes.js';
 import {
   getCachedSitemap,
@@ -16,7 +17,7 @@ export const prerender = false;
  * construction rather than by somebody remembering to exclude them.
  */
 export async function GET({ site, request }: { site?: URL; request: Request }): Promise<Response> {
-  const origin = site?.toString() ?? 'http://localhost:4321';
+  const origin = resolvePublicOrigin({ site });
   const cacheKey = `${origin}|${getApiBaseUrl()}`;
 
   const cached = await getCachedSitemap(cacheKey, async () => {

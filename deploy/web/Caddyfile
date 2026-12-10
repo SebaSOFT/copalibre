@@ -117,19 +117,19 @@
 	# segment to anchor on: just an optional locale prefix plus one alias
 	# segment. That shape would otherwise also swallow every reserved
 	# top-level path (/control, /help, /tv, /api, /events, /.well-known,
-	# /runtime-config.json), so those are excluded explicitly rather than
-	# relied upon to lose priority by file order.
+	# /runtime-config.json, /sitemap.xml, /robots.txt), so those are excluded
+	# explicitly rather than relied upon to lose priority by file order.
 	@ssrOrg {
 		path_regexp ^(?:/(?:es|fr|pt|it|de|ru|zh))?/[^/]+/?$
-		not path /control /control/* /help /help/* /tv /tv/* /api /api/* /events /events/* /.well-known /.well-known/* /runtime-config.json
+		not path /control /control/* /help /help/* /tv /tv/* /api /api/* /events /events/* /.well-known /.well-known/* /runtime-config.json /sitemap.xml /robots.txt
 	}
 	handle @ssrOrg {
 		reverse_proxy {$COPALIBRE_WEB_SSR_UPSTREAM:web-ssr:3005}
 	}
 
-	# Dynamic root and sitemap routes rendered on demand by web-ssr
+	# Dynamic root, sitemap, and robots routes rendered on demand by web-ssr
 	@ssrRoot {
-		path / /sitemap.xml
+		path / /sitemap.xml /robots.txt
 	}
 	handle @ssrRoot {
 		reverse_proxy {$COPALIBRE_WEB_SSR_UPSTREAM:web-ssr:3005}

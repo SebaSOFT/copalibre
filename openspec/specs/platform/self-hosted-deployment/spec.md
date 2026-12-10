@@ -844,11 +844,16 @@ a delivery whose outcome is unknown is not retried.
 - **THEN** the documented events and audiences match the events and audiences this change specifies
 
 ### Requirement: Doctor inspects installed module assets in the active storage
-`copalibre doctor` SHALL, when the database is reachable, check that every installed module asset is recorded under the active object-storage profile and readable through it, and SHALL report a mismatch or a missing object as a warning that names the module, the asset and the remedy, without printing any storage credential.
+`copalibre doctor` SHALL, when the database is reachable, check that every installed module asset is recorded under the active object-storage profile and readable through it, and SHALL report a mismatch or unreadable object as a warning naming the module, asset, error code when unreadable, and storage-profile-appropriate remedy without printing credentials.
 
 #### Scenario: A host-side import into the filesystem profile is flagged
 - **WHEN** a module was added with the filesystem profile while the stack serves from object storage
 - **THEN** doctor warns that the module's asset is stored under the filesystem profile and says to add the module again with the stack's object-storage variables
+
+#### Scenario: A missing or unreadable asset under filesystem storage reports filesystem remediation
+- **WHEN** an installed module's asset is recorded under the `filesystem` profile and is missing or unreadable on disk while `filesystem` storage is active
+- **THEN** doctor warns under `data:module-assets` naming the module, the asset, and the OS error code (such as `ENOENT` or `EACCES`)
+- **AND** the warning points to local `COPALIBRE_DATA_DIR` storage, the `copalibre-data` volume mount on `doctor`, permissions, or re-adding the module without suggesting `COPALIBRE_OBJECT_STORAGE_*` variables
 
 #### Scenario: A healthy installation passes
 - **WHEN** every installed module asset is recorded under the active profile and readable
@@ -1464,3 +1469,24 @@ Doctor SHALL offer to replace a placeholder bootstrap token with a random value,
 #### Scenario: Scheduler releases lease cleanly on SIGTERM
 - **WHEN** `apps/scheduler` receives `SIGTERM` while holding an active lease
 - **THEN** `onApplicationShutdown` awaits lease release, clears pending timers, and closes the database pool without unhandled promise rejections
+
+### Requirement: Compose doctor service mounts persistent data volume
+`docker-compose.yml` SHALL mount `copalibre-data:/var/lib/copalibre` and `./modules:/var/lib/copalibre/modules:ro` on the `doctor` service. `copalibre upgrade` SHALL deliver this mount for unmodified installations and report its absence on customized Compose files. Host-side `copalibre doctor`, `start`, and `restart` SHALL warn when active storage is `filesystem` and the `doctor` service omits the `COPALIBRE_DATA_DIR` volume mount.
+
+#### Scenario: Fresh Compose install mounts copalibre-data on doctor
+- **WHEN** an installation is initialized with `copalibre init` using the shipped `docker-compose.yml` and default `filesystem` storage, and a module containing assets is installed
+- **THEN** the `doctor` service mounts `copalibre-data:/var/lib/copalibre` and `./modules:/var/lib/copalibre/modules:ro`
+- **AND** `copalibre doctor` and `copalibre start` report `PASS` for `data:module-assets`, `object-storage`, and `persistent-path`
+
+#### Scenario: Unmodified pre-fix installation receives doctor volume mount on upgrade
+- **WHEN** an installation running an unmodified Compose file from a prior release without the `doctor` volume mount runs `copalibre upgrade`
+- **THEN** `docker-compose.yml` is updated to mount `copalibre-data:/var/lib/copalibre` and `./modules:/var/lib/copalibre/modules:ro` on `doctor`
+- **AND** post-upgrade `copalibre doctor` inspects the shared `copalibre-data` volume rather than an ephemeral container layer
+
+#### Scenario: Customized Compose file missing doctor volume mount emits warning
+- **WHEN** an operator runs `copalibre doctor`, `copalibre start`, `copalibre restart`, or `copalibre upgrade --skip-services` in an installation configured for `filesystem` storage whose `docker-compose.yml` omits the `COPALIBRE_DATA_DIR` volume mount on `doctor`
+- **THEN** the host CLI reports a clear warning identifying the missing `doctor` volume mount and how to add it or upgrade `docker-compose.yml`
+
+#### Scenario: S3-backed and development Compose workflows remain compatible
+- **WHEN** `copalibre doctor` runs against an S3/Garage installation (`optional-adapters`) or against the development Compose profile (`--dev`)
+- **THEN** `object-storage` and `data:module-assets` verify against the configured S3 endpoint without regression and no missing-mount filesystem warning is emitted

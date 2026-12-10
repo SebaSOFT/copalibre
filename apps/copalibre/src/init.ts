@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parse, stringify } from 'yaml';
 import { expectedSecureFor } from '@copalibre/auth';
 import { readCopalibreVersion } from './banner.js';
+import { appUrlValidationError } from './app-url.js';
 import { writeInstallationMarker, type InstallationMarker } from './installation-marker.js';
 
 export function generateRandomSecret(bytes = 32): string {
@@ -294,15 +295,14 @@ function urlIsHttps(appUrl: string): boolean {
 }
 
 /**
- * The `COPALIBRE_SESSION_COOKIE_SECURE` value for an installation: `true` over
- * HTTPS and on localhost (a secure context for every browser), `false` only for
- * plain HTTP on another host. An explicit "no HTTPS" against an `https` URL is a
- * contradiction, refused rather than silently resolved either way.
+ * `COPALIBRE_SESSION_COOKIE_SECURE` setting (`true` over HTTPS/localhost, `false` on remote HTTP).
  */
 export function sessionCookieSecureSetting(
   appUrl: string = LOCAL_DEFAULTS.COPALIBRE_APP_URL,
   https?: boolean,
 ): 'true' | 'false' {
+  const problem = appUrlValidationError(appUrl);
+  if (problem) throw new Error(problem);
   const url = new URL(appUrl);
   if (https === false && url.protocol === 'https:') {
     throw new Error(`--no-https contradicts the https application URL ${appUrl}`);

@@ -1,9 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { Command, Option } from 'clipanion';
 import type { CliContext } from '../cli-context.js';
+import {
+  appUrlValidationError,
+  createQueuedLineReader,
+  promptPublicApplicationUrl,
+} from '../app-url.js';
 import { runCommand } from '../command-support.js';
 import {
   discoverJwksUri,
@@ -82,6 +86,13 @@ export class InitCommand extends Command<CliContext> {
         return 0;
       }
 
+      let appUrl = parsed.values['app-url'];
+      if (appUrl !== undefined) {
+        const problem = appUrlValidationError(appUrl, '--app-url');
+        if (problem) throw new Error(problem);
+        appUrl = appUrl.trim();
+      }
+
       if (!parsed.values['skip-preflight']) {
         const preflight = await runPreflight();
         if (!preflight.ok) {
@@ -89,7 +100,6 @@ export class InitCommand extends Command<CliContext> {
         }
       }
 
-      let appUrl = parsed.values['app-url'];
       let apiUrl = parsed.values['api-url'];
       let starterDisciplines: string[] | undefined = parsed.values.disciplines
         ? parsed.values.disciplines
@@ -137,7 +147,7 @@ export class InitCommand extends Command<CliContext> {
           );
         }
         if (isInteractive && !parsed.values.repair) {
-          const rl = createInterface({ input: process.stdin, output: process.stdout });
+          const rl = createQueuedLineReader();
           let confirmed: string;
           try {
             confirmed = await rl.question(
@@ -171,13 +181,14 @@ export class InitCommand extends Command<CliContext> {
       }
 
       if (isInteractive) {
-        const rl = createInterface({ input: process.stdin, output: process.stdout });
+        const rl = createQueuedLineReader();
         try {
           if (!appUrl) {
-            const enteredAppUrl = await rl.question(
-              'Public application URL [http://localhost:8080]: ',
+            appUrl = await promptPublicApplicationUrl(
+              (prompt) => rl.question(prompt),
+              (text) => void process.stdout.write(text),
+              LOCAL_DEFAULTS.COPALIBRE_APP_URL,
             );
-            appUrl = enteredAppUrl.trim() || 'http://localhost:8080';
           }
           if (!apiUrl) {
             const enteredApiUrl = await rl.question(`Public API URL [${appUrl}]: `);
