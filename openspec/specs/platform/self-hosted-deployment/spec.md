@@ -1490,3 +1490,29 @@ Doctor SHALL offer to replace a placeholder bootstrap token with a random value,
 #### Scenario: S3-backed and development Compose workflows remain compatible
 - **WHEN** `copalibre doctor` runs against an S3/Garage installation (`optional-adapters`) or against the development Compose profile (`--dev`)
 - **THEN** `object-storage` and `data:module-assets` verify against the configured S3 endpoint without regression and no missing-mount filesystem warning is emitted
+
+### Requirement: Web role proxies robots.txt and sitemap.xml to SSR renderer
+The `web` role Caddy configuration (`deploy/web/Caddyfile`) SHALL explicitly route `/robots.txt` alongside `/` and `/sitemap.xml` to `web-ssr` instead of serving a build-time prerendered `robots.txt`, so every self-hosted and reverse-proxied installation advertises its runtime public origin without rebuilding the container image.
+
+#### Scenario: Web Caddyfile explicitly routes /robots.txt and /sitemap.xml to web-ssr
+- **WHEN** `deploy/web/Caddyfile` is inspected or exercised through the `web` service
+- **THEN** `/`, `/sitemap.xml`, and `/robots.txt` are matched by `@ssrRoot` and proxied to `web-ssr`, and `@ssrOrg` excludes `/sitemap.xml` and `/robots.txt` from organization-alias matching
+
+#### Scenario: Single immutable web image adapts sitemap and robots origin via COPALIBRE_APP_URL
+- **WHEN** the shipped `copalibre-web` and `copalibre` images are deployed in two installations with distinct `COPALIBRE_APP_URL` values without rebuilding
+- **THEN** each installation serves `GET /sitemap.xml` and `GET /robots.txt` advertising its own configured public origin
+
+### Requirement: CLI lifecycle enforces a valid COPALIBRE_APP_URL
+`copalibre doctor` SHALL fail on both the host and inside the container when `COPALIBRE_APP_URL` is missing, blank, or not a valid `http:`/`https:` URL. `copalibre init` SHALL prompt interactively for `COPALIBRE_APP_URL` and validate `http:`/`https:` syntax while retaining `http://localhost:8080` as the non-interactive default. `copalibre upgrade` SHALL validate `COPALIBRE_APP_URL` before stopping services or modifying files and abort when absent or invalid.
+
+#### Scenario: Host-side doctor rejects missing or malformed COPALIBRE_APP_URL before starting containers
+- **WHEN** an operator runs `copalibre doctor` in an installation whose `.env` omits `COPALIBRE_APP_URL` or sets a non-HTTP(S)/malformed URL (such as `ftp://example.com` or `not-a-url`)
+- **THEN** host-side validation fails immediately with an actionable message naming `COPALIBRE_APP_URL` before launching Docker Compose containers
+
+#### Scenario: Interactive init prompts for and validates COPALIBRE_APP_URL while non-interactive preserves default
+- **WHEN** an operator runs `copalibre init` interactively and enters an invalid URL, or passes an invalid `--app-url` flag
+- **THEN** interactive `init` rejects the input and re-prompts for a valid `http:`/`https:` URL (and `--app-url` fails fast), while `copalibre init --non-interactive` without `--app-url` retains `http://localhost:8080`
+
+#### Scenario: Upgrade rejects missing, blank, or malformed COPALIBRE_APP_URL before touching the stack
+- **WHEN** an operator runs `copalibre upgrade` in an installation whose `.env` omits `COPALIBRE_APP_URL` or sets a blank or invalid URL
+- **THEN** `copalibre upgrade` exits non-zero with clear remediation naming `COPALIBRE_APP_URL` before pulling images, stopping services, creating backups, or modifying files

@@ -1530,3 +1530,26 @@ When `apps/api` is unreachable (network error, connection refused, timeout) or r
 - **WHEN** a new tournament is published or an organization, tournament, or club catalog record is updated
 - **AND** `sitemap.xml` is requested after the cache TTL expires with the previous `ETag`
 - **THEN** the server responds with status `200`, updated XML including the new `<lastmod>`, and a new `ETag` and `Last-Modified` header
+
+### Requirement: Sitemap, robots, and SSR SEO URLs resolve runtime public origin
+`sitemap.xml`, `robots.txt`, and server-rendered public pages SHALL derive absolute URLs (`<loc>`, `Sitemap:`, `canonical`, `hreflang`, `og:url`, `og:image`, and JSON-LD `url`/`logo`) from runtime `COPALIBRE_APP_URL` rather than build-time `http://localhost:4321`. Request `Host` and `X-Forwarded-*` headers SHALL NOT override the resolved origin, preventing reverse-proxy scheme downgrade and header-spoofing cache poisoning.
+
+#### Scenario: Reverse-proxied production install emits COPALIBRE_APP_URL origin in sitemap.xml
+- **WHEN** `COPALIBRE_APP_URL` is set to `https://play.copalibre.app` and a reverse proxy requests `GET /sitemap.xml` over internal HTTP
+- **THEN** every `<loc>` entry in `sitemap.xml` starts with `https://play.copalibre.app` and none contain `http://localhost:4321`
+
+#### Scenario: robots.txt is rendered at runtime with COPALIBRE_APP_URL
+- **WHEN** `COPALIBRE_APP_URL` is set to `https://play.copalibre.app` and a client requests `GET /robots.txt`
+- **THEN** the response has status `200`, `text/plain` content type, `Disallow: /control/` and `Disallow: /tv/` rules, and `Sitemap: https://play.copalibre.app/sitemap.xml`
+
+#### Scenario: SSR public pages emit canonical, hreflang, Open Graph, and JSON-LD URLs using COPALIBRE_APP_URL
+- **WHEN** `COPALIBRE_APP_URL` is set to `https://play.copalibre.app` and a client requests a server-rendered public page (such as `/`, `/es`, or a tournament page)
+- **THEN** `<link rel="canonical">`, `<link rel="alternate" hreflang="...">`, `<meta property="og:url">`, and JSON-LD `url`/`logo` fields all use `https://play.copalibre.app`
+
+#### Scenario: Host and X-Forwarded headers never override resolved origin
+- **WHEN** `COPALIBRE_APP_URL` is set to `https://play.copalibre.app` and a request arrives with forged `Host`, `X-Forwarded-Host`, or `X-Forwarded-Proto` headers
+- **THEN** `sitemap.xml`, `robots.txt`, and SSR HTML continue using `https://play.copalibre.app` and ignore the forged headers
+
+#### Scenario: Local build or dev without COPALIBRE_APP_URL falls back cleanly without trusting request headers
+- **WHEN** `COPALIBRE_APP_URL` is unset and a request arrives in local development or E2E with arbitrary `X-Forwarded-*` or `Host` headers
+- **THEN** the origin resolves from `COPALIBRE_SITE`, `Astro.site`, or `http://localhost:4321` without honoring request headers
