@@ -1531,3 +1531,29 @@ The `web` role Caddy configuration (`deploy/web/Caddyfile`) SHALL explicitly rou
 #### Scenario: Invalid or empty COPALIBRE_APP_URL does not corrupt static assets
 - **WHEN** the `web` container starts with an empty or non-`http:`/`https:` `COPALIBRE_APP_URL`
 - **THEN** the entrypoint logs a warning to stderr, leaves `/srv` static files intact, and starts Caddy normally
+
+### Requirement: Web role serves every locale's help landing page from static files
+The `web` role SHALL answer requests for the help landing page of every interface locale (`/help` and `/<locale>/help` for `es`, `fr`, `pt`, `it`, `de`, `ru`, `zh`, each with or without a trailing slash) from its own prerendered static files and SHALL NOT proxy them to the `web-ssr` renderer, so those pages carry the public origin the `web` container applies at startup.
+
+#### Scenario: Localized help landing pages are served by the web container alone
+- **WHEN** the `web` image runs with no `web-ssr` upstream reachable and `COPALIBRE_APP_URL=https://play.copalibre.app`, and a client requests `/help/`, `/es/help/`, `/fr/help/`, `/pt/help/`, `/it/help/`, `/de/help/`, `/ru/help/`, or `/zh/help/`
+- **THEN** each response is `200` with the static help page, a `Content-Security-Policy` header, and canonical and `og:url` metadata under `https://play.copalibre.app`
+
+#### Scenario: Localized help root without trailing slash is not treated as an organization alias
+- **WHEN** a client requests `/es/help` (no trailing slash) from the `web` role
+- **THEN** the request is not proxied to `web-ssr` and resolves to the static `/es/help/` page
+
+#### Scenario: Organization landing pages keep routing to the renderer
+- **WHEN** a client requests `/acme` or `/es/acme` for an organization alias `acme`
+- **THEN** the `web` role still proxies the request to `web-ssr`
+
+### Requirement: Web role serves top-level static files without the renderer
+The `web` role SHALL serve a top-level request whose last path segment contains a dot (such as `/llms.txt`, `/llms-full.txt`, `/copalibre-logo.png`) from its own static files and SHALL NOT proxy it to the `web-ssr` renderer as an organization alias, because organization aliases never contain a dot.
+
+#### Scenario: LLM index is served by the web container with the runtime origin
+- **WHEN** the `web` image runs with no `web-ssr` upstream reachable and `COPALIBRE_APP_URL=https://play.copalibre.app`, and a client requests `/llms.txt`
+- **THEN** the response is `200` and links to `https://play.copalibre.app/llms-full.txt` with no `localhost:4321`
+
+#### Scenario: A dotted top-level name is never routed as an organization
+- **WHEN** a client requests `/copalibre-logo.png` or `/404.html` from the `web` role
+- **THEN** the request is answered from the static files and is not proxied to `web-ssr`

@@ -5,7 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/SebaSOFT/copalibre/compare/v2.0.7...develop)
+## [Unreleased](https://github.com/SebaSOFT/copalibre/compare/v2.0.8...develop)
+
+## [2.0.8](https://github.com/SebaSOFT/copalibre/compare/v2.0.7...v2.0.8) (2026-12-10)
+
+From 2.0.7, 2.0.6, 2.0.5, 2.0.1, or 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.
+
+### Upgrading
+
+- `copalibre upgrade` recognizes 2.0.7 installations ([#677](https://github.com/SebaSOFT/copalibre/pull/677)).
+- `copalibre doctor`, `copalibre init`, and `copalibre upgrade` require `COPALIBRE_APP_URL` to be a valid `http:` or `https:` URL, since it is now the single source of the public origin ([#679](https://github.com/SebaSOFT/copalibre/pull/679)).
+- The Compose `doctor` service mounts `copalibre-data:/var/lib/copalibre` and `./modules:/var/lib/copalibre/modules:ro`; customized Compose files that omit the data mount under `filesystem` storage get a non-blocking `WARN compose:doctor-volume` ([#678](https://github.com/SebaSOFT/copalibre/pull/678)).
+
+### Fixed
+
+- Canonical, `hreflang`, `og:url`, `og:image`, JSON-LD, `robots.txt`, and `sitemap.xml` URLs resolve the public origin from `COPALIBRE_APP_URL` instead of the build-time default, and never from `Host` or `X-Forwarded-*` headers ([#679](https://github.com/SebaSOFT/copalibre/pull/679)).
+- The `web` container rewrites build-time `http://localhost:4321` origins in static `/help/**` metadata and `llms*.txt` indexes to `COPALIBRE_APP_URL` at startup, keeping inline CSP hashes intact, and every help locale links `/sitemap.xml` instead of `/sitemap-index.xml` ([#680](https://github.com/SebaSOFT/copalibre/pull/680)).
+- The `web` role serves the help landing page of every localized help site (`/es/help`, `/fr/help`, …) and top-level files such as `/llms.txt` from its own static files instead of proxying them to `web-ssr` as organization aliases, so they carry the runtime public origin ([#684](https://github.com/SebaSOFT/copalibre/pull/684)).
+- `copalibre doctor` under Compose checks filesystem module assets against the mounted data volume, tailors `data:module-assets` and `module verify` diagnostics to local disk or S3 storage, checks real read/write permissions on persistent paths, and always cleans up its probe file ([#678](https://github.com/SebaSOFT/copalibre/pull/678)).
+
+### Security
+
+- Pinned transitive `css-what` to `8.1.0` for GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, and GHSA-9j36-46c5-8qff ([#681](https://github.com/SebaSOFT/copalibre/pull/681)).
+- Extended the reviewed image-scan exception for CVE-2026-78661 (`golang.org/x/net/html` in the bundled Caddy 2.11.9) to 2027-01-09: the `web` role's Caddyfile parses no HTML, and no Caddy release ships the fix yet ([#683](https://github.com/SebaSOFT/copalibre/pull/683)).
 
 ## [2.0.7](https://github.com/SebaSOFT/copalibre/compare/v2.0.6...v2.0.7) (2026-12-08)
 
