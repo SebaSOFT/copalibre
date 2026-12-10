@@ -1254,6 +1254,10 @@ jobs:
                 assert.ok(!tag.includes("localhost:4321"), `unrewritten localhost:4321 in ${path}: ${tag}`);
               }
             }
+            const esHelpNoSlash = await fetch("http://127.0.0.1:14321/es/help");
+            assert.equal(esHelpNoSlash.status, 200, "expected 200 on /es/help");
+            const esHelpHtml = await esHelpNoSlash.text();
+            assert.ok(esHelpHtml.includes(`<link rel="canonical" href="https://play.copalibre.app/es/help/"`), "canonical mismatch on /es/help");
             const llmsRes = await fetch("http://127.0.0.1:14321/llms.txt");
             assert.equal(llmsRes.status, 200);
             const llms = await llmsRes.text();
