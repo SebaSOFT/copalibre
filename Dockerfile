@@ -129,3 +129,7 @@ RUN apk upgrade --no-cache
 
 COPY --from=build /app/apps/web/dist/client /srv
 COPY deploy/web/Caddyfile /etc/caddy/Caddyfile
+COPY --chmod=755 deploy/web/entrypoint.sh /usr/local/bin/copalibre-web-entrypoint
+
+ENTRYPOINT ["/usr/local/bin/copalibre-web-entrypoint"]
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

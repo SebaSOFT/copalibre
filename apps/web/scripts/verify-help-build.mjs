@@ -53,6 +53,10 @@ check(
   'help route carries a hashed Content Security Policy',
   /http-equiv="content-security-policy"[^>]*sha256-/.test(help),
 );
+check(
+  'help route links to /sitemap.xml and omits Starlight default /sitemap-index.xml',
+  help.includes('rel="sitemap" href="/sitemap.xml"') && !help.includes('/sitemap-index.xml'),
+);
 check('help document renders a table of contents', gettingStarted.includes('On this page'));
 check('Pagefind output exists', existsSync(join(DIST, 'pagefind')));
 check(
@@ -178,7 +182,7 @@ check(
     existsSync(join(DIST, 'authoring/transcriptions/track-sprint.descriptor.json')),
 );
 
-const TOTAL_CHECKS = 32;
+const TOTAL_CHECKS = 33;
 if (failures.length > 0) {
   process.stderr.write(
     `Help build failed:\n${failures.map((failure) => `  - ${failure}`).join('\n')}\n`,

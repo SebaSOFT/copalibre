@@ -212,6 +212,7 @@ services:
       target: web
     image: ${COPALIBRE_WEB_IMAGE:-ghcr.io/sebasoft/copalibre-web:2.0.7}
     environment:
+      COPALIBRE_APP_URL: ${COPALIBRE_APP_URL:?Set COPALIBRE_APP_URL in .env}
       COPALIBRE_JWT_ISSUER: ${COPALIBRE_JWT_ISSUER:?Set COPALIBRE_JWT_ISSUER in .env}
       COPALIBRE_OIDC_CLIENT_ID: ${COPALIBRE_OIDC_CLIENT_ID:?Set COPALIBRE_OIDC_CLIENT_ID in .env}
       # Origin of an external OIDC provider, which the Content Security Policy
