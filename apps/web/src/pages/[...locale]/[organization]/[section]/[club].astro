@@ -28,6 +28,7 @@ import {
   fetchOrganizationClub,
 } from '../../../../lib/public-api-client.ts';
 import { publicIntl } from '../../../../lib/i18n/public-intl.ts';
+import { resolvePublicOrigin } from '../../../../lib/public-origin.ts';
 import { messages } from '../../../../lib/i18n/public-messages.en.ts';
 import { getLocalizedNotFoundPath, resolvePathLocale } from '../../../../lib/locale.ts';
 import {
@@ -159,7 +160,7 @@ const description = intl.formatMessage(messages.organizationClubPageDescription,
   club: clubInfo.name,
   organization: history.organizationName,
 });
-const siteOrigin = Astro.site?.toString().replace(/\/$/, '') ?? '';
+const siteOrigin = resolvePublicOrigin({ site: Astro.site });
 const structuredData = {
   '@type': 'SportsOrganization' as const,
   name: clubInfo.name,

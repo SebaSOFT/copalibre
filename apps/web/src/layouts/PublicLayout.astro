@@ -20,6 +20,7 @@ import {
   selectPublicDisciplineBackground,
   type PublicObjectReference,
 } from '../lib/discipline-background.ts';
+import { resolvePublicOrigin } from '../lib/public-origin.ts';
 import { buildHreflangAlternates, serializeJsonLd, type JsonLdStructuredData } from '../lib/seo.ts';
 import {
   publicTournamentNavigation,
@@ -66,7 +67,7 @@ const {
   standingsLayoutCode,
 } = Astro.props;
 
-const site = Astro.site?.toString().replace(/\/$/, '') ?? '';
+const site = resolvePublicOrigin({ site: Astro.site });
 const background = selectPublicDisciplineBackground(disciplineImages);
 const tournamentNavigation = publicTournamentNavigation({
   pathname: Astro.url.pathname,

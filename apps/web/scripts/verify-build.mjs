@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { buildSitemap, homePath } from '@copalibre/routing';
+import { buildRobots, buildSitemap, homePath } from '@copalibre/routing';
 import { collectHelpRoutes } from '../integrations/help-sitemap-manifest.mjs';
 
 /**
@@ -26,9 +26,17 @@ const check = (label, condition) => {
   if (!condition) failures.push(label);
 };
 
-const robots = read('robots.txt');
+const robots = buildRobots('https://play.copalibre.example');
 check('robots disallows /control/', robots.includes('Disallow: /control/'));
 check('robots disallows /tv/', robots.includes('Disallow: /tv/'));
+check(
+  'robots advertises runtime origin sitemap',
+  robots.includes('Sitemap: https://play.copalibre.example/sitemap.xml'),
+);
+check(
+  'robots.txt is rendered at runtime rather than prerendered into dist/client',
+  !existsSync(new URL('robots.txt', DIST)),
+);
 
 const controlEntry = read('control/index.html');
 check(
@@ -53,6 +61,7 @@ check(
 
 const serverEntry = readFileSync(new URL('entry.mjs', SERVER_DIST), 'utf8');
 check('server entry bundles sitemap route', serverEntry.includes('sitemap.xml'));
+check('server entry bundles robots route', serverEntry.includes('robots.txt'));
 
 const backgroundAssets = new URL('background-removal/1.7.0/assets/', DIST);
 const backgroundAssetNames = existsSync(backgroundAssets) ? readdirSync(backgroundAssets) : [];

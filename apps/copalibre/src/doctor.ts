@@ -1,7 +1,4 @@
-import { access, mkdir } from 'node:fs/promises';
 import { lookup } from 'node:dns/promises';
-import { randomUUID } from 'node:crypto';
-import { dirname } from 'node:path';
 import {
   authConfigFromEnv,
   sessionCookieConfigFromEnv,
@@ -18,6 +15,7 @@ import {
 import { sql } from 'kysely';
 import { createRemoteJWKSet, customFetch, type FetchImplementation } from 'jose';
 import { GENERATED_DATABASE_SECRETS, LOCAL_DEFAULTS } from './init.js';
+import { appUrlValidationError, isValidHttpAppUrl } from './app-url.js';
 import {
   CONFIGURABLE_SETTINGS,
   detectEmailProblem,
@@ -34,6 +32,7 @@ import {
   type ModuleAssetsSnapshot,
 } from './doctor-module-assets.js';
 import { probeDataIntegrity } from './doctor-data-probe.js';
+import { ensurePersistentPathWritable, runObjectStorageRoundTrip } from './doctor-storage.js';
 
 /** `warn` reports something an operator should fix without blocking: it never fails the run. */
 export type DoctorCheckStatus = 'pass' | 'warn' | 'fail' | 'skip';
@@ -137,7 +136,14 @@ export function validateRequiredConfiguration(
 ): readonly DoctorCheck[] {
   const checks: DoctorCheck[] = [];
   for (const name of ['DATABASE_URL', 'COPALIBRE_APP_URL', 'COPALIBRE_BOOTSTRAP_TOKEN']) {
-    checks.push(requiredCheck(environment, name));
+    if (name === 'COPALIBRE_APP_URL') {
+      const problem = appUrlValidationError(environment.COPALIBRE_APP_URL);
+      checks.push(
+        problem ? fail(`secret:${name}`, problem) : pass(`secret:${name}`, `${name} is configured`),
+      );
+    } else {
+      checks.push(requiredCheck(environment, name));
+    }
   }
 
   try {
@@ -219,7 +225,8 @@ export function validateSessionCookieSetting(environment: NodeJS.ProcessEnv): Do
     return fail(name, error instanceof Error ? error.message : String(error));
   }
   const appUrl = environment.COPALIBRE_APP_URL?.trim();
-  if (!appUrl || !URL.canParse(appUrl)) return skip(name, 'COPALIBRE_APP_URL is not a usable URL');
+  if (!appUrl || !isValidHttpAppUrl(appUrl))
+    return skip(name, 'COPALIBRE_APP_URL is not a usable URL');
   const mismatch = sessionCookieMismatch(config, appUrl);
   return mismatch === undefined
     ? pass(name, `Session cookies ${config.secure ? 'carry' : 'omit'} Secure, matching ${appUrl}`)
@@ -268,8 +275,12 @@ export function validateHostEnvironment(
     }
   }
 
+  const appUrlProblem = appUrlValidationError(environment.COPALIBRE_APP_URL);
+  if (appUrlProblem) {
+    checks.push(fail('host-env:COPALIBRE_APP_URL', `${appUrlProblem}; configure it in .env`));
+  }
+
   for (const name of [
-    'COPALIBRE_APP_URL',
     'COPALIBRE_JWKS_URI',
     'COPALIBRE_JWT_ISSUER',
     'COPALIBRE_JWT_AUDIENCE',
@@ -749,11 +760,7 @@ function systemDoctorDependencies(): DoctorDependencies {
         await database.destroy();
       }
     },
-    ensureWritable: async (path) => {
-      await mkdir(path, { recursive: true });
-      await access(dirname(path));
-      await access(path);
-    },
+    ensureWritable: ensurePersistentPathWritable,
     retirableModules: async (connectionString) => {
       const database = createDatabase({ connectionString, maxConnections: 1 });
       try {
@@ -807,17 +814,7 @@ function systemDoctorDependencies(): DoctorDependencies {
       }
     },
     fetch,
-    objectStorageRoundTrip: async (environment) => {
-      const adapter = createObjectStorageAdapter(objectStorageConfigFromEnv(environment));
-      const key = `doctor-probe/${randomUUID()}`;
-      const probe = new TextEncoder().encode('copalibre doctor round-trip probe');
-      const reference = await adapter.put(key, probe, 'text/plain');
-      const read = await adapter.get(reference);
-      if (Buffer.compare(Buffer.from(read.body), Buffer.from(probe)) !== 0) {
-        throw new Error('read back different bytes than were written');
-      }
-      await adapter.delete(reference);
-    },
+    objectStorageRoundTrip: runObjectStorageRoundTrip,
   };
 }
 

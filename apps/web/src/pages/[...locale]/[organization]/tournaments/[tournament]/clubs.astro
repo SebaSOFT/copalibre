@@ -28,6 +28,7 @@ import {
 } from '../../../../../lib/public-api-client.ts';
 import { formatClubStatus, publicIntl } from '../../../../../lib/i18n/public-intl.ts';
 import { messages } from '../../../../../lib/i18n/public-messages.en.ts';
+import { resolvePublicOrigin } from '../../../../../lib/public-origin.ts';
 import { getLocalizedNotFoundPath, resolvePathLocale } from '../../../../../lib/locale.ts';
 import { isPublicLocaleSegment } from '../../../../../lib/public-route-guards.ts';
 
@@ -170,7 +171,7 @@ const trail = publicTrail(trailBase, [{ label: pageHeading }]);
 const structuredData = {
   '@type': 'SportsEvent' as const,
   name: pageTitle,
-  url: `${Astro.site?.toString().replace(/\/$/, '') ?? ''}${canonicalPath}`,
+  url: `${resolvePublicOrigin({ site: Astro.site })}${canonicalPath}`,
 };
 ---
 

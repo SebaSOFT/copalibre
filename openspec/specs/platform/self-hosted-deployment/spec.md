@@ -844,11 +844,16 @@ a delivery whose outcome is unknown is not retried.
 - **THEN** the documented events and audiences match the events and audiences this change specifies
 
 ### Requirement: Doctor inspects installed module assets in the active storage
-`copalibre doctor` SHALL, when the database is reachable, check that every installed module asset is recorded under the active object-storage profile and readable through it, and SHALL report a mismatch or a missing object as a warning that names the module, the asset and the remedy, without printing any storage credential.
+`copalibre doctor` SHALL, when the database is reachable, check that every installed module asset is recorded under the active object-storage profile and readable through it, and SHALL report a mismatch or unreadable object as a warning naming the module, asset, error code when unreadable, and storage-profile-appropriate remedy without printing credentials.
 
 #### Scenario: A host-side import into the filesystem profile is flagged
 - **WHEN** a module was added with the filesystem profile while the stack serves from object storage
 - **THEN** doctor warns that the module's asset is stored under the filesystem profile and says to add the module again with the stack's object-storage variables
+
+#### Scenario: A missing or unreadable asset under filesystem storage reports filesystem remediation
+- **WHEN** an installed module's asset is recorded under the `filesystem` profile and is missing or unreadable on disk while `filesystem` storage is active
+- **THEN** doctor warns under `data:module-assets` naming the module, the asset, and the OS error code (such as `ENOENT` or `EACCES`)
+- **AND** the warning points to local `COPALIBRE_DATA_DIR` storage, the `copalibre-data` volume mount on `doctor`, permissions, or re-adding the module without suggesting `COPALIBRE_OBJECT_STORAGE_*` variables
 
 #### Scenario: A healthy installation passes
 - **WHEN** every installed module asset is recorded under the active profile and readable
@@ -1464,3 +1469,91 @@ Doctor SHALL offer to replace a placeholder bootstrap token with a random value,
 #### Scenario: Scheduler releases lease cleanly on SIGTERM
 - **WHEN** `apps/scheduler` receives `SIGTERM` while holding an active lease
 - **THEN** `onApplicationShutdown` awaits lease release, clears pending timers, and closes the database pool without unhandled promise rejections
+
+### Requirement: Compose doctor service mounts persistent data volume
+`docker-compose.yml` SHALL mount `copalibre-data:/var/lib/copalibre` and `./modules:/var/lib/copalibre/modules:ro` on the `doctor` service. `copalibre upgrade` SHALL deliver this mount for unmodified installations and report its absence on customized Compose files. Host-side `copalibre doctor`, `start`, and `restart` SHALL warn when active storage is `filesystem` and the `doctor` service omits the `COPALIBRE_DATA_DIR` volume mount.
+
+#### Scenario: Fresh Compose install mounts copalibre-data on doctor
+- **WHEN** an installation is initialized with `copalibre init` using the shipped `docker-compose.yml` and default `filesystem` storage, and a module containing assets is installed
+- **THEN** the `doctor` service mounts `copalibre-data:/var/lib/copalibre` and `./modules:/var/lib/copalibre/modules:ro`
+- **AND** `copalibre doctor` and `copalibre start` report `PASS` for `data:module-assets`, `object-storage`, and `persistent-path`
+
+#### Scenario: Unmodified pre-fix installation receives doctor volume mount on upgrade
+- **WHEN** an installation running an unmodified Compose file from a prior release without the `doctor` volume mount runs `copalibre upgrade`
+- **THEN** `docker-compose.yml` is updated to mount `copalibre-data:/var/lib/copalibre` and `./modules:/var/lib/copalibre/modules:ro` on `doctor`
+- **AND** post-upgrade `copalibre doctor` inspects the shared `copalibre-data` volume rather than an ephemeral container layer
+
+#### Scenario: Customized Compose file missing doctor volume mount emits warning
+- **WHEN** an operator runs `copalibre doctor`, `copalibre start`, `copalibre restart`, or `copalibre upgrade --skip-services` in an installation configured for `filesystem` storage whose `docker-compose.yml` omits the `COPALIBRE_DATA_DIR` volume mount on `doctor`
+- **THEN** the host CLI reports a clear warning identifying the missing `doctor` volume mount and how to add it or upgrade `docker-compose.yml`
+
+#### Scenario: S3-backed and development Compose workflows remain compatible
+- **WHEN** `copalibre doctor` runs against an S3/Garage installation (`optional-adapters`) or against the development Compose profile (`--dev`)
+- **THEN** `object-storage` and `data:module-assets` verify against the configured S3 endpoint without regression and no missing-mount filesystem warning is emitted
+
+### Requirement: Web role proxies robots.txt and sitemap.xml to SSR renderer
+The `web` role Caddy configuration (`deploy/web/Caddyfile`) SHALL explicitly route `/robots.txt` alongside `/` and `/sitemap.xml` to `web-ssr` instead of serving a build-time prerendered `robots.txt`, so every self-hosted and reverse-proxied installation advertises its runtime public origin without rebuilding the container image.
+
+#### Scenario: Web Caddyfile explicitly routes /robots.txt and /sitemap.xml to web-ssr
+- **WHEN** `deploy/web/Caddyfile` is inspected or exercised through the `web` service
+- **THEN** `/`, `/sitemap.xml`, and `/robots.txt` are matched by `@ssrRoot` and proxied to `web-ssr`, and `@ssrOrg` excludes `/sitemap.xml` and `/robots.txt` from organization-alias matching
+
+#### Scenario: Single immutable web image adapts sitemap and robots origin via COPALIBRE_APP_URL
+- **WHEN** the shipped `copalibre-web` and `copalibre` images are deployed in two installations with distinct `COPALIBRE_APP_URL` values without rebuilding
+- **THEN** each installation serves `GET /sitemap.xml` and `GET /robots.txt` advertising its own configured public origin
+
+### Requirement: CLI lifecycle enforces a valid COPALIBRE_APP_URL
+`copalibre doctor` SHALL fail on both the host and inside the container when `COPALIBRE_APP_URL` is missing, blank, or not a valid `http:`/`https:` URL. `copalibre init` SHALL prompt interactively for `COPALIBRE_APP_URL` and validate `http:`/`https:` syntax while retaining `http://localhost:8080` as the non-interactive default. `copalibre upgrade` SHALL validate `COPALIBRE_APP_URL` before stopping services or modifying files and abort when absent or invalid.
+
+#### Scenario: Host-side doctor rejects missing or malformed COPALIBRE_APP_URL before starting containers
+- **WHEN** an operator runs `copalibre doctor` in an installation whose `.env` omits `COPALIBRE_APP_URL` or sets a non-HTTP(S)/malformed URL (such as `ftp://example.com` or `not-a-url`)
+- **THEN** host-side validation fails immediately with an actionable message naming `COPALIBRE_APP_URL` before launching Docker Compose containers
+
+#### Scenario: Interactive init prompts for and validates COPALIBRE_APP_URL while non-interactive preserves default
+- **WHEN** an operator runs `copalibre init` interactively and enters an invalid URL, or passes an invalid `--app-url` flag
+- **THEN** interactive `init` rejects the input and re-prompts for a valid `http:`/`https:` URL (and `--app-url` fails fast), while `copalibre init --non-interactive` without `--app-url` retains `http://localhost:8080`
+
+#### Scenario: Upgrade rejects missing, blank, or malformed COPALIBRE_APP_URL before touching the stack
+- **WHEN** an operator runs `copalibre upgrade` in an installation whose `.env` omits `COPALIBRE_APP_URL` or sets a blank or invalid URL
+- **THEN** `copalibre upgrade` exits non-zero with clear remediation naming `COPALIBRE_APP_URL` before pulling images, stopping services, creating backups, or modifying files
+
+### Requirement: Web container injects COPALIBRE_APP_URL and rewrites static help origin at startup
+`docker-compose.yml` and the Helm chart SHALL pass `COPALIBRE_APP_URL` to the `web` service while maintaining Compose–Helm environment parity (deriving from `env.COPALIBRE_APP_URL` in Helm when `web.env.COPALIBRE_APP_URL` is blank). The `web` container entrypoint SHALL validate `COPALIBRE_APP_URL` as an `http:`/`https:` origin and rewrite static help and `llms*.txt` origin references idempotently before exec'ing Caddy.
+
+#### Scenario: Compose and Helm pass COPALIBRE_APP_URL to the web role with parity
+- **WHEN** `docker-compose.yml` and `deploy/helm/copalibre/` are checked for environment parity and rendered with `env.COPALIBRE_APP_URL=https://play.copalibre.app`
+- **THEN** both Compose `services.web.environment` and Helm `web` Deployment define `COPALIBRE_APP_URL` with parity checks passing
+
+#### Scenario: Web entrypoint is idempotent on restart and updates when COPALIBRE_APP_URL changes
+- **WHEN** the `web` container restarts with the same `COPALIBRE_APP_URL`, and subsequently restarts with a different `COPALIBRE_APP_URL`
+- **THEN** the unchanged restart skips unnecessary rewrites, and the changed restart updates static help metadata and `llms*.txt` cleanly to the new origin before launching Caddy
+
+#### Scenario: Invalid or empty COPALIBRE_APP_URL does not corrupt static assets
+- **WHEN** the `web` container starts with an empty or non-`http:`/`https:` `COPALIBRE_APP_URL`
+- **THEN** the entrypoint logs a warning to stderr, leaves `/srv` static files intact, and starts Caddy normally
+
+### Requirement: Web role serves every locale's help landing page from static files
+The `web` role SHALL answer requests for the help landing page of every interface locale (`/help` and `/<locale>/help` for `es`, `fr`, `pt`, `it`, `de`, `ru`, `zh`, each with or without a trailing slash) from its own prerendered static files and SHALL NOT proxy them to the `web-ssr` renderer, so those pages carry the public origin the `web` container applies at startup.
+
+#### Scenario: Localized help landing pages are served by the web container alone
+- **WHEN** the `web` image runs with no `web-ssr` upstream reachable and `COPALIBRE_APP_URL=https://play.copalibre.app`, and a client requests `/help/`, `/es/help/`, `/fr/help/`, `/pt/help/`, `/it/help/`, `/de/help/`, `/ru/help/`, or `/zh/help/`
+- **THEN** each response is `200` with the static help page, a `Content-Security-Policy` header, and canonical and `og:url` metadata under `https://play.copalibre.app`
+
+#### Scenario: Localized help root without trailing slash is not treated as an organization alias
+- **WHEN** a client requests `/es/help` (no trailing slash) from the `web` role
+- **THEN** the request is not proxied to `web-ssr` and resolves to the static `/es/help/` page
+
+#### Scenario: Organization landing pages keep routing to the renderer
+- **WHEN** a client requests `/acme` or `/es/acme` for an organization alias `acme`
+- **THEN** the `web` role still proxies the request to `web-ssr`
+
+### Requirement: Web role serves top-level static files without the renderer
+The `web` role SHALL serve a top-level request whose last path segment contains a dot (such as `/llms.txt`, `/llms-full.txt`, `/copalibre-logo.png`) from its own static files and SHALL NOT proxy it to the `web-ssr` renderer as an organization alias, because organization aliases never contain a dot.
+
+#### Scenario: LLM index is served by the web container with the runtime origin
+- **WHEN** the `web` image runs with no `web-ssr` upstream reachable and `COPALIBRE_APP_URL=https://play.copalibre.app`, and a client requests `/llms.txt`
+- **THEN** the response is `200` and links to `https://play.copalibre.app/llms-full.txt` with no `localhost:4321`
+
+#### Scenario: A dotted top-level name is never routed as an organization
+- **WHEN** a client requests `/copalibre-logo.png` or `/404.html` from the `web` role
+- **THEN** the request is answered from the static files and is not proxied to `web-ssr`

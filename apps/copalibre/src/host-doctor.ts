@@ -10,6 +10,7 @@ import {
   type SettingFlags,
 } from './configurable-settings.js';
 import { validateHostEnvironment, type DoctorReport } from './doctor.js';
+import { warnIfDoctorVolumeMissing } from './doctor-compose-volumes.js';
 import { updateEnvFile } from './env-file.js';
 import { runPreflight, type PreflightReport } from './preflight.js';
 import type { ProcessRunner } from './process-runner.js';
@@ -165,6 +166,7 @@ export async function runHostDoctor(
     );
     return 1;
   }
+  await warnIfDoctorVolumeMissing(cwd, environment, write);
   return processes.run('docker', dockerComposeDoctorRunArgs(parsed.forward));
 }
 

@@ -20,6 +20,7 @@ import {
   matchReportUrl,
 } from '../../../../../../lib/bracket.ts';
 import { resolveClubFilter, zoneAnchorSlug } from '../../../../../../lib/club-page.ts';
+import { resolvePublicOrigin } from '../../../../../../lib/public-origin.ts';
 import {
   fetchBracket,
   fetchMatchesView,
@@ -150,7 +151,7 @@ const stageSegments = standingsProjection?.segments ?? [];
 const structuredData = {
   '@type': 'SportsEvent' as const,
   name: pageTitle,
-  url: `${Astro.site?.toString().replace(/\/$/, '') ?? ''}${stagePath}`,
+  url: `${resolvePublicOrigin({ site: Astro.site })}${stagePath}`,
 };
 const trailBase = trailBaseOf({
   organizationAlias: organization!,

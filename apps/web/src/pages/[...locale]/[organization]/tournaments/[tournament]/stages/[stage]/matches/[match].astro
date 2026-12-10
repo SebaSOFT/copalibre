@@ -19,6 +19,7 @@ import MatchTimeline from '../../../../../../../../components/ui/organisms/Match
 import MatchBracketContext from '../../../../../../../../components/ui/organisms/MatchBracketContext.astro';
 import { buildMatchReport, matchStakeLines } from '../../../../../../../../lib/match-report.ts';
 import { competitionContext } from '../../../../../../../../lib/competition-context.ts';
+import { resolvePublicOrigin } from '../../../../../../../../lib/public-origin.ts';
 import type { MatchCardData } from '../../../../../../../../lib/matches-view.ts';
 import {
   fetchBracket,
@@ -322,7 +323,7 @@ const matchHeadingDescription = [context.line, context.matchLabel, formattedKick
 const structuredData = {
   '@type': 'SportsEvent' as const,
   name: `${model.home.name} vs ${model.away.name} — ${model.tournamentName} · ${context.line}`,
-  url: `${Astro.site?.toString().replace(/\/$/, '') ?? ''}${Astro.url.pathname}`,
+  url: `${resolvePublicOrigin({ site: Astro.site })}${Astro.url.pathname}`,
   ...(model.scheduledAt ? { startDate: model.scheduledAt } : {}),
 };
 ---

@@ -1,12 +1,14 @@
 import { chmod, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseEnv } from 'node:util';
 import {
   GENERATED_DATABASE_SECRETS,
   LOCAL_DEFAULTS,
   generateRandomSecret,
   sessionCookieSecureSetting,
 } from './init.js';
+import { doctorLacksDataVolume, resolveDoctorComposeDataDir } from './doctor-compose-volumes.js';
 import { readInstallationMarker } from './installation-marker.js';
 
 export interface EnvReconciliationResult {
@@ -28,6 +30,11 @@ export interface ComposeReconciliationResult {
    * adopts the shipped services.
    */
   readonly lacksDatabaseRoles: boolean;
+  /**
+   * `services.doctor` exists without a volume mount targeting `COPALIBRE_DATA_DIR`,
+   * so under `filesystem` storage `doctor` inspects an ephemeral container directory.
+   */
+  readonly lacksDoctorDataVolume: boolean;
 }
 
 /**
@@ -68,6 +75,7 @@ export interface InstallationReconciliationResult {
   readonly addedSessionCookieSecure?: string;
   readonly loopbackPorts: readonly string[];
   readonly lacksDatabaseRoles: boolean;
+  readonly lacksDoctorDataVolume: boolean;
 }
 
 /**
@@ -213,6 +221,7 @@ function sessionCookieSecureFromAppUrl(appUrl: string | undefined, fallback: str
 export function reconcileComposeContent(
   existingContent: string,
   targetVersion: string,
+  dataDir?: string,
 ): ComposeReconciliationResult {
   const cleanVersion = targetVersion.replace(/^v/, '');
   const updatedImages: string[] = [];
@@ -249,6 +258,7 @@ export function reconcileComposeContent(
     updatedImages,
     loopbackPorts: loopback.moved,
     lacksDatabaseRoles: !/^ {2}database-setup:/m.test(loopback.content),
+    lacksDoctorDataVolume: doctorLacksDataVolume(loopback.content, dataDir),
   };
 }
 
@@ -275,11 +285,14 @@ export async function reconcileInstallationDirectory(
   let updatedImages: readonly string[] = [];
   let loopbackPorts: readonly string[] = [];
   let lacksDatabaseRoles = false;
+  let lacksDoctorDataVolume = false;
   let addedSessionCookieSecure: string | undefined;
+  let doctorDataDir: string | undefined;
 
   if (existsSync(envPath)) {
     const rawEnv = await readFile(envPath, 'utf8');
     const envResult = reconcileEnvContent(rawEnv, cleanVersion);
+    doctorDataDir = resolveDoctorComposeDataDir(parseEnv(envResult.content));
     if (envResult.addedKeys.length > 0 || envResult.updatedKeys.length > 0) {
       await writeFile(envPath, envResult.content, { encoding: 'utf8', mode: 0o600 });
       await chmod(envPath, 0o600);
@@ -292,7 +305,7 @@ export async function reconcileInstallationDirectory(
 
   if (existsSync(composePath)) {
     const rawCompose = await readFile(composePath, 'utf8');
-    const composeResult = reconcileComposeContent(rawCompose, cleanVersion);
+    const composeResult = reconcileComposeContent(rawCompose, cleanVersion, doctorDataDir);
     if (composeResult.content !== rawCompose) {
       await writeFile(composePath, composeResult.content, 'utf8');
       composeUpdated = true;
@@ -300,6 +313,7 @@ export async function reconcileInstallationDirectory(
     updatedImages = composeResult.updatedImages;
     loopbackPorts = composeResult.loopbackPorts;
     lacksDatabaseRoles = composeResult.lacksDatabaseRoles;
+    lacksDoctorDataVolume = composeResult.lacksDoctorDataVolume;
   }
 
   const existingMarker = await readInstallationMarker(cwd);
@@ -326,6 +340,7 @@ export async function reconcileInstallationDirectory(
     updatedImages,
     loopbackPorts,
     lacksDatabaseRoles,
+    lacksDoctorDataVolume,
     ...(addedSessionCookieSecure === undefined ? {} : { addedSessionCookieSecure }),
   };
 }

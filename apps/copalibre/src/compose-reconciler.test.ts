@@ -225,6 +225,18 @@ COPALIBRE_WEB_IMAGE=ghcr.io/sebasoft/copalibre-web:1.2.1
       const everyInterface = published.filter((mapping) => !mapping.startsWith('127.0.0.1:'));
       expect(everyInterface).toEqual(['${COPALIBRE_PORT:-8080}:80']);
       expect(reconcileComposeContent(shipped, 'v9.9.9').loopbackPorts).toEqual([]);
+      expect(reconcileComposeContent(shipped, 'v9.9.9').lacksDoctorDataVolume).toBe(false);
+    });
+
+    it('detects when services.doctor lacks the copalibre-data volume mount', () => {
+      const legacy = [
+        'services:',
+        '  doctor:',
+        '    image: ghcr.io/sebasoft/copalibre:2.0.7',
+        '',
+      ].join('\n');
+      expect(reconcileComposeContent(legacy, '2.0.8').lacksDoctorDataVolume).toBe(true);
+      expect(reconcileComposeContent('services: {}\n', '2.0.8').lacksDoctorDataVolume).toBe(false);
     });
   });
 
@@ -247,13 +259,14 @@ COPALIBRE_WEB_IMAGE=ghcr.io/sebasoft/copalibre-web:1.2.1
       );
       await writeFile(
         join(tempDir, 'docker-compose.yml'),
-        'services:\n  api:\n    image: ghcr.io/sebasoft/copalibre:1.2.1\n',
+        'services:\n  api:\n    image: ghcr.io/sebasoft/copalibre:1.2.1\n  doctor:\n    image: ghcr.io/sebasoft/copalibre:1.2.1\n',
       );
 
       const result = await reconcileInstallationDirectory(tempDir, '1.3.0');
       expect(result.envUpdated).toBe(true);
       expect(result.composeUpdated).toBe(true);
       expect(result.markerUpdated).toBe(true);
+      expect(result.lacksDoctorDataVolume).toBe(true);
 
       const updatedEnv = await readFile(join(tempDir, '.env'), 'utf8');
       expect(updatedEnv).toContain('COPALIBRE_IMAGE=ghcr.io/sebasoft/copalibre:1.3.0');
@@ -265,6 +278,78 @@ COPALIBRE_WEB_IMAGE=ghcr.io/sebasoft/copalibre-web:1.2.1
         await readFile(join(tempDir, '.copalibre', 'installation.json'), 'utf8'),
       );
       expect(updatedMarker.version).toBe('1.3.0');
+    });
+
+    it('evaluates services.doctor volume mounts against custom COPALIBRE_DATA_DIR from .env and ignores relative ./data', async () => {
+      await writeFile(
+        join(tempDir, '.env'),
+        'COPALIBRE_DATA_DIR=./data\nCOPALIBRE_IMAGE=ghcr.io/sebasoft/copalibre:2.0.7\n',
+      );
+      await writeFile(
+        join(tempDir, 'docker-compose.yml'),
+        [
+          'services:',
+          '  doctor:',
+          '    image: ghcr.io/sebasoft/copalibre:2.0.7',
+          '    volumes:',
+          '      - copalibre-data:/var/lib/copalibre',
+          '',
+        ].join('\n'),
+      );
+
+      const relativeEnvDefaultMount = await reconcileInstallationDirectory(tempDir, '2.0.8');
+      expect(relativeEnvDefaultMount.lacksDoctorDataVolume).toBe(false);
+
+      await writeFile(
+        join(tempDir, '.env'),
+        'COPALIBRE_DATA_DIR=/srv/copalibre\nCOPALIBRE_IMAGE=ghcr.io/sebasoft/copalibre:2.0.7\n',
+      );
+      await writeFile(
+        join(tempDir, 'docker-compose.yml'),
+        [
+          'services:',
+          '  doctor:',
+          '    image: ghcr.io/sebasoft/copalibre:2.0.7',
+          '    volumes:',
+          '      - copalibre-data:/var/lib/copalibre',
+          '',
+        ].join('\n'),
+      );
+
+      const missingCustomMount = await reconcileInstallationDirectory(tempDir, '2.0.8');
+      expect(missingCustomMount.lacksDoctorDataVolume).toBe(true);
+
+      await writeFile(
+        join(tempDir, 'docker-compose.yml'),
+        [
+          'services:',
+          '  doctor:',
+          '    image: ghcr.io/sebasoft/copalibre:2.0.7',
+          '    volumes:',
+          '      - copalibre-data:/srv/copalibre',
+          '',
+        ].join('\n'),
+      );
+
+      const matchingCustomMount = await reconcileInstallationDirectory(tempDir, '2.0.8');
+      expect(matchingCustomMount.lacksDoctorDataVolume).toBe(false);
+
+      await writeFile(
+        join(tempDir, 'docker-compose.yml'),
+        [
+          'services:',
+          '  doctor:',
+          '    image: ghcr.io/sebasoft/copalibre:2.0.7',
+          '    environment:',
+          '      - COPALIBRE_DATA_DIR=/srv/compose-pin',
+          '    volumes:',
+          '      - copalibre-data:/srv/copalibre',
+          '',
+        ].join('\n'),
+      );
+
+      const mismatchedComposeEnvPin = await reconcileInstallationDirectory(tempDir, '2.0.8');
+      expect(mismatchedComposeEnvPin.lacksDoctorDataVolume).toBe(true);
     });
   });
 });

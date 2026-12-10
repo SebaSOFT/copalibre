@@ -276,9 +276,13 @@ profile it was written under. Run against a containerised stack (Compose or Kube
 pass the stack's variables, or the images land where the API does not read.
 
 `copalibre module verify` compares each asset's recorded profile with the active one and reads it through
-the active storage; a mismatch or a missing object is reported as a failure that names the asset and both
-profiles. `copalibre doctor` runs the same check as a `data:module-assets` warning. The remedy for either
-is to run `module add` again with the stack's object-storage variables.
+the active storage; a mismatch or an unreadable object is reported as a failure that names the asset,
+recorded/active profiles or OS error code, and a profile-specific remedy. `copalibre doctor` runs the
+same check as a `data:module-assets` warning. For profile mismatches or `s3` storage failures, run
+`module add` again with the stack's `COPALIBRE_OBJECT_STORAGE_*` variables; for unreadable files under
+`filesystem` storage, verify the file exists under `COPALIBRE_DATA_DIR` with readable permissions,
+confirm `copalibre-data` is mounted on the `doctor` service (check `WARN compose:doctor-volume` or run
+`copalibre upgrade`), or run `module add` again against the active storage directory.
 
 ### Authoring, running, and submitting a new module locally
 

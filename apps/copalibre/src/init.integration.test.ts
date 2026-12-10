@@ -3,6 +3,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 
 const SOURCE_DIRECTORY = dirname(fileURLToPath(import.meta.url));
 const CLI_EXECUTABLE = resolve(SOURCE_DIRECTORY, '../dist/main.js');
@@ -131,6 +132,14 @@ describe('copalibre init (integration)', () => {
       const configResult = await run('docker', ['compose', 'config'], directory, withFakeSecrets());
       expect(configResult.code).toBe(0);
       expect(configResult.stderr).toBe('');
+
+      const writtenCompose = parse(
+        await readFile(resolve(directory, 'docker-compose.yml'), 'utf8'),
+      ) as { services?: { doctor?: { volumes?: unknown[] } } };
+      expect(writtenCompose.services?.doctor?.volumes).toEqual([
+        'copalibre-data:/var/lib/copalibre',
+        './modules:/var/lib/copalibre/modules:ro',
+      ]);
     });
   });
 
@@ -216,6 +225,39 @@ describe('copalibre init (integration)', () => {
       expect(repairResult.code).toBe(0);
       expect(repairResult.stdout).toContain('Back up, inspect and repair it?');
       expect(repairResult.stdout).toContain('Backups:');
+    });
+  });
+
+  it('re-prompts interactively when Public application URL is invalid and writes the valid URL', async () => {
+    await withInstanceDirectory(async (directory) => {
+      const result = await runCliWithTty(
+        [
+          'init',
+          '--skip-preflight',
+          '--email-provider',
+          'smtp',
+          '--email-credential',
+          'smtp://host.docker.internal:1025',
+          '--email-from',
+          'noreply@copalibre.local',
+        ],
+        directory,
+        [
+          'not-a-url',
+          'ftp://invalid.example',
+          'https://play.example.test',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ].join('\n') + '\n',
+      );
+
+      expect(result.code).toBe(0);
+      expect(result.stdout).toContain('Invalid public application URL');
+      const env = await readFile(resolve(directory, '.env'), 'utf8');
+      expect(env).toContain('COPALIBRE_APP_URL=https://play.example.test');
     });
   });
 

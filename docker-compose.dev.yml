@@ -253,6 +253,7 @@ services:
       context: .
       target: web
     environment:
+      COPALIBRE_APP_URL: http://localhost:4321
       COPALIBRE_JWT_ISSUER: http://localhost:8080
       COPALIBRE_NATIVE_JWT_ISSUER: http://localhost:8080
       COPALIBRE_OIDC_CLIENT_ID: copalibre-dev

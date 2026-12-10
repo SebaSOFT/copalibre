@@ -37,9 +37,12 @@ legitimate ordering, not an error).
   started or finished tournament references, safe to `module remove`.
 - `copalibre doctor` also includes a `data:module-assets` check: a module's images recorded under
   another object-storage profile than the active one (a host-side `module add` that fell back to the
-  filesystem while the stack serves from S3), or missing from the active storage, are reported as a
-  warning. `module verify` fails on the same condition. Run `module add` again with the stack's
-  `COPALIBRE_OBJECT_STORAGE_*` variables.
+  filesystem while the stack serves from S3), or missing/unreadable in the active storage, are reported
+  as a warning. `module verify` fails on the same condition. For profile mismatches or `s3` storage
+  failures, run `module add` again with the stack's `COPALIBRE_OBJECT_STORAGE_*` variables; under
+  `filesystem` storage, verify the file under `COPALIBRE_DATA_DIR` and its permissions, confirm the
+  `copalibre-data` volume is mounted on Compose `doctor` (`WARN compose:doctor-volume` flags missing
+  mounts on customized Compose files), or re-run `module add` against the active local storage.
 
 ## Installing from a private or alternate source
 

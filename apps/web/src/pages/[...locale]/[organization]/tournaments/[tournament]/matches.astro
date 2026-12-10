@@ -25,6 +25,7 @@ import {
   mapOverviewResponse,
 } from '../../../../../lib/public-api-client.ts';
 import { buildOverview, displayName } from '../../../../../lib/overview.ts';
+import { resolvePublicOrigin } from '../../../../../lib/public-origin.ts';
 import {
   publicIntl,
   matchCardLabels,
@@ -246,7 +247,7 @@ const canonicalPath = `${localePrefix}${model.canonicalPath}/matches`;
 const structuredData = {
   '@type': 'SportsEvent' as const,
   name: `${intl.formatMessage(messages.matchesViewPageTitle)} — ${displayName(model)}`,
-  url: `${Astro.site?.toString().replace(/\/$/, '') ?? ''}${canonicalPath}`,
+  url: `${resolvePublicOrigin({ site: Astro.site })}${canonicalPath}`,
 };
 const trailBase = trailBaseOf({
   organizationAlias: organization!,

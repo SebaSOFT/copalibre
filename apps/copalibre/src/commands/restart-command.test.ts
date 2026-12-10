@@ -138,4 +138,75 @@ describe('copalibre restart', () => {
       }
     });
   });
+
+  it('emits WARN compose:doctor-volume when doctor omits the data mount under filesystem storage', async () => {
+    await withDirectory(async (directory) => {
+      await writeFile(
+        join(directory, 'docker-compose.yml'),
+        'services:\n  doctor:\n    image: copalibre\n',
+      );
+      const run = jest.fn<ProcessRunner['run']>(async () => 0);
+      const chunks: string[] = [];
+      const stdout = jest.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+        chunks.push(String(chunk));
+        return true;
+      });
+      const stderr = jest.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      try {
+        await expect(runCli(['restart'], {}, { run })).resolves.toBe(0);
+        expect(chunks.join('')).toContain('WARN compose:doctor-volume:');
+        expect(run.mock.calls[2]?.[1]).toEqual([
+          'compose',
+          'run',
+          '--rm',
+          '--env',
+          'COPALIBRE_DOCTOR_BEFORE_START=true',
+          'doctor',
+        ]);
+      } finally {
+        stdout.mockRestore();
+        stderr.mockRestore();
+      }
+    });
+  });
+
+  it('stays silent on compose:doctor-volume with --no-doctor, mounted volume, or S3 storage', async () => {
+    await withDirectory(async (directory) => {
+      await writeFile(
+        join(directory, 'docker-compose.yml'),
+        'services:\n  doctor:\n    image: copalibre\n',
+      );
+      const run = jest.fn<ProcessRunner['run']>(async () => 0);
+      const chunks: string[] = [];
+      const stdout = jest.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+        chunks.push(String(chunk));
+        return true;
+      });
+      const stderr = jest.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      try {
+        await expect(runCli(['restart', '--no-doctor'], {}, { run })).resolves.toBe(0);
+        await expect(
+          runCli(
+            ['restart'],
+            {
+              COPALIBRE_OBJECT_STORAGE_URL: 'http://object-storage:3900',
+              COPALIBRE_OBJECT_STORAGE_ACCESS_KEY: 'ak',
+              COPALIBRE_OBJECT_STORAGE_SECRET_KEY: 'sk',
+              COPALIBRE_OBJECT_STORAGE_BUCKET: 'copalibre',
+            },
+            { run },
+          ),
+        ).resolves.toBe(0);
+        await writeFile(
+          join(directory, 'docker-compose.yml'),
+          'services:\n  doctor:\n    volumes:\n      - copalibre-data:/var/lib/copalibre\n',
+        );
+        await expect(runCli(['restart'], {}, { run })).resolves.toBe(0);
+        expect(chunks.join('')).not.toContain('compose:doctor-volume');
+      } finally {
+        stdout.mockRestore();
+        stderr.mockRestore();
+      }
+    });
+  });
 });

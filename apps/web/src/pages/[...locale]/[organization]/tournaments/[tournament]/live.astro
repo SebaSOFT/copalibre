@@ -17,6 +17,7 @@ import StandingsTable from '../../../../../components/ui/organisms/StandingsTabl
 import { buildOverview, displayName, groupStandingsByZone } from '../../../../../lib/overview.ts';
 import { isDelayed } from '../../../../../lib/match-state.ts';
 import { isImplicitGroupZoneName } from '../../../../../lib/competition-context.ts';
+import { resolvePublicOrigin } from '../../../../../lib/public-origin.ts';
 import {
   fetchLive,
   fetchOverview,
@@ -95,7 +96,7 @@ const upcomingOnMatches = `${localePrefix}${model.canonicalPath}/matches?state=u
 const structuredData = {
   '@type': 'SportsEvent' as const,
   name: `${intl.formatMessage(messages.livePageTitle)} — ${displayName(model)}`,
-  url: `${Astro.site?.toString().replace(/\/$/, '') ?? ''}${canonicalPath}`,
+  url: `${resolvePublicOrigin({ site: Astro.site })}${canonicalPath}`,
 };
 const trailBase = trailBaseOf({
   organizationAlias: organization!,
