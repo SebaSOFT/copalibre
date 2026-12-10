@@ -39,7 +39,7 @@ normalize_origin() {
       }
       authority = substr(rest, 1, cut - 1)
       if (authority == "" || index(authority, "@") > 0) exit 1
-      if (authority !~ /^[A-Za-z0-9._:\[\]-]+$/) exit 1
+      if (authority !~ /^[][A-Za-z0-9._:-]+$/) exit 1
 
       port = ""
       if (substr(authority, 1, 1) == "[") {
@@ -55,7 +55,7 @@ normalize_origin() {
           if (port == "" || port !~ /^[0-9]+$/) exit 1
         }
       } else {
-        if (authority ~ /[\[\]]/) exit 1
+        if (authority ~ /[][]/) exit 1
         colon = index(authority, ":")
         if (colon > 0) {
           host = substr(authority, 1, colon - 1)

@@ -320,6 +320,7 @@ test('is idempotent on repeated startup with the same origin and re-rewrites cle
     // Fourth startup with IPv6 loopback origin works cleanly too.
     const fourth = runEntrypoint({ ...fixture, appUrl: 'http://[::1]:8080/' });
     assert.equal(fourth.status, 0);
+    assert.equal(fourth.stderr, '');
     assert.ok(
       readFileSync(helpFile, 'utf8').includes(
         '<link rel="canonical" href="http://[::1]:8080/help/"/>',
@@ -339,6 +340,9 @@ test('logs a warning to stderr and leaves static files untouched when COPALIBRE_
     'https://user:pass@example.com',
     'not-a-url',
     'http://bad host.example/path',
+    'http://bad[host',
+    'http://bad]host',
+    'http://[::1',
     'http://example.com:99999',
     'javascript:alert(1)',
   ];
