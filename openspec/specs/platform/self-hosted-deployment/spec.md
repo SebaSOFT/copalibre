@@ -1516,3 +1516,18 @@ The `web` role Caddy configuration (`deploy/web/Caddyfile`) SHALL explicitly rou
 #### Scenario: Upgrade rejects missing, blank, or malformed COPALIBRE_APP_URL before touching the stack
 - **WHEN** an operator runs `copalibre upgrade` in an installation whose `.env` omits `COPALIBRE_APP_URL` or sets a blank or invalid URL
 - **THEN** `copalibre upgrade` exits non-zero with clear remediation naming `COPALIBRE_APP_URL` before pulling images, stopping services, creating backups, or modifying files
+
+### Requirement: Web container injects COPALIBRE_APP_URL and rewrites static help origin at startup
+`docker-compose.yml` and the Helm chart SHALL pass `COPALIBRE_APP_URL` to the `web` service while maintaining Compose–Helm environment parity (deriving from `env.COPALIBRE_APP_URL` in Helm when `web.env.COPALIBRE_APP_URL` is blank). The `web` container entrypoint SHALL validate `COPALIBRE_APP_URL` as an `http:`/`https:` origin and rewrite static help and `llms*.txt` origin references idempotently before exec'ing Caddy.
+
+#### Scenario: Compose and Helm pass COPALIBRE_APP_URL to the web role with parity
+- **WHEN** `docker-compose.yml` and `deploy/helm/copalibre/` are checked for environment parity and rendered with `env.COPALIBRE_APP_URL=https://play.copalibre.app`
+- **THEN** both Compose `services.web.environment` and Helm `web` Deployment define `COPALIBRE_APP_URL` with parity checks passing
+
+#### Scenario: Web entrypoint is idempotent on restart and updates when COPALIBRE_APP_URL changes
+- **WHEN** the `web` container restarts with the same `COPALIBRE_APP_URL`, and subsequently restarts with a different `COPALIBRE_APP_URL`
+- **THEN** the unchanged restart skips unnecessary rewrites, and the changed restart updates static help metadata and `llms*.txt` cleanly to the new origin before launching Caddy
+
+#### Scenario: Invalid or empty COPALIBRE_APP_URL does not corrupt static assets
+- **WHEN** the `web` container starts with an empty or non-`http:`/`https:` `COPALIBRE_APP_URL`
+- **THEN** the entrypoint logs a warning to stderr, leaves `/srv` static files intact, and starts Caddy normally
