@@ -9,9 +9,9 @@ vulnerabilities:
     paths:
       - usr/bin/caddy
     statement: >-
-      golang.org/x/net/html parser denial of service. Caddy 2.11.9, the latest
-      release on 2026-11-10, ships x/net v0.60.0; the fix is in v0.62.0. The web
-      role's Caddyfile uses no directive that parses HTML (no templates or
-      markdown), so the parser is not reached. Re-check when Caddy releases with
-      x/net >= v0.62.0.
-    expired_at: 2026-12-10
+      golang.org/x/net/html parser denial of service. Caddy 2.11.9, still the
+      latest release on 2026-12-10, ships x/net v0.60.0; the fix is in v0.62.0.
+      The web role's Caddyfile uses no directive that parses HTML (no templates
+      or markdown), so the parser is not reached. Owner accepted a 30-day
+      extension on 2026-12-10. Re-check when Caddy releases with x/net >= v0.62.0.
+    expired_at: 2027-01-09
