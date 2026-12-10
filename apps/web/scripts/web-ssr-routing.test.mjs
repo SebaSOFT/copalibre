@@ -29,13 +29,38 @@ function readSsrRouting(caddyfile) {
     .find((line) => line.startsWith('not path '));
   assert.ok(ssrOrgNotPathLine, '@ssrOrg declares a "not path" exclusion list');
   const ssrOrgExcluded = ssrOrgNotPathLine.replace(/^not\s+path\s+/, '').split(/\s+/);
+  const ssrOrgPathRegexpLine = ssrOrgBlock
+    .split('\n')
+    .map((line) => line.trim())
+    .find((line) => line.startsWith('path_regexp '));
+  assert.ok(ssrOrgPathRegexpLine, '@ssrOrg declares a path_regexp matcher');
+  const ssrOrgPattern = new RegExp(ssrOrgPathRegexpLine.replace(/^path_regexp\s+/, ''));
 
   return {
     ssrRootPaths,
     ssrRootHandle: ssrRootHandle.trim(),
     ssrOrgExcluded,
+    ssrOrgPattern,
   };
 }
+
+/**
+ * Reports whether `@ssrOrg` proxies `path` to web-ssr: the path matches the
+ * `path_regexp` and no `not path` entry. Caddy `path` semantics: an entry ending
+ * in `*` is a prefix match on the text before `*`; any other entry is exact.
+ * The `not path` comparison is case-insensitive (Caddy's `path` matcher is);
+ * the `path_regexp` test is case-sensitive, as Caddy's is.
+ */
+function routesToSsrOrg(path, { pattern, excluded }) {
+  if (!pattern.test(path)) return false;
+  const lowerPath = path.toLowerCase();
+  return !excluded.some((rawEntry) => {
+    const entry = rawEntry.toLowerCase();
+    return entry.endsWith('*') ? lowerPath.startsWith(entry.slice(0, -1)) : lowerPath === entry;
+  });
+}
+
+const LOCALIZED_HELP_LOCALES = ['es', 'fr', 'pt', 'it', 'de', 'ru', 'zh'];
 
 test('@ssrRoot proxies /, /sitemap.xml, and /robots.txt to web-ssr', () => {
   const { ssrRootPaths, ssrRootHandle } = readSsrRouting(CADDYFILE);
@@ -64,4 +89,87 @@ test('the routing check fails when /robots.txt or /sitemap.xml is dropped from @
     assert.notEqual(withoutOrgExclusion, CADDYFILE);
     assert.ok(!readSsrRouting(withoutOrgExclusion).ssrOrgExcluded.includes(required));
   }
+});
+
+test('@ssrOrg never routes the help root (with or without trailing slash) of any locale to web-ssr', () => {
+  const routing = readSsrRouting(CADDYFILE);
+  const matcher = { pattern: routing.ssrOrgPattern, excluded: routing.ssrOrgExcluded };
+  const helpRoots = ['/help', '/help/'];
+  for (const locale of LOCALIZED_HELP_LOCALES) {
+    helpRoots.push(`/${locale}/help`, `/${locale}/help/`);
+  }
+  for (const path of helpRoots) {
+    assert.equal(routesToSsrOrg(path, matcher), false, `${path} must be served statically`);
+  }
+  for (const path of ['/acme', '/acme/', '/es/acme', '/es/acme/', '/zh/acme']) {
+    assert.equal(routesToSsrOrg(path, matcher), true, `${path} must still reach web-ssr`);
+  }
+});
+
+test('@ssrOrg excludes both /<locale>/help and /<locale>/help/* for every locale its regex accepts', () => {
+  const { ssrOrgPattern, ssrOrgExcluded } = readSsrRouting(CADDYFILE);
+  const localeMatch = ssrOrgPattern.source.match(/\/\(\?:([a-z]{2}(?:\|[a-z]{2})*)\)\)\?/);
+  assert.ok(localeMatch, '@ssrOrg path_regexp declares a locale group');
+  const locales = localeMatch[1].split('|');
+  assert.deepEqual(locales, LOCALIZED_HELP_LOCALES);
+  for (const locale of locales) {
+    assert.ok(ssrOrgExcluded.includes(`/${locale}/help`), `@ssrOrg must exclude /${locale}/help`);
+    assert.ok(
+      ssrOrgExcluded.includes(`/${locale}/help/*`),
+      `@ssrOrg must exclude /${locale}/help/*`,
+    );
+  }
+});
+
+test('the routing check fails when a locale help exclusion is dropped from @ssrOrg', () => {
+  for (const [entry, path] of [
+    ['/es/help', '/es/help'],
+    ['/es/help/*', '/es/help/'],
+  ]) {
+    const withoutExclusion = CADDYFILE.replace(
+      new RegExp(`(@ssrOrg\\s*\\{[\\s\\S]*?not path\\s+[^\\n]*)`),
+      (block) => block.replace(new RegExp(` ${entry.replace('*', '\\*')}(?=\\s)`), ''),
+    );
+    assert.notEqual(withoutExclusion, CADDYFILE, `${entry} must be present before removal`);
+    const routing = readSsrRouting(withoutExclusion);
+    assert.ok(!routing.ssrOrgExcluded.includes(entry));
+    assert.equal(
+      routesToSsrOrg(path, { pattern: routing.ssrOrgPattern, excluded: routing.ssrOrgExcluded }),
+      true,
+      `${path} routes to web-ssr without ${entry}`,
+    );
+  }
+});
+
+test('@ssrOrg never routes top-level static files (dotted names) to web-ssr', () => {
+  const routing = readSsrRouting(CADDYFILE);
+  const matcher = { pattern: routing.ssrOrgPattern, excluded: routing.ssrOrgExcluded };
+  for (const path of [
+    '/llms.txt',
+    '/llms-small.txt',
+    '/llms-full.txt',
+    '/llms-authoring.txt',
+    '/copalibre-logo.png',
+    '/copalibre-logo.svg',
+    '/404.html',
+    '/es/llms.txt',
+  ]) {
+    assert.equal(routesToSsrOrg(path, matcher), false, `${path} must be served statically`);
+  }
+});
+
+test('the routing check fails when the alias segment accepts dotted names again', () => {
+  const withDottedAliases = CADDYFILE.replace(/@ssrOrg\s*\{\s*path_regexp\s+[^\n]*/, (line) =>
+    line.replace('[^/.]+', '[^/]+'),
+  );
+  assert.notEqual(withDottedAliases, CADDYFILE);
+  const routing = readSsrRouting(withDottedAliases);
+  assert.equal(
+    routesToSsrOrg('/llms.txt', {
+      pattern: routing.ssrOrgPattern,
+      excluded: routing.ssrOrgExcluded,
+    }),
+    true,
+    '/llms.txt routes to web-ssr when dotted names are not excluded by the regex',
+  );
 });

@@ -526,3 +526,19 @@ The repository's root `AGENTS.md` SHALL stay under 15 KB so agent context inject
 #### Scenario: README doc-link and route guards pass after restructuring
 - **WHEN** `node scripts/check-readme-doc-links.mjs` and `node scripts/check-doc-routes.mjs` run
 - **THEN** every living file under `docs/` (including `docs/agents/*.md`) is reachable from `README.md` and every referenced `/help/` route is valid.
+
+### Requirement: Static help pages and LLM docs advertise runtime public origin and sitemap
+Prerendered Starlight documentation pages under `/help/**` across all eight locales SHALL advertise `<link rel="sitemap" href="/sitemap.xml">` rather than `/sitemap-index.xml`. When served by a deployment configured with `COPALIBRE_APP_URL`, static `/help/**` HTML metadata (`canonical`, `hreflang`, `og:url`) and `llms*.txt` links SHALL use the installation's public origin instead of `http://localhost:4321`, while keeping SHA-256 CSP inline hashes valid.
+
+#### Scenario: Built Starlight help pages reference /sitemap.xml instead of /sitemap-index.xml
+- **WHEN** the web workspace builds the static Starlight documentation across all eight locales
+- **THEN** `/help/**` HTML documents contain `<link rel="sitemap" href="/sitemap.xml">` and omit `/sitemap-index.xml`
+
+#### Scenario: Container startup rewrites build-time origin in static help HTML and llms*.txt
+- **WHEN** the `web` container starts with `COPALIBRE_APP_URL=https://play.copalibre.app`
+- **THEN** `/help/**` and `/{locale}/help/**` canonical, `hreflang`, and `og:url` metadata and `/llms*.txt` document links use `https://play.copalibre.app` instead of `http://localhost:4321`
+- **AND** documentation code blocks containing `http://localhost:4321` remain unchanged
+
+#### Scenario: CSP inline script and style hashes remain valid after origin rewriting
+- **WHEN** the `web` container startup rewrites static `/help/**` HTML metadata for `COPALIBRE_APP_URL`
+- **THEN** `<meta http-equiv="content-security-policy">` SHA-256 hashes and inline script/style blocks are unmodified and valid in browsers
