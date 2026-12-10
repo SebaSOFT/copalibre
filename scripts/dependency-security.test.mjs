@@ -19,6 +19,7 @@ const lockText = readFileSync(new URL('yarn.lock', root), 'utf8');
 const patchedFloors = {
   'brace-expansion': { 1: '1.1.21', 2: '2.1.7', 5: '5.0.12' },
   'body-parser': { 2: '2.4.0' },
+  'css-what': { 8: '8.1.0' },
   'fast-uri': { 3: '3.1.9', 4: '4.2.3' },
   glob: { 14: '14.0.2' },
   minimatch: { 11: '11.0.1' },
@@ -77,6 +78,7 @@ for (const name of Object.keys(patchedFloors)) {
 
 for (const [selector, name] of [
   ['brace-expansion@npm:^5.0.12', 'brace-expansion'],
+  ['css-what', 'css-what'],
   ['glob', 'glob'],
   ['minimatch', 'minimatch'],
   ['fast-uri@npm:^3.0.0', 'fast-uri'],
