@@ -97,6 +97,21 @@ test('Dockerfile installs tini, sets tini PID 1 entrypoint, and runs as USER nod
   );
 });
 
+test('Dockerfile web stage wires executable POSIX origin-rewrite entrypoint before Caddy CMD', () => {
+  const webStageIndex = dockerfile.indexOf('FROM caddy:2.11-alpine AS web');
+  assert.ok(webStageIndex > 0, 'Dockerfile must define web stage');
+  const webStage = dockerfile.slice(webStageIndex);
+  assert.match(
+    webStage,
+    /^COPY --chmod=755 deploy\/web\/entrypoint\.sh \/usr\/local\/bin\/copalibre-web-entrypoint$/m,
+  );
+  assert.match(webStage, /^ENTRYPOINT \["\/usr\/local\/bin\/copalibre-web-entrypoint"\]$/m);
+  assert.match(
+    webStage,
+    /^CMD \["caddy", "run", "--config", "\/etc\/caddy\/Caddyfile", "--adapter", "caddyfile"\]$/m,
+  );
+});
+
 test('Dockerfile preserves backup-drill.js and does not delete dist/test-support', () => {
   const instructions = dockerfile
     .split('\n')

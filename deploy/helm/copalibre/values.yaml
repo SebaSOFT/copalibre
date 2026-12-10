@@ -99,6 +99,9 @@ web:
   wellKnown:
     configMap: ''
   env:
+    # Public application origin rewritten into static /help/** metadata and
+    # llms*.txt at container startup. Empty derives it from env.COPALIBRE_APP_URL.
+    COPALIBRE_APP_URL: ''
     COPALIBRE_JWT_ISSUER: ''
     COPALIBRE_OIDC_CLIENT_ID: ''
     # Origin of an external OIDC provider for the Content Security Policy.

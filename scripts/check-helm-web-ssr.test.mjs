@@ -100,6 +100,33 @@ test('the web role points its Caddy at the Service this chart creates', () => {
   assert.equal(env.COPALIBRE_WEB_EVENTS_UPSTREAM, 'release-name-events:3002');
 });
 
+test('the web role inherits env.COPALIBRE_APP_URL once and allows web.env.COPALIBRE_APP_URL override', () => {
+  const inherited = named(
+    helmTemplate([['env.COPALIBRE_APP_URL', 'https://play.copalibre.app']]),
+    'Deployment',
+    'release-name-web',
+  );
+  const inheritedEntries = inherited.spec.template.spec.containers[0].env.filter(
+    (entry) => entry.name === 'COPALIBRE_APP_URL',
+  );
+  assert.equal(inheritedEntries.length, 1, 'COPALIBRE_APP_URL must be rendered once');
+  assert.equal(inheritedEntries[0].value, 'https://play.copalibre.app');
+
+  const overridden = named(
+    helmTemplate([
+      ['env.COPALIBRE_APP_URL', 'https://play.copalibre.app'],
+      ['web.env.COPALIBRE_APP_URL', 'https://docs.copalibre.app'],
+    ]),
+    'Deployment',
+    'release-name-web',
+  );
+  const overriddenEntries = overridden.spec.template.spec.containers[0].env.filter(
+    (entry) => entry.name === 'COPALIBRE_APP_URL',
+  );
+  assert.equal(overriddenEntries.length, 1, 'COPALIBRE_APP_URL must be rendered once on override');
+  assert.equal(overriddenEntries[0].value, 'https://docs.copalibre.app');
+});
+
 test('session cookies are Secure unless the chart ingress runs without TLS', () => {
   const secureOf = (sets) =>
     named(helmTemplate(sets), 'ConfigMap', 'release-name-env').data.COPALIBRE_SESSION_COOKIE_SECURE;

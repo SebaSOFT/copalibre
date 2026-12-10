@@ -333,9 +333,13 @@ jobs:
       # CLI compose and reverse-proxy template parity: verifies
       # copalibre init assets match canonical compose and proxy templates
       - run: yarn workspace @copalibre/copalibre run build
+      - run: node --test scripts/check-helm-compose-parity.test.mjs
+      - run: node scripts/check-helm-compose-parity.mjs
       - run: node --test scripts/check-copalibre-cli-compose-parity.test.mjs
       - run: node scripts/check-copalibre-cli-compose-parity.mjs
       - run: node --test apps/web/scripts/web-ssr-routing.test.mjs
+      - run: sh -n deploy/web/entrypoint.sh
+      - run: node --test apps/web/scripts/web-entrypoint.test.mjs
 
   # Later phases' suites run under the same job via the root `yarn test:coverage`
   # fan-out. This includes the console projection, descriptor validation,
@@ -1209,6 +1213,47 @@ jobs:
           grep -q '^COPALIBRE_SESSION_COOKIE_SECURE=true$' .env
       - name: Verify Compose login, PKCE and session cookies
         run: yarn playwright test --config playwright.compose.config.ts e2e/deployment-login.spec.ts
+      - name: Verify static help sitemap link, runtime public origin rewriting, and CSP hashes
+        run: |
+          docker rm -f web-origin-e2e >/dev/null 2>&1 || true
+          trap 'rc=$?; if [ "$rc" -ne 0 ]; then docker logs web-origin-e2e || true; fi; docker rm -f web-origin-e2e >/dev/null 2>&1 || true' EXIT
+          docker run -d --name web-origin-e2e -p 127.0.0.1:14321:4321 \
+            -e COPALIBRE_APP_URL=https://play.copalibre.app \
+            -e COPALIBRE_JWT_ISSUER=https://play.copalibre.app \
+            -e COPALIBRE_OIDC_CLIENT_ID=copalibre-compose-e2e \
+            "$COPALIBRE_WEB_IMAGE"
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:14321/runtime-config.json >/dev/null && break
+            sleep 1
+          done
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { effectiveScriptPolicyProblems } from "./scripts/security/runtime-probes.mjs";
+            for (const [path, expectedCanonical] of [
+              ["/help/", "https://play.copalibre.app/help/"],
+              ["/es/help/", "https://play.copalibre.app/es/help/"],
+            ]) {
+              const res = await fetch(`http://127.0.0.1:14321${path}`);
+              assert.equal(res.status, 200, `expected 200 on ${path}`);
+              const csp = res.headers.get("content-security-policy") ?? "";
+              assert.ok(csp.length > 0, `expected CSP header on ${path}`);
+              const html = await res.text();
+              assert.deepEqual(effectiveScriptPolicyProblems(csp, html), [], `CSP problem on ${path}`);
+              assert.ok(html.includes("rel=\"sitemap\" href=\"/sitemap.xml\""), `missing /sitemap.xml on ${path}`);
+              assert.ok(!html.includes("/sitemap-index.xml"), `unexpected /sitemap-index.xml on ${path}`);
+              assert.ok(html.includes(`<link rel="canonical" href="${expectedCanonical}"`), `canonical mismatch on ${path}`);
+              assert.ok(html.includes(`<meta property="og:url" content="${expectedCanonical}"`), `og:url mismatch on ${path}`);
+              assert.ok(html.includes("hreflang=\"es\" href=\"https://play.copalibre.app/es/help/\""), `hreflang mismatch on ${path}`);
+              for (const tag of html.match(/<(?:link|meta)\b[^>]*>/gi) ?? []) {
+                assert.ok(!tag.includes("localhost:4321"), `unrewritten localhost:4321 in ${path}: ${tag}`);
+              }
+            }
+            const llmsRes = await fetch("http://127.0.0.1:14321/llms.txt");
+            assert.equal(llmsRes.status, 200);
+            const llms = await llmsRes.text();
+            assert.ok(llms.includes("https://play.copalibre.app/llms-full.txt"), "llms.txt missing public origin");
+            assert.ok(!llms.includes("localhost:4321"), "llms.txt still references localhost:4321");
+          '
       # The shipped edge Caddyfile in front of this installation, with Caddy's
       # internal certificate authority for localhost, then the security gate's
       # black-box probes: HTTPS redirect and HSTS, headers on every surface,

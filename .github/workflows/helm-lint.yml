@@ -11,6 +11,7 @@ on:
       # The chart sets the upstream this file's placeholder reads, so a change
       # to either side has to be checked against the other.
       - 'deploy/web/Caddyfile'
+      - 'deploy/web/entrypoint.sh'
       - 'docker-compose.yml'
       - 'docker-compose.module-dev.yml'
       - 'scripts/check-helm-compose-parity.mjs'

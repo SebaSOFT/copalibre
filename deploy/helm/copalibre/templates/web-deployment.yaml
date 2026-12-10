@@ -28,11 +28,15 @@ spec:
               containerPort: {{ .Values.web.port }}
           env:
             {{- range $key, $value := .Values.web.env }}
-            {{- if ne $key "COPALIBRE_CSP_IDENTITY_ORIGIN" }}
+            {{- if and (ne $key "COPALIBRE_APP_URL") (ne $key "COPALIBRE_CSP_IDENTITY_ORIGIN") }}
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
             {{- end }}
+            # Public application origin rewritten into static /help/** metadata
+            # and llms*.txt at container startup; defaults to the shared app URL.
+            - name: COPALIBRE_APP_URL
+              value: {{ .Values.web.env.COPALIBRE_APP_URL | default .Values.env.COPALIBRE_APP_URL | quote }}
             # The Content Security Policy allows an external OIDC provider's
             # origin for sign-in. Set explicitly, or derived from the issuer
             # when its origin is not the application's own.
