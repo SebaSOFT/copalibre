@@ -39,7 +39,7 @@ x-application-environment: &application-environment
   HOST: '0.0.0.0'
 
 x-application-service: &application-service
-  image: ${COPALIBRE_IMAGE:-ghcr.io/sebasoft/copalibre:2.0.7}
+  image: ${COPALIBRE_IMAGE:-ghcr.io/sebasoft/copalibre:2.0.8}
   build:
     context: .
     target: runtime
@@ -210,7 +210,7 @@ services:
     build:
       context: .
       target: web
-    image: ${COPALIBRE_WEB_IMAGE:-ghcr.io/sebasoft/copalibre-web:2.0.7}
+    image: ${COPALIBRE_WEB_IMAGE:-ghcr.io/sebasoft/copalibre-web:2.0.8}
     environment:
       COPALIBRE_APP_URL: ${COPALIBRE_APP_URL:?Set COPALIBRE_APP_URL in .env}
       COPALIBRE_JWT_ISSUER: ${COPALIBRE_JWT_ISSUER:?Set COPALIBRE_JWT_ISSUER in .env}
