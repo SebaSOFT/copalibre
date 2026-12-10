@@ -118,10 +118,12 @@
 	# segment. That shape would otherwise also swallow every reserved
 	# top-level path (/control, /help, /tv, /api, /events, /.well-known,
 	# /runtime-config.json, /sitemap.xml, /robots.txt), so those are excluded
-	# explicitly rather than relied upon to lose priority by file order.
+	# explicitly rather than relied upon to lose priority by file order. The
+	# help root of every localized help site (/<locale>/help) is excluded too:
+	# the static catch-all serves it, as it serves /help.
 	@ssrOrg {
 		path_regexp ^(?:/(?:es|fr|pt|it|de|ru|zh))?/[^/]+/?$
-		not path /control /control/* /help /help/* /tv /tv/* /api /api/* /events /events/* /.well-known /.well-known/* /runtime-config.json /sitemap.xml /robots.txt
+		not path /control /control/* /help /help/* /tv /tv/* /api /api/* /events /events/* /.well-known /.well-known/* /runtime-config.json /sitemap.xml /robots.txt /es/help /es/help/* /fr/help /fr/help/* /pt/help /pt/help/* /it/help /it/help/* /de/help /de/help/* /ru/help /ru/help/* /zh/help /zh/help/*
 	}
 	handle @ssrOrg {
 		reverse_proxy {$COPALIBRE_WEB_SSR_UPSTREAM:web-ssr:3005}
