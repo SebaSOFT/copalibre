@@ -1232,6 +1232,12 @@ jobs:
             for (const [path, expectedCanonical] of [
               ["/help/", "https://play.copalibre.app/help/"],
               ["/es/help/", "https://play.copalibre.app/es/help/"],
+              ["/fr/help/", "https://play.copalibre.app/fr/help/"],
+              ["/pt/help/", "https://play.copalibre.app/pt/help/"],
+              ["/it/help/", "https://play.copalibre.app/it/help/"],
+              ["/de/help/", "https://play.copalibre.app/de/help/"],
+              ["/ru/help/", "https://play.copalibre.app/ru/help/"],
+              ["/zh/help/", "https://play.copalibre.app/zh/help/"],
             ]) {
               const res = await fetch(`http://127.0.0.1:14321${path}`);
               assert.equal(res.status, 200, `expected 200 on ${path}`);
