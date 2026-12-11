@@ -1553,3 +1553,51 @@ When `apps/api` is unreachable (network error, connection refused, timeout) or r
 #### Scenario: Local build or dev without COPALIBRE_APP_URL falls back cleanly without trusting request headers
 - **WHEN** `COPALIBRE_APP_URL` is unset and a request arrives in local development or E2E with arbitrary `X-Forwarded-*` or `Host` headers
 - **THEN** the origin resolves from `COPALIBRE_SITE`, `Astro.site`, or `http://localhost:4321` without honoring request headers
+
+### Requirement: A localized home page has one canonical URL without a trailing slash
+Each non-primary locale's home page SHALL have exactly one canonical URL, its locale prefix with no
+trailing slash (`/es`, `/fr`, `/pt`, `/it`, `/de`, `/ru`, `/zh`); the primary-locale home stays `/`.
+Its canonical link, `og:url`, `sitemap.xml` entry, `hreflang` alternates on every page, and every
+internal link to that home page SHALL use that URL. The slash form SHALL keep answering, never
+redirecting, and declare the slash-free URL as canonical.
+
+#### Scenario: The Spanish home declares its slash-free URL as canonical
+- **WHEN** an anonymous visitor requests `/es`
+- **THEN** the page's `canonical` link and `og:url` both read `<public origin>/es`, with no trailing
+  slash
+
+#### Scenario: The slash form serves the same page and points at the slash-free URL
+- **WHEN** an anonymous visitor requests `/es/`
+- **THEN** the response is `200` with no redirect, and the page's `canonical` link reads
+  `<public origin>/es`
+
+#### Scenario: Sitemap, alternates and canonical agree for every locale
+- **WHEN** `sitemap.xml` is generated and each of the eight supported languages' home pages is
+  requested
+- **THEN** each home page's `canonical` URL appears verbatim as a `<loc>` in the sitemap, and every
+  home page's `hreflang` alternate for that locale names the same URL
+
+#### Scenario: Internal links to a localized home use the canonical URL
+- **WHEN** a public page in Spanish renders its logo link or its header home link, or the Spanish
+  404, 503 or "organization not found" page renders its link back to the home page
+- **THEN** that link's `href` is `/es`, not `/es/`
+
+#### Scenario: The primary-locale home is unchanged
+- **WHEN** an anonymous visitor requests `/`
+- **THEN** the page's `canonical` link reads `<public origin>/` and the sitemap lists
+  `<public origin>/`
+
+### Requirement: Every rendered sitemap entry is the canonical URL of the page it reaches
+For every `<loc>` in `sitemap.xml` that the renderer serves (home, organization and tournament
+pages), the page at that URL SHALL declare that exact URL as its `canonical` link, and each
+`hreflang` alternate it declares SHALL itself be a `<loc>` in the same sitemap.
+
+#### Scenario: A sitemap entry canonicalizes to itself
+- **WHEN** a crawler loads any renderer-served URL listed in `sitemap.xml`
+- **THEN** the page's `canonical` link equals that `<loc>` character for character, including the
+  presence or absence of a trailing slash
+
+#### Scenario: Locale alternates point at advertised URLs
+- **WHEN** a renderer-served page listed in `sitemap.xml` declares its `hreflang` alternates
+- **THEN** every alternate's `href` (except `x-default`, which repeats the primary-locale URL) is a
+  `<loc>` in that sitemap
