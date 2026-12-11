@@ -26,12 +26,14 @@ describe('locale helpers', () => {
   describe('getLocaleHomePath', () => {
     it('returns root slash for primary English locale', () => {
       expect(getLocaleHomePath('en')).toBe('/');
+      expect(getLocaleHomePath('')).toBe('/');
+      expect(getLocaleHomePath('pt_BR')).toBe('/');
     });
 
-    it('returns prefixed root slash for non-primary locales', () => {
-      expect(getLocaleHomePath('es')).toBe('/es/');
-      expect(getLocaleHomePath('fr')).toBe('/fr/');
-      expect(getLocaleHomePath('de')).toBe('/de/');
+    it('returns prefixed home path without trailing slash for non-primary locales', () => {
+      expect(getLocaleHomePath('es')).toBe('/es');
+      expect(getLocaleHomePath('fr')).toBe('/fr');
+      expect(getLocaleHomePath('de')).toBe('/de');
     });
   });
 

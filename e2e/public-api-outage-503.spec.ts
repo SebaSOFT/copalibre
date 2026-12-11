@@ -18,10 +18,7 @@ test('unreachable API returns HTTP 503 with localized unavailability state rathe
   await expect(
     page.getByRole('heading', { level: 1, name: 'Servicio temporalmente no disponible' }),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute(
-    'href',
-    '/es/',
-  );
+  await expect(page.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/es');
 });
 
 test('API 503 returns HTTP 503 while API 404 still renders HTTP 404', async ({

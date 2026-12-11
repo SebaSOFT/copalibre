@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { SUPPORTED_LANGUAGES } from '@copalibre/domain';
 import { expect, test } from './fixtures.js';
 
 /**
@@ -267,6 +268,75 @@ test.describe('SEO & Public Discoverability Hardening', () => {
       name: expect.stringContaining('Apertura 2026'),
       url: expect.stringContaining(`/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}`),
     });
+  });
+
+  test('every rendered sitemap entry declares itself as canonical and its alternates are sitemap entries', async ({
+    request,
+  }) => {
+    const sitemap = await request.get('/sitemap.xml');
+    expect(sitemap.status()).toBe(200);
+    const unescapeXml = (value: string) =>
+      value
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&amp;/g, '&');
+    const locs = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) =>
+      unescapeXml(m[1]),
+    );
+    const advertised = new Set(locs);
+
+    const helpPath = /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?help(?:\/|$)/;
+    const checked: string[] = [];
+
+    for (const loc of locs) {
+      const pathname = new URL(loc).pathname;
+      if (helpPath.test(pathname)) continue;
+
+      const response = await request.get(pathname);
+      expect(response.status(), pathname).toBe(200);
+      const html = await response.text();
+
+      const canonicalTag = html.match(/<link[^>]*rel="canonical"[^>]*>/)?.[0] ?? '';
+      const canonicalHref = canonicalTag.match(/href="([^"]*)"/)?.[1];
+      expect(canonicalHref, `canonical on ${pathname}`).toBe(loc);
+
+      for (const tag of html.match(/<link[^>]*rel="alternate"[^>]*>/g) ?? []) {
+        const hreflang = tag.match(/hreflang="([^"]*)"/)?.[1];
+        const href = tag.match(/href="([^"]*)"/)?.[1];
+        // Only locale alternates; x-default repeats the primary-locale URL.
+        if (hreflang === undefined || hreflang === 'x-default') continue;
+        expect(advertised.has(href ?? ''), `alternate ${href} on ${pathname}`).toBe(true);
+      }
+
+      checked.push(loc);
+    }
+
+    // A sitemap that yields almost nothing must not pass silently.
+    const expectedMinimum = [
+      `/`,
+      ...SUPPORTED_LANGUAGES.filter((locale) => locale !== 'en').map((locale) => `/${locale}`),
+      `/${ORGANIZATION}`,
+      `/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}`,
+    ];
+    for (const path of expectedMinimum) {
+      expect(
+        checked.some((loc) => new URL(loc).pathname === path),
+        `checked ${path}`,
+      ).toBe(true);
+    }
+  });
+
+  test('the slash form of a localized home answers 200 and declares the slash-free canonical', async ({
+    request,
+  }) => {
+    const response = await request.get('/es/');
+    expect(response.status()).toBe(200);
+    expect(new URL(response.url()).pathname).toBe('/es/');
+    const html = await response.text();
+    const canonicalTag = html.match(/<link[^>]*rel="canonical"[^>]*>/)?.[0] ?? '';
+    expect(canonicalTag.match(/href="([^"]*)"/)?.[1]).toMatch(/\/es$/);
   });
 
   test('robots.txt is rendered at runtime with disallow rules and sitemap URL', async ({
