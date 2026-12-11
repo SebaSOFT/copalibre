@@ -295,7 +295,8 @@ test.describe('SEO & Public Discoverability Hardening', () => {
       for (const tag of html.match(/<link[^>]*rel="alternate"[^>]*>/g) ?? []) {
         const hreflang = tag.match(/hreflang="([^"]*)"/)?.[1];
         const href = tag.match(/href="([^"]*)"/)?.[1];
-        if (hreflang === 'x-default') continue;
+        // Only locale alternates; x-default repeats the primary-locale URL.
+        if (hreflang === undefined || hreflang === 'x-default') continue;
         expect(advertised.has(href ?? ''), `alternate ${href} on ${pathname}`).toBe(true);
       }
 

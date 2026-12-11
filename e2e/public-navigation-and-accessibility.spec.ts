@@ -341,7 +341,7 @@ test.describe('Public Navigation & Accessibility Hardening', () => {
       expect.soft(geometry.contextTop).toBeGreaterThanOrEqual(geometry.primaryBottom);
     });
 
-    await test.step('/es/ tournament brand link navigates to /es/ root', async () => {
+    await test.step('/es/ tournament brand link navigates to the /es home', async () => {
       await expect(page.locator('a.cl-logo')).toHaveAttribute('href', '/es');
       await page.locator('a.cl-logo').click();
       await page.waitForURL('**/es');
