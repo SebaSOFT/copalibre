@@ -27,6 +27,7 @@ describe('locale helpers', () => {
     it('returns root slash for primary English locale', () => {
       expect(getLocaleHomePath('en')).toBe('/');
       expect(getLocaleHomePath('')).toBe('/');
+      expect(getLocaleHomePath('pt_BR')).toBe('/');
     });
 
     it('returns prefixed home path without trailing slash for non-primary locales', () => {

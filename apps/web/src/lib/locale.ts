@@ -15,7 +15,7 @@ export function getLocalePrefix(locale: string): string {
  * Delegates to `homePath` so the canonical form matches the sitemap and alternates.
  */
 export function getLocaleHomePath(locale: string): string {
-  if (!locale || locale === 'en') return '/';
+  if (!isSupportedLanguage(locale) || locale === 'en') return '/';
   return homePath(locale);
 }
 

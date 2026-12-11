@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { SUPPORTED_LANGUAGES } from '@copalibre/domain';
 import { expect, test } from './fixtures.js';
 
 /**
@@ -274,7 +275,16 @@ test.describe('SEO & Public Discoverability Hardening', () => {
   }) => {
     const sitemap = await request.get('/sitemap.xml');
     expect(sitemap.status()).toBe(200);
-    const locs = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    const unescapeXml = (value: string) =>
+      value
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&amp;/g, '&');
+    const locs = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) =>
+      unescapeXml(m[1]),
+    );
     const advertised = new Set(locs);
 
     const helpPath = /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?help(?:\/|$)/;
@@ -306,7 +316,7 @@ test.describe('SEO & Public Discoverability Hardening', () => {
     // A sitemap that yields almost nothing must not pass silently.
     const expectedMinimum = [
       `/`,
-      ...['es', 'fr', 'pt', 'it', 'de', 'ru', 'zh'].map((locale) => `/${locale}`),
+      ...SUPPORTED_LANGUAGES.filter((locale) => locale !== 'en').map((locale) => `/${locale}`),
       `/${ORGANIZATION}`,
       `/${ORGANIZATION}/tournaments/${TOURNAMENT_ALIAS}`,
     ];
@@ -325,7 +335,8 @@ test.describe('SEO & Public Discoverability Hardening', () => {
     expect(response.status()).toBe(200);
     expect(new URL(response.url()).pathname).toBe('/es/');
     const html = await response.text();
-    expect(html).toMatch(/<link[^>]*rel="canonical"[^>]*href="[^"]*\/es"/);
+    const canonicalTag = html.match(/<link[^>]*rel="canonical"[^>]*>/)?.[0] ?? '';
+    expect(canonicalTag.match(/href="([^"]*)"/)?.[1]).toMatch(/\/es$/);
   });
 
   test('robots.txt is rendered at runtime with disallow rules and sitemap URL', async ({
