@@ -222,7 +222,7 @@ test.describe('Public Navigation & Accessibility Hardening', () => {
       expect.soft(await header.evaluate((element) => element.getBoundingClientRect().top)).toBe(0);
 
       const nav = page.locator('#cl-public-nav');
-      await expect.soft(nav.locator('a[href="/es/"]')).toBeVisible();
+      await expect.soft(nav.locator('a[href="/es"]')).toBeVisible();
       await expect.soft(nav.locator('a[href="/es/help/"]')).toHaveCount(0);
       await expect
         .soft(nav.getByRole('link', { name: 'Pantallas TV' }))
@@ -341,10 +341,10 @@ test.describe('Public Navigation & Accessibility Hardening', () => {
       expect.soft(geometry.contextTop).toBeGreaterThanOrEqual(geometry.primaryBottom);
     });
 
-    await test.step('/es/ tournament brand link navigates to /es/ root', async () => {
-      await expect(page.locator('a.cl-logo')).toHaveAttribute('href', '/es/');
+    await test.step('/es/ tournament brand link navigates to the /es home', async () => {
+      await expect(page.locator('a.cl-logo')).toHaveAttribute('href', '/es');
       await page.locator('a.cl-logo').click();
-      await page.waitForURL('**/es/**');
+      await page.waitForURL('**/es');
       expect.soft(page.url()).toMatch(/\/es\/?$/);
     });
 
@@ -405,7 +405,7 @@ test.describe('Public Navigation & Accessibility Hardening', () => {
       await expect
         .soft(page.getByText('No existe ninguna organización en esta dirección.'))
         .toBeVisible();
-      await expect.soft(page.locator('a.cl-logo')).toHaveAttribute('href', '/es/');
+      await expect.soft(page.locator('a.cl-logo')).toHaveAttribute('href', '/es');
 
       const nope = await page.goto('/es/nope');
       expect.soft(nope?.status()).toBe(404);
@@ -428,7 +428,7 @@ test.describe('Public Navigation & Accessibility Hardening', () => {
         if (path.startsWith('/es/a/')) {
           await expect
             .soft(page.getByRole('link', { name: 'Volver a los torneos' }))
-            .toHaveAttribute('href', '/es/');
+            .toHaveAttribute('href', '/es');
           await expect
             .soft(page.getByRole('link', { name: 'Ver partidos en vivo' }))
             .toHaveAttribute('href', '/tv?lang=es&view=dashboard');

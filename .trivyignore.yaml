@@ -15,3 +15,15 @@ vulnerabilities:
       or markdown), so the parser is not reached. Owner accepted a 30-day
       extension on 2026-12-10. Re-check when Caddy releases with x/net >= v0.62.0.
     expired_at: 2027-01-09
+  - id: CVE-2026-116591
+    paths:
+      - usr/bin/caddy
+    statement: >-
+      github.com/klauspost/compress zstd decoder panic on crafted input. Caddy
+      2.11.9, still the latest release on 2026-12-11, ships compress v1.20.1;
+      the fix is in v1.20.2. The web role's Caddyfile only compresses responses
+      (encode zstd gzip, the encoder) and its reverse_proxy routes pass request
+      and response bodies through without decoding them, so the zstd decoder is
+      not reached. Owner accepted a 30-day exception on 2026-12-11. Re-check
+      when Caddy releases with compress >= v1.20.2.
+    expired_at: 2027-01-10

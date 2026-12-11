@@ -115,7 +115,7 @@ Read the relevant guide before editing in that area:
 ## Tooling Pointers
 
 - **Skills & rules**: Canonical user-level skills live in `~/.agents/skills/<name>/SKILL.md` (`feature-delivery`, `openspec-*`, `codegraph`, `rtk`, `agent-browser`, `tavily-*`, `impeccable`, `ui-ux-pro-max`, `frontend-design`).
-- **CodeGraph (`codegraph-server --mcp`)**: Pass absolute paths; re-query ~1 s after edits because the index lags writes slightly.
+- **CodeGraph (`codegraph-server --mcp`)**: Pass absolute paths; re-query ~1 s after edits because the index lags writes slightly. It does not index `.astro`, `.mjs`, the Caddyfiles or YAML: grep those.
 - **Shell (`zsh`)**: Quote URLs (`?` and `*` abort unmatched command lines); `echo ===` fails.
 - **Browser verification (`agent-browser`)**: Re-capture UI after final edits and verify `scrollWidth <= clientWidth` / `scrollHeight <= clientHeight` in `es`, `en`, and `de`.
 - **Web lookups (`tvly`)**: Prefer `tvly search`/`extract`/`crawl`/`map` over built-in web tools; never guess API/library behavior.

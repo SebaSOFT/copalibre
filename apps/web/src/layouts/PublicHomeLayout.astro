@@ -8,7 +8,7 @@ import Button from '../components/ui/atoms/Button.astro';
 import { Card } from '../components/ui/atoms/Card.tsx';
 import { organizationEmblemUrl } from '../lib/public-api-client.ts';
 import type { fetchOrganizations } from '../lib/public-api-client.ts';
-import { getLocalePrefix } from '../lib/locale.ts';
+import { getLocaleHomePath, getLocalePrefix } from '../lib/locale.ts';
 import { messages } from '../lib/i18n/public-messages.en.ts';
 
 interface Props {
@@ -24,7 +24,7 @@ const localePrefix = getLocalePrefix(locale);
 <PublicLayout
   title={intl.formatMessage(messages.homePageTitle)}
   description={intl.formatMessage(messages.homePageDescription)}
-  canonicalPath={`${localePrefix}/`}
+  canonicalPath={getLocaleHomePath(locale)}
   intl={intl}
   localeVariants={SUPPORTED_LANGUAGES}
 >

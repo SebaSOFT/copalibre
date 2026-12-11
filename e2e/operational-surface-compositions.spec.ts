@@ -280,7 +280,7 @@ test.describe('The public page without JavaScript', () => {
       const nav = page.locator('#cl-public-nav');
       await expect.soft(nav).toBeVisible();
       await expect.soft(page.locator('[data-public-nav-toggle]')).toBeHidden();
-      await expect.soft(nav.locator('a[href="/es/"]')).toBeVisible();
+      await expect.soft(nav.locator('a[href="/es"]')).toBeVisible();
       await expect.soft(nav.locator('a[href="/es/help/"]')).toHaveCount(0);
     });
 

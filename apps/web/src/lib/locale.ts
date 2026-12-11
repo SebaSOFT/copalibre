@@ -1,4 +1,5 @@
 import { isSupportedLanguage, type SupportedLanguage } from '@copalibre/domain';
+import { homePath } from '@copalibre/routing';
 
 /**
  * Returns the URL path prefix for a locale.
@@ -10,11 +11,12 @@ export function getLocalePrefix(locale: string): string {
 }
 
 /**
- * Returns the root home path for a locale: '/' for English, '/es/' for Spanish, etc.
+ * Returns the home path for a locale: '/' for English, '/es' for Spanish, etc.
+ * Delegates to `homePath` so the canonical form matches the sitemap and alternates.
  */
 export function getLocaleHomePath(locale: string): string {
-  const prefix = getLocalePrefix(locale);
-  return prefix ? `${prefix}/` : '/';
+  if (!isSupportedLanguage(locale) || locale === 'en') return '/';
+  return homePath(locale);
 }
 
 /** Preserves the active language when a server-rendered route rewrites to the static 404 page. */
