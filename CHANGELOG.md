@@ -19,6 +19,10 @@ From 2.0.8, 2.0.7, 2.0.6, 2.0.5, 2.0.1, or 2.0.0: `copalibre upgrade`. From 1.x:
 
 - Localized home pages (`/es`, `/fr`, `/pt`, `/it`, `/de`, `/ru`, `/zh`) declare the same slash-free URL as their canonical link, `og:url`, `sitemap.xml` entry, `hreflang` alternate and internal home links, instead of `/es/` in some places and `/es` in others. `/es/` still answers and canonicalizes to `/es` ([#688](https://github.com/SebaSOFT/copalibre/pull/688)).
 
+### Security
+
+- Added a reviewed image-scan exception, expiring 2027-01-10, for CVE-2026-116591 (`github.com/klauspost/compress` zstd decoder in the bundled Caddy 2.11.9): the `web` role's Caddyfile only uses the zstd encoder, and no Caddy release ships the fix yet ([#690](https://github.com/SebaSOFT/copalibre/pull/690)).
+
 ## [2.0.8](https://github.com/SebaSOFT/copalibre/compare/v2.0.7...v2.0.8) (2026-12-10)
 
 From 2.0.7, 2.0.6, 2.0.5, 2.0.1, or 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.
