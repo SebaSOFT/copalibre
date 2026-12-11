@@ -1111,7 +1111,7 @@ test.describe('public empty states without JavaScript', () => {
     await expect(empty.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(empty.getByRole('link', { name: 'Ver organizaciones' })).toHaveAttribute(
       'href',
-      '/es/',
+      '/es',
     );
     await expect(empty.getByRole('link').last()).toHaveAttribute('href', /help/);
   });
