@@ -401,3 +401,10 @@ The release candidate scan SHALL scan every image on every platform before it fa
 #### Scenario: Every image is clean
 - **WHEN** no image has such an advisory
 - **THEN** the job passes and records the scan evidence for the release verdict
+
+### Requirement: Shipped images carry no resolvable advisory
+When a release is prepared, the `copalibre` and `copalibre-web` images SHALL carry no advisory, at any severity, for which the affected package has a published fix.
+
+#### Scenario: Scan at every severity
+- **WHEN** the release candidate's images are scanned without a severity filter
+- **THEN** no reported advisory names a fixed version

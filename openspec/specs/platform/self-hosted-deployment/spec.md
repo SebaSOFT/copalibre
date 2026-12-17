@@ -1568,3 +1568,14 @@ The web build SHALL NOT produce a static sitemap file, so `/sitemap.xml`, render
 #### Scenario: A crawler requests a retired sitemap URL
 - **WHEN** a client requests `/sitemap-index.xml` or `/sitemap-0.xml` from the `web` role
 - **THEN** the response is `301` with `Location: /sitemap.xml` and no reference to `localhost:4321`
+
+### Requirement: The Compose gateway runs the release's web image
+The `gateway` service in `docker-compose.yml` SHALL run the same image as the `web` service, starting Caddy with the installation's `deploy/gateway/Caddyfile`.
+
+#### Scenario: Upgrading an installation that ran the official Caddy image
+- **WHEN** an installation with an unmodified released Compose file upgrades
+- **THEN** its gateway runs the target release's `copalibre-web` image on the same port, and sign-in through it works
+
+#### Scenario: The image settings name another web image
+- **WHEN** `COPALIBRE_WEB_IMAGE` is set
+- **THEN** both `web` and `gateway` run that image
