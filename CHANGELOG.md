@@ -35,6 +35,7 @@ From 2.0.9, 2.0.8, 2.0.7, 2.0.6, 2.0.5, 2.0.1, or 2.0.0: `copalibre upgrade`. Fr
 - Updated `undici` to 8.14.1, which fixes thirteen vulnerabilities, and `semver` to 6.3.2 and 7.8.6 for GHSA-rfgr-cjwv-66j6 ([#693](https://github.com/SebaSOFT/copalibre/pull/693)).
 - Updated `nodemailer` to 10.6.7: an email address with a second `@`, such as `user@evil.com @company.com`, is refused instead of delivered to the first mailbox ([#693](https://github.com/SebaSOFT/copalibre/pull/693)).
 - Updated `tar`, which reads backup packets, to 8.1.9: unpacking refuses another form of `..` path ([#693](https://github.com/SebaSOFT/copalibre/pull/693)).
+- The release image scan checks the arm64 images. Since it was introduced it had scanned the amd64 images twice, so fixable advisories in an arm64 image did not stop a release ([#698](https://github.com/SebaSOFT/copalibre/pull/698)).
 
 ## [2.0.9](https://github.com/SebaSOFT/copalibre/compare/v2.0.8...v2.0.9) (2026-12-11)
 
