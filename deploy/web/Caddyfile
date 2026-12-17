@@ -139,6 +139,13 @@
 		reverse_proxy {$COPALIBRE_WEB_SSR_UPSTREAM:web-ssr:3005}
 	}
 
+	# Sitemap files that earlier releases published with localhost as their
+	# origin. /sitemap.xml replaces them, so crawlers that still request them
+	# are redirected. The named matcher keeps /sitemap.xml from being read as
+	# the redir matcher.
+	@retiredSitemap path /sitemap-index.xml /sitemap-0.xml
+	redir @retiredSitemap /sitemap.xml permanent
+
 	@ssrTv {
 		path /tv /tv/*
 	}

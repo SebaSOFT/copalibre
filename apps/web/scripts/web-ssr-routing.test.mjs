@@ -60,12 +60,46 @@ function routesToSsrOrg(path, { pattern, excluded }) {
   });
 }
 
+/**
+ * Extracts the `@retiredSitemap` path list and the `redir` target that sends
+ * it to `/sitemap.xml`, from `deploy/web/Caddyfile`.
+ */
+function readRetiredSitemapRedirect(caddyfile) {
+  const matcherLine = caddyfile.match(/@retiredSitemap\s+path\s+([^\n]*)/)?.[1];
+  assert.ok(matcherLine, 'deploy/web/Caddyfile declares @retiredSitemap');
+  const redirLine = caddyfile.match(/^\s*redir\s+@retiredSitemap\s+([^\n]*)$/m)?.[1];
+  return {
+    retiredPaths: matcherLine.trim().split(/\s+/),
+    redirArgs: redirLine?.trim(),
+  };
+}
+
 const LOCALIZED_HELP_LOCALES = ['es', 'fr', 'pt', 'it', 'de', 'ru', 'zh'];
 
 test('@ssrRoot proxies /, /sitemap.xml, and /robots.txt to web-ssr', () => {
   const { ssrRootPaths, ssrRootHandle } = readSsrRouting(CADDYFILE);
   assert.deepEqual(ssrRootPaths, ['/', '/sitemap.xml', '/robots.txt']);
   assert.match(ssrRootHandle, /^reverse_proxy\s+\{\$COPALIBRE_WEB_SSR_UPSTREAM:web-ssr:3005\}$/);
+});
+
+test('retired sitemap URLs are permanently redirected to /sitemap.xml', () => {
+  const { retiredPaths, redirArgs } = readRetiredSitemapRedirect(CADDYFILE);
+  assert.deepEqual(retiredPaths, ['/sitemap-index.xml', '/sitemap-0.xml']);
+  assert.equal(redirArgs, '/sitemap.xml permanent');
+});
+
+test('the routing check fails when a retired sitemap path or its redirect is dropped', () => {
+  for (const retired of ['/sitemap-index.xml', '/sitemap-0.xml']) {
+    const withoutPath = CADDYFILE.replace(/(@retiredSitemap\s+path\s+[^\n]*)/, (line) =>
+      line.replace(` ${retired}`, ''),
+    );
+    assert.notEqual(withoutPath, CADDYFILE);
+    assert.ok(!readRetiredSitemapRedirect(withoutPath).retiredPaths.includes(retired));
+  }
+
+  const withoutRedir = CADDYFILE.replace(/^\s*redir\s+@retiredSitemap[^\n]*\n/m, '');
+  assert.notEqual(withoutRedir, CADDYFILE);
+  assert.equal(readRetiredSitemapRedirect(withoutRedir).redirArgs, undefined);
 });
 
 test('@ssrOrg excludes /sitemap.xml and /robots.txt from organization-alias matching', () => {
