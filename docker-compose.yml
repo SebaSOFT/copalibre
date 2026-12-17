@@ -332,7 +332,7 @@ services:
   # uploads) is actually enabled, mirroring object-storage's own
   # optional-adapters profile.
   clamd:
-    image: clamav/clamav:1.5.4-debian13-slim
+    image: clamav/clamav:1.5.5-debian13-slim
     profiles: ['optional-adapters']
     volumes:
       - clamav-data:/var/lib/clamav
