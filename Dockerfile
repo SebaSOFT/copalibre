@@ -139,7 +139,8 @@ FROM caddy:2.11-alpine AS web
 RUN apk upgrade --no-cache
 
 # Replaces the base image's Caddy binary. No file capability is needed: the web
-# role listens on port 4321, not a privileged port.
+# role listens on port 4321, and the Compose gateway, which runs this image on
+# port 80, runs as root.
 COPY --from=caddy /out/caddy /usr/bin/caddy
 
 COPY --from=build /app/apps/web/dist/client /srv
