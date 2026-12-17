@@ -24,6 +24,7 @@ const PATCHED_FLOORS = {
 
 // Returns the version a go.mod file requires for one module path, or undefined.
 // Handles both `require path version` lines and lines inside a `require (...)` block.
+// Paths match as whole tokens, so `otel/sdk` never picks up `otel/sdk/log`.
 function requiredVersion(goMod, modulePath) {
   for (const line of goMod.split('\n')) {
     const tokens = line.trim().split(/\s+/);
@@ -32,9 +33,6 @@ function requiredVersion(goMod, modulePath) {
   }
   return undefined;
 }
-
-// Matches module paths as whole tokens, so `otel/sdk` never picks up the
-// `otel/sdk/log` or `otel/sdk/metric` lines.
 
 // Lists the floor modules that a go.mod file leaves below their patched version,
 // or does not require at all.
