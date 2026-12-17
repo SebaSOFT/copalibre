@@ -121,6 +121,11 @@ check(
   !llmsFullTxt.includes('Panel de control') && !llmsFullTxt.includes('Referencia de comandos'),
 );
 
+check(
+  'no static sitemap file is built; /sitemap.xml is rendered at runtime',
+  !readdirSync(DIST).some((name) => /^sitemap.*\.xml$/.test(name)),
+);
+
 const esGettingStarted = readOutput('es/help/getting-started/index.html');
 check(
   'the Spanish locale still builds and is reachable at /es/',
@@ -182,7 +187,7 @@ check(
     existsSync(join(DIST, 'authoring/transcriptions/track-sprint.descriptor.json')),
 );
 
-const TOTAL_CHECKS = 33;
+const TOTAL_CHECKS = 34;
 if (failures.length > 0) {
   process.stderr.write(
     `Help build failed:\n${failures.map((failure) => `  - ${failure}`).join('\n')}\n`,

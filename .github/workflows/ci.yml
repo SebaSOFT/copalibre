@@ -1263,6 +1263,11 @@ jobs:
             const llms = await llmsRes.text();
             assert.ok(llms.includes("https://play.copalibre.app/llms-full.txt"), "llms.txt missing public origin");
             assert.ok(!llms.includes("localhost:4321"), "llms.txt still references localhost:4321");
+            for (const retired of ["/sitemap-index.xml", "/sitemap-0.xml"]) {
+              const retiredRes = await fetch(`http://127.0.0.1:14321${retired}`, { redirect: "manual" });
+              assert.equal(retiredRes.status, 301, `expected 301 on ${retired}`);
+              assert.equal(retiredRes.headers.get("location"), "/sitemap.xml", `wrong location on ${retired}`);
+            }
           '
       # The shipped edge Caddyfile in front of this installation, with Caddy's
       # internal certificate authority for localhost, then the security gate's
