@@ -1975,7 +1975,7 @@ __metadata:
     kysely: "npm:^0.29.9"
     postject: "npm:^1.0.0-alpha.6"
     semver: "npm:^7.8.6"
-    tar: "npm:^8.1.7"
+    tar: "npm:^8.1.9"
     ts-jest: "npm:^29.4.15"
     typescript: "npm:^6.0.3"
     yaml: "npm:^2.9.1"
@@ -2049,7 +2049,7 @@ __metadata:
     "@types/jest": "npm:^30.0.0"
     "@types/nodemailer": "npm:^8.0.2"
     jest: "npm:^30.5.2"
-    nodemailer: "npm:^10.6.6"
+    nodemailer: "npm:^10.6.7"
     ts-jest: "npm:^29.4.15"
     typescript: "npm:^6.0.3"
   languageName: unknown
@@ -5656,26 +5656,6 @@ __metadata:
   version: 1.1.2
   resolution: "@protobufjs/utf8@npm:1.1.2"
   checksum: 10c0/975c6e2c0319bd50c17531d186b537a88cb4d3205e3ca9297cd842b631d341da0ee3ff16be8656cd2660756dc753b29c8a6a14c0ad8ed602c1f91ddf22e7b3f3
-  languageName: node
-  linkType: hard
-
-"@puppeteer/browsers@npm:3.3.1":
-  version: 3.3.1
-  resolution: "@puppeteer/browsers@npm:3.3.1"
-  dependencies:
-    modern-tar: "npm:^0.8.6"
-    yargs: "npm:^18.0.0"
-  peerDependencies:
-    proxy-agent: ">=8.0.1"
-    yauzl: ^2.10.0 || ^3.4.0
-  peerDependenciesMeta:
-    proxy-agent:
-      optional: true
-    yauzl:
-      optional: true
-  bin:
-    browsers: lib/main-cli.js
-  checksum: 10c0/f7f850f0f36d6c490967e10632ffbbea7a239069afbade7d223b1cdccb88fc3b33ad50e0e74defd12ac25576152322c8e0a043f2a76bdae5bb61ffbc692882c8
   languageName: node
   linkType: hard
 
@@ -10904,13 +10884,6 @@ __metadata:
   version: 0.0.1467305
   resolution: "devtools-protocol@npm:0.0.1467305"
   checksum: 10c0/acbce42e10ddfe9c480c9e54f088a3ea8e73b61aa67f7f24f7819c2965df89adde9216f8adbf0bc1ff2857cd46a30ffdb8feba184669966f492e48393fe6f4ee
-  languageName: node
-  linkType: hard
-
-"devtools-protocol@npm:0.0.1724436":
-  version: 0.0.1724436
-  resolution: "devtools-protocol@npm:0.0.1724436"
-  checksum: 10c0/9624cff6cafd097e903cfca016d3fb4b6eaa60b0af4d7f43893a8acafe20f0871dfc952db4cf57af5708e2233c9e942ff06f7de52b080809bd5a936fd3f06584
   languageName: node
   linkType: hard
 
@@ -16174,13 +16147,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"modern-tar@npm:^0.8.6":
-  version: 0.8.6
-  resolution: "modern-tar@npm:0.8.6"
-  checksum: 10c0/d04756042d2aaca9795a97cdb74ac38974fc501a23f6fc54ec0027083fc60a8a5e5b7c7ce89d99b81f9e7f59cb2cbdc73c2fb861acc82f8bec1ca6c86717b48b
-  languageName: node
-  linkType: hard
-
 "modern-tar@npm:^0.8.7":
   version: 0.8.7
   resolution: "modern-tar@npm:0.8.7"
@@ -16480,10 +16446,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nodemailer@npm:10.6.3":
-  version: 10.6.3
-  resolution: "nodemailer@npm:10.6.3"
-  checksum: 10c0/d9b27e6dadeeaed8418851316be8d7ff59826712c2399cb07ceb89fc70e216d0db7dd801e1ec14ac31f03a1b3beed3d3e9d0489e3283bdc066fd1e6c8fcd95e7
+"nodemailer@npm:10.6.7":
+  version: 10.6.7
+  resolution: "nodemailer@npm:10.6.7"
+  checksum: 10c0/1934eda4d79a7c0767ef2a964bcd312eb1d38e578da4e29500935b029b5e146d7e8eb995f64b2305bae92156a063603d80b176ab352e355d31d5e45580851b06
   languageName: node
   linkType: hard
 
@@ -17947,20 +17913,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"puppeteer-core@npm:26.0.0":
-  version: 26.0.0
-  resolution: "puppeteer-core@npm:26.0.0"
-  dependencies:
-    "@puppeteer/browsers": "npm:3.3.1"
-    chromium-bidi: "npm:157.0.8090-0"
-    devtools-protocol: "npm:0.0.1724436"
-    typed-query-selector: "npm:^2.12.4"
-    webdriver-bidi-protocol: "npm:1.0.2"
-    ws: "npm:^8.23.0"
-  checksum: 10c0/7bc5a09cb1e56539d40745ebcf6bff99e6d07965787763ee96263590730ad69a795f9ab95fce843991f89e8f0caa2e3d9ba976db43a25edf466c92225c9ecd3c
-  languageName: node
-  linkType: hard
-
 "puppeteer-core@npm:26.1.0":
   version: 26.1.0
   resolution: "puppeteer-core@npm:26.1.0"
@@ -18939,7 +18891,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"semver@npm:^6.0.0":
+"semver@npm:^6.0.0, semver@npm:^6.3.1":
   version: 6.3.2
   resolution: "semver@npm:6.3.2"
   bin:
@@ -18948,25 +18900,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"semver@npm:^6.3.1":
-  version: 6.3.1
-  resolution: "semver@npm:6.3.1"
-  bin:
-    semver: bin/semver.js
-  checksum: 10c0/e3d79b609071caa78bcb6ce2ad81c7966a46a7431d9d58b8800cfa9cb6a63699b3899a0e4bcce36167a284578212d9ae6942b6929ba4aa5015c079a67751d42d
-  languageName: node
-  linkType: hard
-
-"semver@npm:^7.1.1, semver@npm:^7.3.5, semver@npm:^7.3.7, semver@npm:^7.3.8, semver@npm:^7.5.2, semver@npm:^7.5.3, semver@npm:^7.5.4, semver@npm:^7.6.0, semver@npm:^7.6.2, semver@npm:^7.7.2, semver@npm:^7.7.3, semver@npm:^7.8.4, semver@npm:^7.8.5":
-  version: 7.8.5
-  resolution: "semver@npm:7.8.5"
-  bin:
-    semver: bin/semver.js
-  checksum: 10c0/b1f3127a5be8125a94f37188b361c212466c292c6910adce3ec106cff5dc211ccaedc4739c11bb70fda59d6fc1f040a9bca289f4e093451521a2372e5231fe0c
-  languageName: node
-  linkType: hard
-
-"semver@npm:^7.8.6":
+"semver@npm:^7.1.1, semver@npm:^7.3.5, semver@npm:^7.3.7, semver@npm:^7.3.8, semver@npm:^7.5.2, semver@npm:^7.5.3, semver@npm:^7.5.4, semver@npm:^7.6.0, semver@npm:^7.6.2, semver@npm:^7.7.2, semver@npm:^7.7.3, semver@npm:^7.8.4, semver@npm:^7.8.5, semver@npm:^7.8.6":
   version: 7.8.6
   resolution: "semver@npm:7.8.6"
   bin:
@@ -20064,10 +19998,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:8.1.2":
-  version: 8.1.2
-  resolution: "tar@npm:8.1.2"
-  checksum: 10c0/3091bf74117e90f9336188cee038cd6c692118c97311bc692edd8ad3d6b8ebd838c14b7ebd462724483a1d089d3c5e979df988c38c2a2ca207f452b98841df3e
+"tar@npm:8.1.9":
+  version: 8.1.9
+  resolution: "tar@npm:8.1.9"
+  checksum: 10c0/93e9b51c1bf6ad6ab62b230a5684b173b018f5f89f17d2bc9859871145b0e1e2bc41a326be3e71777e91de490fe95507e70876cd18bfa983e622852312e193f3
   languageName: node
   linkType: hard
 
@@ -20727,13 +20661,6 @@ __metadata:
   version: 8.9.0
   resolution: "undici-types@npm:8.9.0"
   checksum: 10c0/51c712c20c087368f62c6fc0f2bc49fa76bfe5dec28ff01584bb677ff29b0622569783c02d43e151143808c48c0503f804093bd2c491b10f2a830138034cb451
-  languageName: node
-  linkType: hard
-
-"undici@npm:8.14.0":
-  version: 8.14.0
-  resolution: "undici@npm:8.14.0"
-  checksum: 10c0/dac88ed300cffff8ed7ad14c7607668b89e87594dee4362a6d936b0764fad4ac63607a7b77b0f2758c66be6094aa3ce567f2162478f9fbf5ccf47b8f8e447e84
   languageName: node
   linkType: hard
 
