@@ -120,12 +120,28 @@ USER node
 
 ENTRYPOINT ["/usr/bin/tini", "--", "node", "apps/copalibre/dist/container-entrypoint.js"]
 
+# The web role's Caddy is built here, not taken from the base image, because the
+# base image's binary carries Go and golang.org/x dependencies with fixed
+# advisories. deploy/web/caddy pins the same Caddy release with patched modules.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS caddy
+
+ARG TARGETOS TARGETARCH
+WORKDIR /src
+COPY deploy/web/caddy/ ./
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -mod=readonly -trimpath -ldflags '-s -w' -o /out/caddy .
+
 FROM caddy:2.11-alpine AS web
 
 # `apk upgrade` applies Alpine security updates published after the base tag
 # was built (mirrors `apt-get upgrade` in the runtime stage), so the release
 # scan does not stop on a fixed advisory the base image has not picked up yet.
 RUN apk upgrade --no-cache
+
+# Replaces the base image's Caddy binary. No file capability is needed: the web
+# role listens on port 4321, not a privileged port.
+COPY --from=caddy /out/caddy /usr/bin/caddy
 
 COPY --from=build /app/apps/web/dist/client /srv
 COPY deploy/web/Caddyfile /etc/caddy/Caddyfile
