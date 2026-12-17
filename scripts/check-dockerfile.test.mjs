@@ -276,7 +276,10 @@ test('Compose gateway runs the web image, built from the same target, with Caddy
   );
   const mounts = gateway.volumes.map((volume) => volume.split(':'));
   assert.ok(
-    mounts.some(([source, target]) => target === '/etc/caddy/Caddyfile' && source.endsWith('deploy/gateway/Caddyfile')),
+    mounts.some(
+      ([source, target]) =>
+        target === '/etc/caddy/Caddyfile' && source.endsWith('deploy/gateway/Caddyfile'),
+    ),
     'gateway must mount deploy/gateway/Caddyfile at /etc/caddy/Caddyfile',
   );
 });
