@@ -231,7 +231,13 @@ services:
       retries: 20
 
   gateway:
-    image: caddy:2.11-alpine
+    # Runs the patched Caddy from the web image of this release. The entrypoint
+    # starts Caddy directly, skipping the static site's origin rewrite.
+    build:
+      context: .
+      target: web
+    image: ${COPALIBRE_WEB_IMAGE:-ghcr.io/sebasoft/copalibre-web:2.0.9}
+    entrypoint: ['caddy', 'run', '--config', '/etc/caddy/Caddyfile', '--adapter', 'caddyfile']
     restart: unless-stopped
     # The only port published on every interface. Every other service below is
     # published on 127.0.0.1 only, for host-local checks: reaching a role
@@ -326,7 +332,7 @@ services:
   # uploads) is actually enabled, mirroring object-storage's own
   # optional-adapters profile.
   clamd:
-    image: clamav/clamav:1.5.4-debian13-slim
+    image: clamav/clamav:1.5.5-debian13-slim
     profiles: ['optional-adapters']
     volumes:
       - clamav-data:/var/lib/clamav
