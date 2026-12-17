@@ -126,7 +126,7 @@ fi
 for service in $(docker compose ps --services); do
   image=$(docker compose ps --format '{{.Image}}' "${service}")
   case "${image}" in
-    ghcr.io/sebasoft/copalibre*:"${CANDIDATE}" | postgres:* | caddy:*) ;;
+    ghcr.io/sebasoft/copalibre*:"${CANDIDATE}" | postgres:*) ;;
     *) fail "${service} runs ${image}, not the candidate" ;;
   esac
 done
