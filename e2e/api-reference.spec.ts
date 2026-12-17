@@ -87,6 +87,32 @@ test('Try It sends the pasted token to this origin only, without the session coo
   expect(stored).not.toContain(TOKEN);
 });
 
+test('the reference offers no third-party "Open in" menu on a public host name', async ({
+  page,
+  baseURL,
+}) => {
+  // Scalar renders the menu only when the document's address is public, never on localhost, so the
+  // local server answers here under a public name.
+  const publicOrigin = 'http://reference.copalibre.org';
+  await page.route(`${publicOrigin}/**`, async (route) => {
+    const { pathname, search } = new URL(route.request().url());
+    await route.fulfill({ response: await route.fetch({ url: `${baseURL}${pathname}${search}` }) });
+  });
+
+  await page.goto(`${publicOrigin}/help/api-reference/`);
+  await page
+    .getByRole('link', { name: /Liveness probe/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: /Test Request/ }).first()).toBeVisible();
+
+  // Present but hidden: if Scalar renames its markup, the first assertion fails instead of passing
+  // on an empty match.
+  const menu = page.locator('.operation-open-in-button');
+  await expect(menu.first()).toBeAttached();
+  await expect(menu.filter({ visible: true })).toHaveCount(0);
+});
+
 test('the public site and the help site link nowhere to the reference: only Control does', async ({
   page,
 }) => {

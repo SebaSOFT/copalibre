@@ -28,6 +28,8 @@ Scalar.createApiReference('#copalibre-reference', {
   // every value is `!important`. The fonts are the application's own, served from this origin: the
   // bundled theme's hosted fonts are removed at build time (scripts/copy-scalar-assets.mjs), and an
   // installation with no internet must never depend on a Scalar-hosted asset.
+  // The last rule hides the "Open in" menu, which hands an operation to ChatGPT, Claude and other
+  // third-party apps. Scalar shows it on any public host name and has no option to turn it off.
   customCss: `
     :root, .light-mode, .dark-mode {
       --scalar-font: var(--cl-font-body) !important;
@@ -62,6 +64,9 @@ Scalar.createApiReference('#copalibre-reference', {
     }
     h1, h2, .section-header {
       font-family: var(--cl-font-display) !important;
+    }
+    .operation-open-in {
+      display: none !important;
     }
   `,
   // The colours follow the system colour scheme, as the rest of the application's tokens do, so a

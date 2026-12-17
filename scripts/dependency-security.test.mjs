@@ -28,9 +28,10 @@ const patchedFloors = {
   'postcss-selector-parser': { 7: '7.1.6' },
   'proxy-addr': { 2: '2.0.8' },
   svgo: { 4: '4.1.0' },
+  semver: { 5: '5.7.3', 6: '6.3.2', 7: '7.8.6' },
   'smol-toml': { 1: '1.9.0' },
   'source-map-js': { 1: '1.2.2' },
-  nodemailer: { 10: '10.1.4' },
+  nodemailer: { 10: '10.6.7' },
   astro: { 7: '7.4.7' },
   '@astrojs/node': { 11: '11.1.12' },
   hono: { 4: '4.13.16' },
@@ -38,7 +39,7 @@ const patchedFloors = {
   'ip-address': { 10: '10.7.4' },
   '@hono/node-server': { 2: '2.1.6' },
   'basic-ftp': { 6: '6.2.4' },
-  undici: { 6: '6.29.1', 8: '8.12.2' },
+  undici: { 6: '6.29.2', 8: '8.14.1' },
   // 6.x (through Scalar 1.85): no advisory covers it, and 6.0.0 shipped after the last 5.x fix
   // (GHSA-28wg-ghj8-5hjv, 5.1.16), so the whole line starts patched.
   nanoid: { 3: '3.3.18', 5: '5.1.16', 6: '6.0.0' },
