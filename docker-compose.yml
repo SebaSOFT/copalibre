@@ -236,7 +236,7 @@ services:
     build:
       context: .
       target: web
-    image: ${COPALIBRE_WEB_IMAGE:-ghcr.io/sebasoft/copalibre-web:2.0.9}
+    image: ${COPALIBRE_WEB_IMAGE:-ghcr.io/sebasoft/copalibre-web:2.0.10}
     entrypoint: ['caddy', 'run', '--config', '/etc/caddy/Caddyfile', '--adapter', 'caddyfile']
     restart: unless-stopped
     # The only port published on every interface. Every other service below is
