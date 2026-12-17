@@ -375,3 +375,47 @@ The dependency guard SHALL fail when a root dependency that must equal the exact
 #### Scenario: Lighthouse is bumped alone
 - **WHEN** the root `lighthouse` version changes while `@lhci/cli` still depends on another exact version
 - **THEN** the dependency guard fails and names both versions
+
+### Requirement: The web image compiles Caddy from a locked module
+The `web` image SHALL ship a Caddy binary compiled in the image build from a Go module committed to this repository, with every dependency locked by checksum. An advisory in that binary that has a published fix SHALL be resolved by raising the dependency or the Go version rather than by a scan exception.
+
+#### Scenario: The release scan passes without Caddy exceptions
+- **WHEN** the release candidate scan checks the `web` image for HIGH and CRITICAL advisories that have a fix
+- **THEN** it finds none in the Caddy binary and `.trivyignore.yaml` names no Caddy advisory
+
+#### Scenario: The compiled binary behaves as the upstream release
+- **WHEN** the `web` container starts with the shipped Caddyfile
+- **THEN** Caddy reports the version named in the module and serves static files, compressed responses and proxied routes
+
+#### Scenario: The module and the base image drift apart
+- **WHEN** the module and the `web` stage's base image name different Caddy minor versions
+- **THEN** the Dockerfile check fails
+
+### Requirement: A failed image scan keeps its reports
+The release candidate scan SHALL scan every image on every platform before it fails, and the workflow SHALL keep the scan reports as an artifact when it fails.
+
+#### Scenario: One image has an advisory
+- **WHEN** the scan finds a HIGH advisory with a fix in one image and platform
+- **THEN** the job fails and names that image and platform, and the run offers a report for each image and platform scanned
+
+#### Scenario: Every image is clean
+- **WHEN** no image has such an advisory
+- **THEN** the job passes and records the scan evidence for the release verdict
+
+### Requirement: Shipped images carry no resolvable advisory
+When a release is prepared, the `copalibre` and `copalibre-web` images SHALL carry no advisory, at any severity, for which the affected package has a published fix.
+
+#### Scenario: Scan at every severity
+- **WHEN** the release candidate's images are scanned without a severity filter
+- **THEN** no reported advisory names a fixed version
+
+### Requirement: Each platform's scan covers its own image
+The release candidate scan SHALL check, for every platform, the image that platform will receive. A report that describes another architecture SHALL fail the scan.
+
+#### Scenario: Only the arm64 image has an advisory
+- **WHEN** a HIGH advisory with a fix is in an image's arm64 build and not in its amd64 build
+- **THEN** the scan fails and names that image with `linux/arm64`
+
+#### Scenario: The scanner reads the wrong image
+- **WHEN** the report requested for arm64 describes an amd64 image
+- **THEN** the scan fails for that image and platform, and records no passing evidence

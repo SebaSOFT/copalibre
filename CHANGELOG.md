@@ -5,7 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/SebaSOFT/copalibre/compare/v2.0.9...develop)
+## [Unreleased](https://github.com/SebaSOFT/copalibre/compare/v2.0.10...develop)
+
+## [2.0.10](https://github.com/SebaSOFT/copalibre/compare/v2.0.9...v2.0.10) (2026-12-17)
+
+From 2.0.9, 2.0.8, 2.0.7, 2.0.6, 2.0.5, 2.0.1, or 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.
+
+### Upgrading
+
+- `copalibre upgrade` recognizes 2.0.9 installations ([#692](https://github.com/SebaSOFT/copalibre/pull/692)).
+- The Compose `gateway` service runs the `copalibre-web` image instead of `caddy:2.11-alpine`, with the same port and `deploy/gateway/Caddyfile`. `copalibre upgrade` replaces an unmodified `docker-compose.yml`; if you customized yours, copy the new `gateway` service from `docker-compose.yml.new` ([#697](https://github.com/SebaSOFT/copalibre/pull/697)).
+- The `copalibre` image is based on Alpine instead of Debian 12. If you build your own image from it, install packages with `apk` instead of `apt-get` ([#697](https://github.com/SebaSOFT/copalibre/pull/697)).
+
+### Changed
+
+- The API reference (`/help/api-reference/`) has a new layout: each operation shows its method, path and test button in one bar that stays in view ([#693](https://github.com/SebaSOFT/copalibre/pull/693)).
+
+### Fixed
+
+- `/sitemap.xml` is the only sitemap. Earlier releases also served `/sitemap-index.xml` and `/sitemap-0.xml` with `http://localhost:4321` addresses; both now redirect permanently to `/sitemap.xml` ([#694](https://github.com/SebaSOFT/copalibre/pull/694)).
+
+### Security
+
+- The move to Alpine removes the advisories that Debian 12 had not fixed from the `copalibre` image, including CVE-2023-45853 in zlib and those in krb5, ncurses and OpenLDAP ([#697](https://github.com/SebaSOFT/copalibre/pull/697)).
+- The Compose `gateway`, the only service published on every interface, gets the same patched Caddy as `web` ([#697](https://github.com/SebaSOFT/copalibre/pull/697)).
+- Caddy no longer includes `go-jose` v3, which has no fixed release for CVE-2026-116585, CVE-2026-116586, and CVE-2026-116587, and uses OpenTelemetry 1.48.0, which fixes CVE-2026-128085 ([#697](https://github.com/SebaSOFT/copalibre/pull/697)).
+- Updated the optional ClamAV service to 1.5.5, which clears most of the fixable advisories in its image ([#697](https://github.com/SebaSOFT/copalibre/pull/697)).
+- The `web` image compiles Caddy 2.11.9 with Go 1.27.5 and patched dependencies, which fixes CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050, and CVE-2026-97053. It also fixes CVE-2026-78661 and CVE-2026-116591, so their reviewed image-scan exceptions are gone ([#695](https://github.com/SebaSOFT/copalibre/pull/695)).
+- Updated `undici` to 8.14.1, which fixes thirteen vulnerabilities, and `semver` to 6.3.2 and 7.8.6 for GHSA-rfgr-cjwv-66j6 ([#693](https://github.com/SebaSOFT/copalibre/pull/693)).
+- Updated `nodemailer` to 10.6.7: an email address with a second `@`, such as `user@evil.com @company.com`, is refused instead of delivered to the first mailbox ([#693](https://github.com/SebaSOFT/copalibre/pull/693)).
+- Updated `tar`, which reads backup packets, to 8.1.9: unpacking refuses another form of `..` path ([#693](https://github.com/SebaSOFT/copalibre/pull/693)).
+- The release image scan checks the arm64 images. Since it was introduced it had scanned the amd64 images twice, so fixable advisories in an arm64 image did not stop a release ([#698](https://github.com/SebaSOFT/copalibre/pull/698)).
 
 ## [2.0.9](https://github.com/SebaSOFT/copalibre/compare/v2.0.8...v2.0.9) (2026-12-11)
 
