@@ -120,6 +120,8 @@ verify_archive() {
 scan() {
   local out="$1"
   command -v trivy >/dev/null || die "trivy is not on PATH; run scripts/security/install-trivy.sh"
+  # Every image is scanned before failing, so one run reports every advisory.
+  local failed=()
   for target in "${TARGETS[@]}"; do
     verify_archive "$out" "$target"
     local layout="$out/$target-oci"
@@ -130,10 +132,13 @@ scan() {
       trivy image --input "$layout" --platform "$platform" --scanners vuln \
         --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --quiet \
         --ignorefile .trivyignore.yaml \
-        --format json --output "$out/$target-${platform//\//-}.trivy.json"
+        --format json --output "$out/$target-${platform//\//-}.trivy.json" ||
+        failed+=("$target $platform")
     done
     rm -rf "$layout"
   done
+  [ "${#failed[@]}" -eq 0 ] ||
+    die "the scan failed for: $(IFS=,; echo "${failed[*]}"); read the *.trivy.json reports in $out"
   # Evidence for the security gate's release verdict (--runtime-evidence <out-dir>).
   # shellcheck disable=SC2016 # the JavaScript body is single-quoted on purpose.
   node -e '
