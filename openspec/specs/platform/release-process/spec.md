@@ -408,3 +408,14 @@ When a release is prepared, the `copalibre` and `copalibre-web` images SHALL car
 #### Scenario: Scan at every severity
 - **WHEN** the release candidate's images are scanned without a severity filter
 - **THEN** no reported advisory names a fixed version
+
+### Requirement: Each platform's scan covers its own image
+The release candidate scan SHALL check, for every platform, the image that platform will receive. A report that describes another architecture SHALL fail the scan.
+
+#### Scenario: Only the arm64 image has an advisory
+- **WHEN** a HIGH advisory with a fix is in an image's arm64 build and not in its amd64 build
+- **THEN** the scan fails and names that image with `linux/arm64`
+
+#### Scenario: The scanner reads the wrong image
+- **WHEN** the report requested for arm64 describes an amd64 image
+- **THEN** the scan fails for that image and platform, and records no passing evidence
