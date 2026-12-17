@@ -375,3 +375,29 @@ The dependency guard SHALL fail when a root dependency that must equal the exact
 #### Scenario: Lighthouse is bumped alone
 - **WHEN** the root `lighthouse` version changes while `@lhci/cli` still depends on another exact version
 - **THEN** the dependency guard fails and names both versions
+
+### Requirement: The web image compiles Caddy from a locked module
+The `web` image SHALL ship a Caddy binary compiled in the image build from a Go module committed to this repository, with every dependency locked by checksum. An advisory in that binary that has a published fix SHALL be resolved by raising the dependency or the Go version rather than by a scan exception.
+
+#### Scenario: The release scan passes without Caddy exceptions
+- **WHEN** the release candidate scan checks the `web` image for HIGH and CRITICAL advisories that have a fix
+- **THEN** it finds none in the Caddy binary and `.trivyignore.yaml` names no Caddy advisory
+
+#### Scenario: The compiled binary behaves as the upstream release
+- **WHEN** the `web` container starts with the shipped Caddyfile
+- **THEN** Caddy reports the version named in the module and serves static files, compressed responses and proxied routes
+
+#### Scenario: The module and the base image drift apart
+- **WHEN** the module and the `web` stage's base image name different Caddy minor versions
+- **THEN** the Dockerfile check fails
+
+### Requirement: A failed image scan keeps its reports
+The release candidate scan SHALL scan every image on every platform before it fails, and the workflow SHALL keep the scan reports as an artifact when it fails.
+
+#### Scenario: One image has an advisory
+- **WHEN** the scan finds a HIGH advisory with a fix in one image and platform
+- **THEN** the job fails and names that image and platform, and the run offers a report for each image and platform scanned
+
+#### Scenario: Every image is clean
+- **WHEN** no image has such an advisory
+- **THEN** the job passes and records the scan evidence for the release verdict

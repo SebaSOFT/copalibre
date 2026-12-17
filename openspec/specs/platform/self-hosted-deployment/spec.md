@@ -1557,3 +1557,14 @@ The `web` role SHALL serve a top-level request whose last path segment contains 
 #### Scenario: A dotted top-level name is never routed as an organization
 - **WHEN** a client requests `/copalibre-logo.png` or `/404.html` from the `web` role
 - **THEN** the request is answered from the static files and is not proxied to `web-ssr`
+
+### Requirement: An installation publishes one sitemap
+The web build SHALL NOT produce a static sitemap file, so `/sitemap.xml`, rendered with the installation's public origin, is the only sitemap. The `web` role SHALL answer the retired `/sitemap-index.xml` and `/sitemap-0.xml` with a permanent redirect to `/sitemap.xml`.
+
+#### Scenario: The client build holds no sitemap file
+- **WHEN** the web workspace builds for production
+- **THEN** the client output contains no `sitemap*.xml` file
+
+#### Scenario: A crawler requests a retired sitemap URL
+- **WHEN** a client requests `/sitemap-index.xml` or `/sitemap-0.xml` from the `web` role
+- **THEN** the response is `301` with `Location: /sitemap.xml` and no reference to `localhost:4321`
