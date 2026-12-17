@@ -2,14 +2,14 @@
 
 # One compilation produces every application role. The runtime image selects a
 # role at start, which keeps every role on the same reviewed release version.
-FROM node:26-bookworm-slim AS build
+# Both Node stages use Alpine: native packages are built against the C library
+# of the stage that installs them, so the build and runtime must match.
+FROM node:26-alpine AS build
 
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 WORKDIR /app
 
-RUN apt-get update \
-    && apt-get install --yes --no-install-recommends build-essential python3 \
-    && rm -rf /var/lib/apt/lists/* \
+RUN apk add --no-cache build-base python3 \
     && npm install -g corepack@latest \
     && corepack enable
 
@@ -88,26 +88,25 @@ RUN rm -rf \
            -o -name 'astro.config.*' \) \
         -delete
 
-FROM node:26-bookworm-slim AS runtime
+FROM node:26-alpine AS runtime
 
 ENV NODE_ENV=production \
     COPALIBRE_DATA_DIR=/var/lib/copalibre
 WORKDIR /app
 
-# npm, npx and corepack come with the base image and nothing at runtime uses
-# them: every role runs with node. Removing them takes their bundled
+# npm, npx, corepack and yarn come with the base image and nothing at runtime
+# uses them: every role runs with node. Removing them takes their bundled
 # dependencies, and the advisories against those, out of the shipped image.
-# `apt-get upgrade` applies the Debian security updates published after the
-# base tag was built, so the release scan does not stop on a fixed advisory
-# the base image has not picked up yet.
-RUN apt-get update \
-    && apt-get upgrade --yes \
-    && apt-get install --yes --no-install-recommends git ca-certificates tini \
-    && rm -rf /var/lib/apt/lists/* \
+# `apk upgrade` applies the Alpine security updates published after the base
+# tag was built, so the release scan does not stop on a fixed advisory the base
+# image has not picked up yet. BusyBox has no long options, so chown uses -R.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache git ca-certificates tini \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
-        /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
-    && mkdir --parents /var/lib/copalibre \
-    && chown --recursive node:node /var/lib/copalibre
+        /opt/yarn* /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+        /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+    && mkdir -p /var/lib/copalibre \
+    && chown -R node:node /var/lib/copalibre
 
 COPY --from=build --chown=node:node /app/package.json ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
@@ -118,7 +117,7 @@ COPY --chown=node:node deploy/postgres/roles.sql ./deploy/postgres/roles.sql
 
 USER node
 
-ENTRYPOINT ["/usr/bin/tini", "--", "node", "apps/copalibre/dist/container-entrypoint.js"]
+ENTRYPOINT ["/sbin/tini", "--", "node", "apps/copalibre/dist/container-entrypoint.js"]
 
 # The web role's Caddy is built here, not taken from the base image, because the
 # base image's binary carries Go and golang.org/x dependencies with fixed
@@ -135,8 +134,8 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM caddy:2.11-alpine AS web
 
 # `apk upgrade` applies Alpine security updates published after the base tag
-# was built (mirrors `apt-get upgrade` in the runtime stage), so the release
-# scan does not stop on a fixed advisory the base image has not picked up yet.
+# was built (as in the runtime stage), so the release scan does not stop on a
+# fixed advisory the base image has not picked up yet.
 RUN apk upgrade --no-cache
 
 # Replaces the base image's Caddy binary. No file capability is needed: the web
