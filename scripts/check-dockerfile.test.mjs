@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import semver from 'semver';
+import { parse as parseYaml } from 'yaml';
 
 const REPO_ROOT = new URL('../', import.meta.url).pathname;
 const dockerfile = readFileSync(join(REPO_ROOT, 'Dockerfile'), 'utf8');
 const dockerignore = readFileSync(join(REPO_ROOT, '.dockerignore'), 'utf8');
 const caddyGoMod = readFileSync(join(REPO_ROOT, 'deploy/web/caddy/go.mod'), 'utf8');
+const compose = parseYaml(readFileSync(join(REPO_ROOT, 'docker-compose.yml'), 'utf8'));
 
 // Minimum versions of the Caddy module's dependencies. Each one fixes an advisory
 // that the release image scan reports against the binary.
@@ -261,4 +263,20 @@ test('deploy/web/caddy Caddy minor matches the web stage base image tag', () => 
   assert.ok(caddyVersion, 'go.mod must require github.com/caddyserver/caddy/v2');
   const parsed = semver.coerce(caddyVersion);
   assert.equal(`${parsed.major}.${parsed.minor}`, baseTag);
+});
+
+test('Compose gateway runs the web image, built from the same target, with Caddy as entrypoint', () => {
+  const { gateway, web } = compose.services;
+  assert.equal(gateway.image, web.image, 'gateway must run the same image as web');
+  assert.deepEqual(gateway.build, web.build, 'gateway must build from the same target as web');
+  assert.equal(gateway.entrypoint[0], 'caddy', 'gateway entrypoint must start Caddy directly');
+  assert.ok(
+    gateway.entrypoint.includes('/etc/caddy/Caddyfile'),
+    'gateway entrypoint must read /etc/caddy/Caddyfile',
+  );
+  const mounts = gateway.volumes.map((volume) => volume.split(':'));
+  assert.ok(
+    mounts.some(([source, target]) => target === '/etc/caddy/Caddyfile' && source.endsWith('deploy/gateway/Caddyfile')),
+    'gateway must mount deploy/gateway/Caddyfile at /etc/caddy/Caddyfile',
+  );
 });
