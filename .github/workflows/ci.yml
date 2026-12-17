@@ -935,7 +935,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       clamd:
-        image: mirror.gcr.io/clamav/clamav:1.5.4-debian13-slim
+        image: mirror.gcr.io/clamav/clamav:1.5.5-debian13-slim
         ports:
           - 3310:3310
     env:

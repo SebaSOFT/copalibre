@@ -3,21 +3,28 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import semver from 'semver';
+import { parse as parseYaml } from 'yaml';
 
 const REPO_ROOT = new URL('../', import.meta.url).pathname;
 const dockerfile = readFileSync(join(REPO_ROOT, 'Dockerfile'), 'utf8');
 const dockerignore = readFileSync(join(REPO_ROOT, '.dockerignore'), 'utf8');
 const caddyGoMod = readFileSync(join(REPO_ROOT, 'deploy/web/caddy/go.mod'), 'utf8');
+const compose = parseYaml(readFileSync(join(REPO_ROOT, 'docker-compose.yml'), 'utf8'));
 
 // Minimum versions of the Caddy module's dependencies. Each one fixes an advisory
 // that the release image scan reports against the binary.
 const PATCHED_FLOORS = {
   'golang.org/x/net': '0.64.0',
   'github.com/klauspost/compress': '1.20.2',
+  'go.opentelemetry.io/otel/sdk': '1.47.0',
+  'go.opentelemetry.io/otel/trace': '1.47.0',
+  'go.opentelemetry.io/otel/sdk/log': '1.47.0',
+  'github.com/go-jose/go-jose/v4': '4.1.6',
 };
 
 // Returns the version a go.mod file requires for one module path, or undefined.
 // Handles both `require path version` lines and lines inside a `require (...)` block.
+// Paths match as whole tokens, so `otel/sdk` never picks up `otel/sdk/log`.
 function requiredVersion(goMod, modulePath) {
   for (const line of goMod.split('\n')) {
     const tokens = line.trim().split(/\s+/);
@@ -118,12 +125,35 @@ test('Dockerfile mounts Yarn cache for both install and production focus', () =>
 });
 
 test('Dockerfile installs tini, sets tini PID 1 entrypoint, and runs as USER node', () => {
-  assert.match(dockerfile, /apt-get install[^\n]*\btini\b/);
+  assert.match(dockerfile, /apk add --no-cache[^\n]*\btini\b/);
   assert.match(dockerfile, /^USER node$/m);
   assert.match(
     dockerfile,
-    /^ENTRYPOINT \["\/usr\/bin\/tini", "--", "node", "apps\/copalibre\/dist\/container-entrypoint\.js"\]$/m,
+    /^ENTRYPOINT \["\/sbin\/tini", "--", "node", "apps\/copalibre\/dist\/container-entrypoint\.js"\]$/m,
   );
+});
+
+test('Dockerfile runs both Node stages on the same Alpine base and uses apk, not apt-get', () => {
+  const nodeStages = [...dockerfile.matchAll(/^FROM (node:\S+) AS (build|runtime)$/gm)];
+  assert.deepEqual(
+    nodeStages.map((match) => match[2]).sort(),
+    ['build', 'runtime'],
+    'Dockerfile must define the build and runtime Node stages',
+  );
+  // Native packages are built against the C library of the stage that installs them.
+  for (const [, tag] of nodeStages) {
+    assert.match(tag, /^node:\d+-alpine$/, `${tag} must be an Alpine Node base`);
+  }
+  assert.equal(nodeStages[0][1], nodeStages[1][1], 'both Node stages must share one base tag');
+  assert.doesNotMatch(dockerfile, /apt-get/);
+  assert.doesNotMatch(dockerfile, /--recursive|--parents/, 'BusyBox takes only short options');
+});
+
+test('Dockerfile runtime removes the npm, corepack and yarn launchers from the base image', () => {
+  const runtimeStage = dockerfile.slice(dockerfile.indexOf('AS runtime'));
+  for (const launcher of ['/usr/local/bin/npm', '/usr/local/bin/corepack', '/usr/local/bin/yarn']) {
+    assert.match(runtimeStage, new RegExp(`${launcher}\\b`), `runtime must remove ${launcher}`);
+  }
 });
 
 test('Dockerfile web stage wires executable POSIX origin-rewrite entrypoint before Caddy CMD', () => {
@@ -206,6 +236,18 @@ test('deploy/web/caddy/go.mod requires the patched dependency floors', () => {
   assert.deepEqual(unpatchedModules(caddyGoMod), []);
 });
 
+test('deploy/web/caddy/go.mod does not require go-jose v3, which has no fixed release', () => {
+  assert.equal(requiredVersion(caddyGoMod, 'github.com/go-jose/go-jose/v3'), undefined);
+});
+
+test('the module lookup matches whole paths, so otel/sdk ignores otel/sdk/log', () => {
+  const sdkLogOnly =
+    'require (\n\tgo.opentelemetry.io/otel/sdk/log v1.0.0 // indirect\n' +
+    '\tgo.opentelemetry.io/otel/sdk/metric v1.0.0 // indirect\n)\n';
+  assert.equal(requiredVersion(sdkLogOnly, 'go.opentelemetry.io/otel/sdk'), undefined);
+  assert.equal(requiredVersion(sdkLogOnly, 'go.opentelemetry.io/otel/sdk/log'), 'v1.0.0');
+});
+
 test('the patched-floor check rejects golang.org/x/net v0.60.0', () => {
   const olderNet = caddyGoMod.replace(/golang\.org\/x\/net v\S+/, 'golang.org/x/net v0.60.0');
   assert.notEqual(olderNet, caddyGoMod, 'fixture must change the x/net requirement');
@@ -219,4 +261,23 @@ test('deploy/web/caddy Caddy minor matches the web stage base image tag', () => 
   assert.ok(caddyVersion, 'go.mod must require github.com/caddyserver/caddy/v2');
   const parsed = semver.coerce(caddyVersion);
   assert.equal(`${parsed.major}.${parsed.minor}`, baseTag);
+});
+
+test('Compose gateway runs the web image, built from the same target, with Caddy as entrypoint', () => {
+  const { gateway, web } = compose.services;
+  assert.equal(gateway.image, web.image, 'gateway must run the same image as web');
+  assert.deepEqual(gateway.build, web.build, 'gateway must build from the same target as web');
+  assert.equal(gateway.entrypoint[0], 'caddy', 'gateway entrypoint must start Caddy directly');
+  assert.ok(
+    gateway.entrypoint.includes('/etc/caddy/Caddyfile'),
+    'gateway entrypoint must read /etc/caddy/Caddyfile',
+  );
+  const mounts = gateway.volumes.map((volume) => volume.split(':'));
+  assert.ok(
+    mounts.some(
+      ([source, target]) =>
+        target === '/etc/caddy/Caddyfile' && source.endsWith('deploy/gateway/Caddyfile'),
+    ),
+    'gateway must mount deploy/gateway/Caddyfile at /etc/caddy/Caddyfile',
+  );
 });
