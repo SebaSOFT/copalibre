@@ -11,6 +11,9 @@ const dockerignore = readFileSync(join(REPO_ROOT, '.dockerignore'), 'utf8');
 const caddyGoMod = readFileSync(join(REPO_ROOT, 'deploy/web/caddy/go.mod'), 'utf8');
 const compose = parseYaml(readFileSync(join(REPO_ROOT, 'docker-compose.yml'), 'utf8'));
 
+// The web stage's base is an Alpine release; the tests do not pin which one.
+const WEB_STAGE_FROM = /^FROM alpine:\d+\.\d+ AS web$/m;
+
 // Minimum versions of the Caddy module's dependencies. Each one fixes an advisory
 // that the release image scan reports against the binary.
 const PATCHED_FLOORS = {
@@ -157,7 +160,7 @@ test('Dockerfile runtime removes the npm, corepack and yarn launchers from the b
 });
 
 test('Dockerfile web stage wires executable POSIX origin-rewrite entrypoint before Caddy CMD', () => {
-  const webStageIndex = dockerfile.indexOf('FROM caddy:2.11-alpine AS web');
+  const webStageIndex = dockerfile.search(WEB_STAGE_FROM);
   assert.ok(webStageIndex > 0, 'Dockerfile must define web stage');
   const webStage = dockerfile.slice(webStageIndex);
   assert.match(
@@ -199,7 +202,7 @@ test('.dockerignore excludes dev-only paths without excluding runtime assets', (
 
 test('Dockerfile builds Caddy in a caddy stage before the web stage, with -mod=readonly and without CGO', () => {
   const caddyStageIndex = dockerfile.search(/^FROM --platform=\$BUILDPLATFORM golang:/m);
-  const webStageIndex = dockerfile.indexOf('FROM caddy:2.11-alpine AS web');
+  const webStageIndex = dockerfile.search(WEB_STAGE_FROM);
   assert.ok(caddyStageIndex > 0, 'Dockerfile must define a caddy build stage');
   assert.ok(caddyStageIndex < webStageIndex, 'the caddy stage must come before the web stage');
 
@@ -210,8 +213,22 @@ test('Dockerfile builds Caddy in a caddy stage before the web stage, with -mod=r
   assert.match(caddyStage, /CGO_ENABLED=0/);
 });
 
+test('Dockerfile web stage starts from alpine, not from a Caddy image', () => {
+  assert.match(dockerfile, WEB_STAGE_FROM);
+  assert.doesNotMatch(dockerfile, /^FROM caddy:/m);
+});
+
+test('Dockerfile web stage installs ca-certificates and mailcap, and makes the Caddy directories', () => {
+  const webStage = dockerfile.slice(dockerfile.search(WEB_STAGE_FROM));
+  assert.match(webStage, /apk add --no-cache ca-certificates mailcap/);
+  assert.match(webStage, /\/config\/caddy/);
+  assert.match(webStage, /\/data\/caddy/);
+  assert.match(webStage, /^ENV XDG_CONFIG_HOME=\/config XDG_DATA_HOME=\/data$/m);
+  assert.match(webStage, /^WORKDIR \/srv$/m);
+});
+
 test('Dockerfile web stage copies the built Caddy binary after apk upgrade', () => {
-  const webStageIndex = dockerfile.indexOf('FROM caddy:2.11-alpine AS web');
+  const webStageIndex = dockerfile.search(WEB_STAGE_FROM);
   const webStage = dockerfile.slice(webStageIndex);
   const upgradeIndex = webStage.indexOf('RUN apk upgrade --no-cache');
   const copyIndex = webStage.search(/^COPY --from=caddy \/out\/caddy \/usr\/bin\/caddy$/m);
@@ -252,15 +269,6 @@ test('the patched-floor check rejects golang.org/x/net v0.60.0', () => {
   const olderNet = caddyGoMod.replace(/golang\.org\/x\/net v\S+/, 'golang.org/x/net v0.60.0');
   assert.notEqual(olderNet, caddyGoMod, 'fixture must change the x/net requirement');
   assert.deepEqual(unpatchedModules(olderNet), ['golang.org/x/net']);
-});
-
-test('deploy/web/caddy Caddy minor matches the web stage base image tag', () => {
-  const baseTag = dockerfile.match(/^FROM caddy:(\d+\.\d+)-alpine AS web$/m)?.[1];
-  assert.ok(baseTag, 'web stage must name a caddy:<major.minor>-alpine base');
-  const caddyVersion = requiredVersion(caddyGoMod, 'github.com/caddyserver/caddy/v2');
-  assert.ok(caddyVersion, 'go.mod must require github.com/caddyserver/caddy/v2');
-  const parsed = semver.coerce(caddyVersion);
-  assert.equal(`${parsed.major}.${parsed.minor}`, baseTag);
 });
 
 test('Compose gateway runs the web image, built from the same target, with Caddy as entrypoint', () => {

@@ -119,9 +119,9 @@ USER node
 
 ENTRYPOINT ["/sbin/tini", "--", "node", "apps/copalibre/dist/container-entrypoint.js"]
 
-# The web role's Caddy is built here, not taken from the base image, because the
-# base image's binary carries Go and golang.org/x dependencies with fixed
-# advisories. deploy/web/caddy pins the same Caddy release with patched modules.
+# The web role's Caddy is built here, not taken from the official Caddy image,
+# because that image's binary carries Go and golang.org/x dependencies with
+# fixed advisories. deploy/web/caddy pins the same Caddy release with patched modules.
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS caddy
 
 ARG TARGETOS TARGETARCH
@@ -131,16 +131,27 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -mod=readonly -trimpath -ldflags '-s -w' -o /out/caddy .
 
-FROM caddy:2.11-alpine AS web
+# This stage recreates what it used from the official Caddy image (CA
+# certificates, /etc/mime.types, Caddy's config and data directories and
+# variables) on the same Alpine release as the runtime image. That image's
+# Alpine 3.24 carried a fixed BusyBox advisory Alpine had not yet published for
+# arm64. curl and libcap are left out because nothing here uses them.
+FROM alpine:3.25 AS web
 
-# `apk upgrade` applies Alpine security updates published after the base tag
-# was built (as in the runtime stage), so the release scan does not stop on a
-# fixed advisory the base image has not picked up yet.
-RUN apk upgrade --no-cache
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates mailcap \
+    && mkdir -p /config/caddy /data/caddy /etc/caddy /usr/share/caddy \
+    && chmod 1777 /config/caddy /data/caddy
 
-# Replaces the base image's Caddy binary. No file capability is needed: the web
-# role listens on port 4321, and the Compose gateway, which runs this image on
-# port 80, runs as root.
+ENV XDG_CONFIG_HOME=/config XDG_DATA_HOME=/data
+
+WORKDIR /srv
+
+EXPOSE 80 443 443/udp 2019
+
+# Installs the binary compiled in the caddy stage. No file capability is needed:
+# the web role listens on port 4321, and the Compose gateway, which runs this
+# image on port 80, runs as root.
 COPY --from=caddy /out/caddy /usr/bin/caddy
 
 COPY --from=build /app/apps/web/dist/client /srv
