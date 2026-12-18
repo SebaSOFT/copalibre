@@ -13,11 +13,14 @@
 #
 # build writes one OCI archive per target (runtime, web) holding every
 # platform in PLATFORMS, and <out-dir>/images.json with each archive's SHA-256
-# and the digest of its image index. scan runs the pinned Trivy over every
+# and the digest of its image index. scan runs the pinned Trivy once per
 # platform of every archive and fails on a fixable HIGH or CRITICAL
-# vulnerability. publish pushes an archive unchanged with skopeo, then reads
-# the registry's index back and refuses if its digest is not the one built and
-# scanned. Nothing is rebuilt between the steps.
+# vulnerability. Trivy ignores --platform for a multi-platform layout and scans
+# its first image, so scan first points the extracted index.json at that
+# platform's manifest, then checks the report's architecture. publish pushes an
+# archive unchanged with skopeo, then reads the registry's index back and
+# refuses if its digest is not the one built and scanned. Nothing is rebuilt
+# between the steps.
 set -euo pipefail
 
 PLATFORMS="${PLATFORMS:-linux/amd64,linux/arm64}"
@@ -38,6 +41,43 @@ index_digest() {
       if (!entry || rest.length > 0) process.exit(2);
       process.stdout.write(entry.digest);
     });'
+}
+
+select_platform() {
+  # Trivy scans the first manifest of a layout, so the extracted index.json names
+  # only the manifest of $platform, read from the image index blob (left unchanged).
+  local layout="$1" digest="$2" platform="$3"
+  node -e '
+    const fs = require("node:fs");
+    const [layout, digest, platform] = process.argv.slice(1);
+    const [os, architecture] = platform.split("/");
+    const blob = `${layout}/blobs/${digest.replace(":", "/")}`;
+    const index = JSON.parse(fs.readFileSync(blob, "utf8"));
+    const matches = (index.manifests ?? []).filter(
+      (m) => m.platform?.os === os && m.platform?.architecture === architecture,
+    );
+    if (matches.length !== 1) {
+      console.error(`candidate-images: ${matches.length} manifests of the image index match ${platform}, expected one`);
+      process.exit(2);
+    }
+    fs.writeFileSync(`${layout}/index.json`, JSON.stringify({ schemaVersion: 2, manifests: matches }, null, 2) + "\n");' \
+    "$layout" "$digest" "$platform"
+}
+
+report_matches_arch() {
+  # The report must describe the architecture it was requested for.
+  node -e '
+    const fs = require("node:fs");
+    const [file, architecture] = process.argv.slice(1);
+    if (!fs.existsSync(file)) {
+      console.error(`candidate-images: ${file} was not written`);
+      process.exit(2);
+    }
+    const found = JSON.parse(fs.readFileSync(file, "utf8")).Metadata?.ImageConfig?.architecture;
+    if (found !== architecture) {
+      console.error(`candidate-images: ${file} describes ${found ?? "no"} architecture, not ${architecture}`);
+      process.exit(2);
+    }' "$1" "$2"
 }
 
 build() {
@@ -120,20 +160,36 @@ verify_archive() {
 scan() {
   local out="$1"
   command -v trivy >/dev/null || die "trivy is not on PATH; run scripts/security/install-trivy.sh"
+  # Every image is scanned before failing, so one run reports every advisory.
+  local failed=()
   for target in "${TARGETS[@]}"; do
     verify_archive "$out" "$target"
-    local layout="$out/$target-oci"
+    local layout="$out/$target-oci" digest
     rm -rf "$layout" && mkdir -p "$layout" && tar -xf "$out/$target.tar" -C "$layout"
+    digest=$(index_digest "$out/$target.tar") || die "$target.tar has no single image index"
     IFS=, read -ra platforms <<<"$PLATFORMS"
     for platform in "${platforms[@]}"; do
       echo "Scanning $target for $platform"
-      trivy image --input "$layout" --platform "$platform" --scanners vuln \
+      local report="$out/$target-${platform//\//-}.trivy.json"
+      # A report left by an earlier run must not pass for this one.
+      rm -f "$report"
+      if ! select_platform "$layout" "$digest" "$platform"; then
+        failed+=("$target $platform")
+        continue
+      fi
+      if ! trivy image --input "$layout" --platform "$platform" --scanners vuln \
         --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --quiet \
         --ignorefile .trivyignore.yaml \
-        --format json --output "$out/$target-${platform//\//-}.trivy.json"
+        --format json --output "$report"; then
+        failed+=("$target $platform")
+      elif ! report_matches_arch "$report" "${platform#*/}"; then
+        failed+=("$target $platform")
+      fi
     done
     rm -rf "$layout"
   done
+  [ "${#failed[@]}" -eq 0 ] ||
+    die "the scan failed for: $(IFS=,; echo "${failed[*]}"); read the *.trivy.json reports in $out"
   # Evidence for the security gate's release verdict (--runtime-evidence <out-dir>).
   # shellcheck disable=SC2016 # the JavaScript body is single-quoted on purpose.
   node -e '

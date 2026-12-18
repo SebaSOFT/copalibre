@@ -98,12 +98,17 @@ export default defineConfig({
     react(),
     cspStaticInlineHashes(),
     helpSitemapManifest(),
+    // Starlight adds @astrojs/sitemap unless an integration has this name. Its
+    // files carry the build-time origin (localhost), and /sitemap.xml, rendered
+    // at runtime, is the only sitemap, so this stub stops the static files.
+    { name: '@astrojs/sitemap', hooks: {} },
     starlight({
       title: 'CopaLibre Help',
       description: 'Operator documentation for self-hosted CopaLibre tournaments.',
       favicon: '/copalibre-logo.svg',
-      // CopaLibre serves one unified dynamic sitemap at /sitemap.xml; override
-      // Starlight's default /sitemap-index.xml head link across every locale.
+      // CopaLibre serves one unified dynamic sitemap at /sitemap.xml. Starlight
+      // always adds a head link to /sitemap-index.xml, even though no file is
+      // built there, so override it across every locale.
       head: [{ tag: 'link', attrs: { rel: 'sitemap', href: '/sitemap.xml' } }],
       // This site has a real top-level 404 (SPA-aware for /control/**,
       // per public-web's no-JS baseline for a genuinely missing page).

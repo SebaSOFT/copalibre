@@ -218,7 +218,7 @@ The toolchain and container images SHALL target Node 26 as the active supported 
 - **THEN** the root `package.json` engine constraint does not error or reject the runtime
 
 #### Scenario: Container image builds succeed on Node 26
-- **WHEN** the production Docker image is built using `node:26-bookworm-slim`
+- **WHEN** the production Docker image is built using `node:26-alpine`
 - **THEN** the build stage installs Corepack via npm before `corepack enable`
 - **AND** the compilation, type-check, and web build finish cleanly
 

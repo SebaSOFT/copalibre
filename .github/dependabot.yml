@@ -79,3 +79,13 @@ updates:
       interval: 'weekly'
     cooldown:
       default-days: 2
+
+  # The web image's Caddy is compiled from this module. The web stage starts
+  # from Alpine, so no base image tag has to follow this module's Caddy minor.
+  - package-ecosystem: 'gomod'
+    directory: '/deploy/web/caddy'
+    target-branch: 'develop'
+    schedule:
+      interval: 'weekly'
+    cooldown:
+      default-days: 2

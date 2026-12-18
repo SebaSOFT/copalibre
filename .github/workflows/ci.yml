@@ -935,7 +935,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       clamd:
-        image: mirror.gcr.io/clamav/clamav:1.5.4-debian13-slim
+        image: mirror.gcr.io/clamav/clamav:1.5.5-debian13-slim
         ports:
           - 3310:3310
     env:
@@ -1263,6 +1263,11 @@ jobs:
             const llms = await llmsRes.text();
             assert.ok(llms.includes("https://play.copalibre.app/llms-full.txt"), "llms.txt missing public origin");
             assert.ok(!llms.includes("localhost:4321"), "llms.txt still references localhost:4321");
+            for (const retired of ["/sitemap-index.xml", "/sitemap-0.xml"]) {
+              const retiredRes = await fetch(`http://127.0.0.1:14321${retired}`, { redirect: "manual" });
+              assert.equal(retiredRes.status, 301, `expected 301 on ${retired}`);
+              assert.equal(retiredRes.headers.get("location"), "/sitemap.xml", `wrong location on ${retired}`);
+            }
           '
       # The shipped edge Caddyfile in front of this installation, with Caddy's
       # internal certificate authority for localhost, then the security gate's
@@ -1309,7 +1314,7 @@ jobs:
   # revision's CLI to the images the build job made, and checks the rows, the
   # move to PostgreSQL 18, the removal of 17 and the administrator's sign-in.
   # 1.0.5 is the oldest release whose images are published, 1.2.6 the last 1.x, 2.0.0 the first
-  # 2.x and 2.0.8 the newest.
+  # 2.x and 2.0.9 the newest.
   upgrade-e2e:
     name: Upgrade from ${{ matrix.from }}
     runs-on: ubuntu-latest
@@ -1320,7 +1325,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ['2.0.8', '2.0.7', '2.0.6', '2.0.5', '2.0.1', '2.0.0', '1.2.6', '1.0.5']
+        from: ['2.0.9', '2.0.8', '2.0.7', '2.0.6', '2.0.5', '2.0.1', '2.0.0', '1.2.6', '1.0.5']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-workspace

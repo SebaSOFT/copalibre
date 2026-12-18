@@ -70,7 +70,7 @@
 	encode @compressible zstd gzip
 
 	# Font files are bundled into the build and served from this origin.
-	# Declared here rather than left to the base image's /etc/mime.types,
+	# Declared here rather than left to /etc/mime.types (from mailcap),
 	# which a different base may lack: without it they go out as
 	# application/octet-stream. file_server keeps a type already set.
 	@woff2 {
@@ -138,6 +138,13 @@
 	handle @ssrRoot {
 		reverse_proxy {$COPALIBRE_WEB_SSR_UPSTREAM:web-ssr:3005}
 	}
+
+	# Sitemap files that earlier releases published with localhost as their
+	# origin. /sitemap.xml replaces them, so crawlers that still request them
+	# are redirected. The named matcher keeps /sitemap.xml from being read as
+	# the redir matcher.
+	@retiredSitemap path /sitemap-index.xml /sitemap-0.xml
+	redir @retiredSitemap /sitemap.xml permanent
 
 	@ssrTv {
 		path /tv /tv/*

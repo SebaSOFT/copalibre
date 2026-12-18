@@ -1,6 +1,6 @@
 {
   "name": "@copalibre/demo-datasets",
-  "version": "2.0.9",
+  "version": "2.0.10",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -24,7 +24,7 @@
     "cheerio": "^1.2.0",
     "esbuild": "^0.28.2",
     "onnxruntime-web": "1.21.0",
-    "playwright-core": "1.65.2",
+    "playwright-core": "1.66.0",
     "sharp": "^0.35.6"
   },
   "devDependencies": {

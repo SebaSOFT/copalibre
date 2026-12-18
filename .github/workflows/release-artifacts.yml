@@ -10,7 +10,7 @@ name: Release artifacts
 #
 # Artifact names: release-images-<arch> (one platform half each), release-images,
 # release-cli-<target>, release-mcpb and release-manifest (release-manifest.json, SHA256SUMS and
-# install.sh). Every artifact is kept for 7 days.
+# install.sh); image-scan-reports only when the image scan fails. Every artifact is kept for 7 days.
 
 on:
   workflow_call:
@@ -118,6 +118,17 @@ jobs:
 
       - name: Scan the assembled images
         run: .release-tooling/scripts/release/candidate-images.sh scan release-candidates
+
+      # The images are kept only when the scan passes. This names the advisories
+      # when it does not, without downloading and scanning the images again.
+      - name: Keep the scan reports of a failed scan
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-scan-reports
+          path: release-candidates/*.trivy.json
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Keep the images
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
