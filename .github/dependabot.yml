@@ -80,8 +80,8 @@ updates:
     cooldown:
       default-days: 2
 
-  # The web image's Caddy is compiled from this module. Its Caddy minor must
-  # match the base image tag in the Dockerfile (checked by the Dockerfile tests).
+  # The web image's Caddy is compiled from this module. The web stage starts
+  # from Alpine, so no base image tag has to follow this module's Caddy minor.
   - package-ecosystem: 'gomod'
     directory: '/deploy/web/caddy'
     target-branch: 'develop'
