@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/SebaSOFT/copalibre/compare/v2.0.10...develop)
 
-## [2.0.10](https://github.com/SebaSOFT/copalibre/compare/v2.0.9...v2.0.10) (2026-12-17)
+## [2.0.10](https://github.com/SebaSOFT/copalibre/compare/v2.0.9...v2.0.10) (2026-12-18)
 
 From 2.0.9, 2.0.8, 2.0.7, 2.0.6, 2.0.5, 2.0.1, or 2.0.0: `copalibre upgrade`. From 1.x: as for 2.0.0, below.
 
@@ -20,6 +20,7 @@ From 2.0.9, 2.0.8, 2.0.7, 2.0.6, 2.0.5, 2.0.1, or 2.0.0: `copalibre upgrade`. Fr
 ### Changed
 
 - The API reference (`/help/api-reference/`) has a new layout: each operation shows its method, path and test button in one bar that stays in view ([#693](https://github.com/SebaSOFT/copalibre/pull/693)).
+- The `web` image is built on Alpine 3.25, the release the `copalibre` image uses, instead of the Caddy image's Alpine 3.24. It no longer includes `curl` ([#700](https://github.com/SebaSOFT/copalibre/pull/700)).
 
 ### Fixed
 
