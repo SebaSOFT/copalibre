@@ -388,8 +388,12 @@ The `web` image SHALL ship a Caddy binary compiled in the image build from a Go 
 - **THEN** Caddy reports the version named in the module and serves static files, compressed responses and proxied routes
 
 #### Scenario: The module and the base image drift apart
-- **WHEN** the module and the `web` stage's base image name different Caddy minor versions
-- **THEN** the Dockerfile check fails
+- **WHEN** the module's Caddy minor changes
+- **THEN** the performance harness serves the shipped Caddyfile with the official Caddy image of that minor, so nothing compares the module with the `web` stage's base
+
+#### Scenario: The web image's base
+- **WHEN** the `web` stage of the Dockerfile is read
+- **THEN** it starts from an `alpine` image, not from a Caddy image, and copies in the compiled binary
 
 ### Requirement: A failed image scan keeps its reports
 The release candidate scan SHALL scan every image on every platform before it fails, and the workflow SHALL keep the scan reports as an artifact when it fails.
