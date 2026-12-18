@@ -9,9 +9,9 @@ import { startPerformanceFixtureApi } from './performance-fixture-api.mjs';
 /**
  * Serves the built public site the way an installation's web role does, so the
  * performance budgets measure what visitors receive: the shipped
- * deploy/web/Caddyfile in the web role's own Caddy image, with its compression,
- * headers and routing, in front of the built on-demand renderer and a fixture
- * API that also answers the event streams.
+ * deploy/web/Caddyfile in the official Caddy image of the web role's Caddy
+ * minor, with its compression, headers and routing, in front of the built
+ * on-demand renderer and a fixture API that also answers the event streams.
  *
  * Caddy runs in Docker with its port published on the host's loopback: the
  * Caddyfile listens on 4321. It reaches the renderer and the fixture on the
@@ -29,16 +29,20 @@ const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 export const HARNESS_PORT = 4321;
 
 /**
- * The web role's Caddy image, read from the Dockerfile's `web` stage so the
- * harness and the shipped image never drift apart. Workflows take Docker Hub
- * images through Google's mirror, never from Docker Hub directly.
+ * The official Caddy image of the minor that deploy/web/caddy requires. The
+ * web stage starts from Alpine, so the module is the source of the minor the
+ * compiled binary follows. Workflows take Docker Hub images through Google's
+ * mirror, never from Docker Hub directly.
  */
-export async function webRoleCaddyImage(dockerfile) {
-  const source = dockerfile ?? (await readFile(resolve(projectRoot, 'Dockerfile'), 'utf8'));
-  const stage = source.match(/^FROM\s+(\S+)\s+AS\s+web\s*$/im);
-  if (!stage) throw new Error('The Dockerfile has no `web` stage to take the Caddy image from');
-  const image = stage[1];
-  return image.includes('/') ? image : `mirror.gcr.io/library/${image}`;
+export async function webRoleCaddyImage(goMod) {
+  const source = goMod ?? (await readFile(resolve(projectRoot, 'deploy/web/caddy/go.mod'), 'utf8'));
+  const requirement = source.match(
+    /^(?:require\s+)?\s*github\.com\/caddyserver\/caddy\/v2\s+v(\d+)\.(\d+)\./m,
+  );
+  if (!requirement) {
+    throw new Error('deploy/web/caddy/go.mod has no github.com/caddyserver/caddy/v2 requirement');
+  }
+  return `mirror.gcr.io/library/caddy:${requirement[1]}.${requirement[2]}-alpine`;
 }
 
 function freePort() {

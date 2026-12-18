@@ -128,14 +128,21 @@ test('an unanswered route the fixture does not declare is reported by name', asy
   }
 });
 
-// The harness measures the web role's own Caddy, so its image follows the Dockerfile.
-test("the harness takes the web role's Caddy image from the Dockerfile, through the mirror", async () => {
+// The harness measures the web role's own Caddy, so its image follows the module.
+test("the harness takes the web role's Caddy image from the module's Caddy minor, through the mirror", async () => {
   assert.equal(
-    await webRoleCaddyImage('FROM node:26 AS build\nFROM caddy:2.11-alpine AS web\n'),
+    await webRoleCaddyImage(
+      'module example\n\nrequire (\n\tgithub.com/caddyserver/caddy/v2 v2.11.9\n)\n',
+    ),
     'mirror.gcr.io/library/caddy:2.11-alpine',
   );
-  assert.match(await webRoleCaddyImage(), /^mirror\.gcr\.io\/library\/caddy:/);
-  await assert.rejects(webRoleCaddyImage('FROM node:26 AS build\n'), /no `web` stage/);
+  assert.match(await webRoleCaddyImage(), /^mirror\.gcr\.io\/library\/caddy:\d+\.\d+-alpine$/);
+  await assert.rejects(
+    webRoleCaddyImage(
+      'module example\n\nrequire github.com/caddyserver/caddy/v2/modules/x v2.11.9\n',
+    ),
+    /no github\.com\/caddyserver\/caddy\/v2 requirement/,
+  );
 });
 
 // A budget miss must fail its own check, never skip the release image build and
